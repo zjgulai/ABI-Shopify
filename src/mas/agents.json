@@ -1,0 +1,30 @@
+{
+  "_comment": "Agent 名册：只写身份与边界，不写运行状态。状态由 src/mas/status.py 从账本实时计算。手填的状态必然腐烂。",
+  "agents": [
+    {
+      "id": "listing",
+      "version": "0.1.0",
+      "name": "Listing Agent",
+      "responsibility": "把商品资料包变成 Shopify DRAFT 商品",
+      "can_do": [
+        "创建商品（强制 DRAFT，买家不可见）",
+        "上传图片（外链）",
+        "写入变体、价格、SKU、划线价",
+        "读取商品与列表（建前查重、写后校验）"
+      ],
+      "cannot_do": [
+        "发布商品（无 publish/activate 工具，status 字段不存在于输入）",
+        "修改已存在商品（无 update 工具）",
+        "删除商品（无 delete 工具，清理孤儿仅在创建失败时内部触发）",
+        "改价、退款、碰订单/客户/库存/优惠券（token scope 不含）"
+      ],
+      "tools": ["create_draft_product", "get_product", "list_products"],
+      "scopes": ["read_products", "write_products"],
+      "entry": "src/mas/listing_mcp/server.py",
+      "contract_test": "src/mas/listing_mcp/test_contract.py",
+      "risk_tier": "T2",
+      "mode": "runnable",
+      "produces": "shopify_product_draft"
+    }
+  ]
+}
