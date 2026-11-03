@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: 每个流程节点的 AI 工具选型建议,三层原则:Shopify 原生优先 → 专用外部工具补 → Agent 业务团队(Accio Work)外包,并标注各自适配度。
 ---
 
-# 🧰 每节点 AI 工具选型(自建 / 原生 / 外包)
+# 每节点 AI 工具选型(自建 / 原生 / 外包)
 
 ## 选型三层原则
 1. **Shopify 原生优先**:能用 Sidekick / Magic / Flow / MCP / Functions / Autopilot 解决的,优先原生——数据不出站、与店铺强绑定、维护成本低。
@@ -22,19 +22,19 @@ summary: 每个流程节点的 AI 工具选型建议,三层原则:Shopify 原生
 
 | 节点 | 原生/自建首选 | 专用外部工具 | Accio Work 适配 | 一句话建议 |
 |------|--------------|-------------|:---:|-----------|
-| 00 战略定位 | Claude / ChatGPT 研判 | Perplexity | 🟡 市场分析 | 战略人定,AI 出草稿 |
-| 01 选品调研 | Shopify Catalog + Claude 分析 | Helium 10 / Jungle Scout / Google Trends | ✅ 强(选品+采购谈判+贸易数据) | **选品可重度用 Accio Work** |
-| 02 建站基建 | **Shopify AI Toolkit + Dev MCP + agent-first Hydrogen**(Claude Code/Codex 脚手架) | 主题 / Online Store 2.0 | ❌ 不适用(非 Shopify 建站) | **AI 建站走 Shopify 原生,不用 Accio** |
-| 03 上架 Listing | Shopify Magic + Catalog | ChatGPT / DeepSeek / DeepL / Gemini | ✅ 上架/多语 | Magic 为主,Accio 批量补 |
-| 04 内容素材 | Sidekick 出图 | Midjourney / Canva / CapCut / Kling / ElevenLabs / Suno | 🟡 部分 | 站内 Sidekick + 外部视频链 |
-| 05 营销引流 | **Campaign Autopilot** + Sidekick 扩展(Klaviyo) | Meta / TikTok / Klaviyo | ✅ 全球营销自动化 | Autopilot 为主,Accio 做跨市场 |
-| 06 转化 CRO | Shopify Functions + Sidekick Pulse | AB 测试工具 | ❌ 弱 | 走 Shopify 原生 |
-| 07 数据归因 | GA4/GTM + Sidekick Pulse | BigQuery / Looker | 🟡 | 自建数据层为主 |
-| 08 履约供应链 | Shopify Flow + 海外仓 | 菜鸟 / FBA / WFS | ✅ 强(采购/合规/物流 100+ 市场) | 采购+合规可用 Accio |
-| 09 会员运营 | Store AI + Storefront MCP | Klaviyo / Loop | 🟡 | Shopify 原生为主 |
-| 10 自动化编排 | **AI Toolkit + MCP + Flow + 自建 Agent 编排** | Zapier / Make | 🟡 可作子团队 | 你的编排层调度,**把 Accio 当作一个"外部 Agent 团队"被编排** |
+| 00 战略定位 | Claude / ChatGPT 研判 | Perplexity | 部分 市场分析 | 战略人定,AI 出草稿 |
+| 01 选品调研 | Shopify Catalog + Claude 分析 | Helium 10 / Jungle Scout / Google Trends | 已覆盖 强(选品+采购谈判+贸易数据) | **选品可重度用 Accio Work** |
+| 02 建站基建 | **Shopify AI Toolkit + Dev MCP + agent-first Hydrogen**(Claude Code/Codex 脚手架) | 主题 / Online Store 2.0 | 禁止 不适用(非 Shopify 建站) | **AI 建站走 Shopify 原生,不用 Accio** |
+| 03 上架 Listing | Shopify Magic + Catalog | ChatGPT / DeepSeek / DeepL / Gemini | 已覆盖 上架/多语 | Magic 为主,Accio 批量补 |
+| 04 内容素材 | Sidekick 出图 | Midjourney / Canva / CapCut / Kling / ElevenLabs / Suno | 部分 部分 | 站内 Sidekick + 外部视频链 |
+| 05 营销引流 | **Campaign Autopilot** + Sidekick 扩展(Klaviyo) | Meta / TikTok / Klaviyo | 已覆盖 全球营销自动化 | Autopilot 为主,Accio 做跨市场 |
+| 06 转化 CRO | Shopify Functions + Sidekick Pulse | AB 测试工具 | 禁止 弱 | 走 Shopify 原生 |
+| 07 数据归因 | GA4/GTM + Sidekick Pulse | BigQuery / Looker | 部分 | 自建数据层为主 |
+| 08 履约供应链 | Shopify Flow + 海外仓 | 菜鸟 / FBA / WFS | 已覆盖 强(采购/合规/物流 100+ 市场) | 采购+合规可用 Accio |
+| 09 会员运营 | Store AI + Storefront MCP | Klaviyo / Loop | 部分 | Shopify 原生为主 |
+| 10 自动化编排 | **AI Toolkit + MCP + Flow + 自建 Agent 编排** | Zapier / Make | 部分 可作子团队 | 你的编排层调度,**把 Accio 当作一个"外部 Agent 团队"被编排** |
 
-图例:✅ 适配强 · 🟡 部分适配 · ❌ 不适配
+图例:已覆盖 适配强 · 部分 部分适配 · 禁止 不适配
 
 ## 你问的"AI 建站"该选谁?
 - **结论**:AI 建站选 **Shopify 原生路径**——用 **Shopify AI Toolkit + Dev MCP**,让 **Claude Code / Codex / Cursor** 脚手架出店面;长期重定制再上 **agent-first Hydrogen**。

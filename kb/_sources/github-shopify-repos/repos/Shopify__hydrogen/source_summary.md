@@ -19,7 +19,7 @@ verification_status: local_readonly_snapshot
 
 ## README Signals
 - <a href="https://hydrogen.shopify.dev"><img src="./.github/images/hydrogen-logo.svg" alt="Hydrogen Logo"/></a>
-- 📚 [Docs](https://shopify.dev/custom-storefronts/hydrogen) | 💬 [Discussions](https://github.com/Shopify/hydrogen/discussions) | 📝 [Changelog](./packages/hydrogen/CHANGELOG.md)
+-  [Docs](https://shopify.dev/custom-storefronts/hydrogen) |  [Discussions](https://github.com/Shopify/hydrogen/discussions) |  [Changelog](./packages/hydrogen/CHANGELOG.md)
 - Hydrogen is Shopify's stack for headless commerce. It provides a set of tools, utilities, and best-in-class examples for building dynamic and performant commerce applications. Hydrogen is designed to dovetail with [Re...
 - ## Contributing to Hydrogen
 - ## Hydrogen Legacy v1

@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: 把 Shopify-AI-Toolkit 的技能(约16–19个,随版本增长)拆成每个流程节点的可执行 SOP:何时用、用哪个 skill、怎么调、产出、人审闸。
 ---
 
-# 🛠️ Shopify AI-Toolkit 技能 × 每节点可执行 SOP
+# Shopify AI-Toolkit 技能 × 每节点可执行 SOP
 
 > 来源:`Shopify/Shopify-AI-Toolkit`(MIT)。技能数量随版本增长(早期 16 个 skill 文件,2026 版约 19 个);以下技能名以官方 `skills/` 目录与 shopify.dev 为准(本助手未能直抓 github/shopify.dev 页面——均被 Cloudflare 反爬,故不臆造具体数字,按权威检索归纳)。
 

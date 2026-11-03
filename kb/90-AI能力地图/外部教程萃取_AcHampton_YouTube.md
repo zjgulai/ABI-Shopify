@@ -9,7 +9,7 @@ updated: 2026-06-28
 summary: 用户附件列出 Shopify 搜索结果近2年唯一视频47个;browser-harness 已完成 #11/#17/#21/#24/#26 UI 转写级萃取与 #16/#29 Apps 页面说明级 v0.1,并确认 #32/#38/#39/#42/#44/#47/rhuYy9LP72M 为跨频道条目。
 ---
 
-# 🎬 外部教程萃取 · Ac Hampton(YouTube · Shopify · 附件47 / 浏览器复核30)
+# 外部教程萃取 · Ac Hampton(YouTube · Shopify · 附件47 / 浏览器复核30)
 
 > 来源:用户从 `Ac Hampton` 频道搜索「Shopify」页提供(已排除 3 年前更早、去重后 47 个)。Ac Hampton 以 **无货源(dropshipping)** 为主。跨源同 ID 视频已标「重复(跨源)」并在图谱去重。
 

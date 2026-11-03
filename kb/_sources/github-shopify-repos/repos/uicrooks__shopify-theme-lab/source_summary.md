@@ -27,7 +27,7 @@ verification_status: local_readonly_snapshot
 - Shopify Theme Lab is a customizable modular development environment for blazing-fast Shopify theme creation. It is built on top of the [Shopify CLI](https://shopify.dev/themes/tools/cli) and extends it with additional...
 - > If you are looking for the old Theme Lab it's here: [Legacy Version 3 branch](https://github.com/uicrooks/shopify-theme-lab/tree/legacy-v3)
 - ## Docs
-- 👉 You can find the documentation [here](https://uicrooks.github.io/shopify-theme-lab-docs)
+-  You can find the documentation [here](https://uicrooks.github.io/shopify-theme-lab-docs)
 - ## Ecosystem
 - | [Shopify Theme Lab](https://github.com/uicrooks/shopify-theme-lab) | <img src="https://img.shields.io/github/package-json/v/uicrooks/shopify-theme-lab?color=%236e78ff"> | Modular development environment for blazing-...
 

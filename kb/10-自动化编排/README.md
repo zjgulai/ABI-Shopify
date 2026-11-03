@@ -9,7 +9,7 @@ updated: 2026-06-27
 summary: 把全流程“串成一条AI流水线”:这是“全自动运营”的总开关。
 ---
 
-# ⚙️ 自动化编排(总成)
+# 自动化编排(总成)
 
 > **节点定位**:把全流程“串成一条AI流水线”:这是“全自动运营”的总开关。
 
@@ -25,6 +25,7 @@ summary: 把全流程“串成一条AI流水线”:这是“全自动运营”�
 - 自动化运营的监控与SOP
 - T7 测试店授权前置包(CLI/AI Toolkit/Dev MCP 本地 preflight、测试店创建、人审文本)
 - AI Toolkit / UCP 测试店受控写验收(先读、预案、人审、低风险写、复查、回滚)
+- Catalog 只读发现执行包(品牌词、品类词、本地化关键词、价格币种、库存履约、政策 FAQ 的 discovery 证据)
 
 ## 3. 真实业务细节(来源:数字化中心周报)
 <!-- enrich:周报 -->
@@ -57,12 +58,14 @@ summary: 把全流程“串成一条AI流水线”:这是“全自动运营”�
 > **发力点(蓝图)**:外层用 Claude/Agent 编排(结合书签的 CLAUDE.md / Trellis / Skill 范式),中层调用 Shopify MCP + Flow,底层是店铺数据;每个写操作设「人审 / Autopilot 式审批」。
 
 
-> **【2026 深化】** **UCP**(与 Google 共建;**取消审批**、注册 Agent profile + 调公共 MCP 端点即用)+ Catalog API + Sidekick App Extensions + AI Toolkit = 编排层可直接驱动「发现 → 成交 → 运营」。完整深度文档见 [代理式商务技术栈](../02-建站与基础设施/Shopify代理式商务技术栈2026.md)。
+> **【2026 深化】** **UCP**(与 Google 共建)+ Catalog API + Sidekick App Extensions + AI Toolkit = 编排层可按 `Catalog discovery -> Cart -> Checkout -> Order -> Payment/AP2` 分层推进「发现 → 成交 → 运营」。完整深度文档见 [代理式商务技术栈](../02-建站与基础设施/Shopify代理式商务技术栈2026.md)。
 
 ## 6. SOP 与自动化要点
 流程:各节点 skill 化 → 编排调度 → 人审兜底 → 监控回滚。**可自动化**:大部分读操作 + 受控写;**人审**:不可逆写(改价/退款/发布/投放预算)。
 
-T7 当前先走前置包:本地运行 `python3 kb/tools/t7_test_store_preflight.py --store-domain your-dev-store.myshopify.com`,确认 Node/Git/npm/npx、插件资产、Runbook 与测试店域名格式;随后由用户现场完成 Shopify 测试店创建/登录授权。前置包通过前,不进入 Dev MCP 只读连接或 mutation 预案。
+T7 当前先走前置包:本地运行 `python3 kb/tools/t7_test_store_preflight.py --store-domain your-dev-store.myshopify.com`,确认 Node/Git/npm/npx、插件资产、Runbook 与测试店域名格式;随后由用户现场完成 Shopify 测试店创建/登录授权。前置包通过前,不进入 Dev MCP 只读连接、Catalog discovery 或 mutation 预案。
+
+UCP/Catalog 当前先走 [`Catalog 只读发现执行包`](Catalog只读发现执行包.md):只验证商品可发现性、价格币种、库存履约和政策 FAQ 等只读字段;cart、checkout、order、payment/AP2 仍是后续独立 gate。
 
 ## 7. 关联节点
 - [[02-建站与基础设施]]

@@ -1,6 +1,7 @@
 ---
 title: Claude Code Skills(每节点可运行)
 type: meta
+stage: 90-AI能力地图
 updated: 2026-06-26
 summary: 把每节点 SOP 落成的 Claude Code skill 文件;安装后在 Claude Code 里用自然语言触发。
 ---

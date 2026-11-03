@@ -5,8 +5,8 @@ layer: 流程阶段
 tags: [ai-toolkit, ucp, shopify-dev-mcp, test-store, controlled-write, approval]
 sources: [shopify官方, 执行说明, T7测试店授权前置包]
 status: blocked_auth_preflight_ready
-updated: 2026-06-30
-summary: 在测试店验证 Claude/AI Toolkit/UCP 的读店铺与受控写能力;定义授权、人审、回滚和证据台账,禁止直接改生产店。
+updated: 2026-07-01
+summary: 在测试店验证 Claude/AI Toolkit/UCP 的读店铺与受控写能力;定义授权、人审、回滚和证据台账,并将 UCP/Catalog 后续验收拆为 discovery、cart、checkout/payment 和 order 分层门禁。
 ---
 
 # AI-Toolkit / UCP 测试店受控写验收 Runbook
@@ -14,6 +14,7 @@ summary: 在测试店验证 Claude/AI Toolkit/UCP 的读店铺与受控写能力
 ## 1. 当前状态
 - 已准备:本知识库已提供 `shopify-ai-kb` 本地插件、UCP 接入 SOP、AI Toolkit 技能 SOP、[`T7 测试店授权前置包`](T7测试店授权前置包.md) 与本地 preflight 脚本。
 - 已验证:2026-06-30 核对 Shopify 官方资料后,本地前置要求按 Node.js 22.12+、Git 2.28+、npm/npx、development store/test store 和 AI Toolkit/Dev MCP 入口处理。
+- 已刷新:2026-07-01 只读核验 Shopify UCP/Catalog、AI Toolkit、Authentication、Cart/Checkout、Order 官方文档;UCP 后续验收必须分层处理。
 - 未执行:尚未登录用户 Shopify 测试店,未读取真实店铺数据,未执行任何写操作。
 - 阻塞项:需要用户提供或现场完成测试店授权,并明确批准一次低风险 mutation。
 
@@ -97,10 +98,16 @@ shopify auth login
 
 ## 6. UCP 后续验收
 测试店受控写通过后,再进入 UCP/Catalog:
-1. 在 Shopify Developer Dashboard 注册 agent profile。
-2. 用公共 MCP/Catalog 端点验证 product search / lookup。
-3. 仅在测试链路验证 cart / checkout;支付 mandate 需单独人工审批。
-4. 将通过证据回写到 `UCP接入SOP.md` 与本 Runbook。
+
+| 阶段 | 动作 | 证据 | 禁止跨越 |
+|---|---|---|---|
+| 1. Profile / credentials | 用户在 Developer Dashboard 现场处理 agent profile 或教程 credentials | 状态摘要,不含密钥值 | 不保存 client secret、token、private key |
+| 2. Catalog discovery | 只读验证 Global/Storefront Catalog search / lookup / get_product | query、范围、响应摘要、限流信息 | 不创建 cart、checkout、payment、order |
+| 3. Cart gate | 测试链路创建或检查 cart draft | cart 字段摘要和废弃方式 | 不进入支付或真实订单 |
+| 4. Checkout/payment gate | 单独审批 checkout、Shop Pay、AP2/payment mandate 和身份链接 | 审批文本、sandbox/测试链路证据 | 不触发真实资金动作 |
+| 5. Order monitoring gate | 只读检查 order status、履约、退换货路径 | scope、隐私、审计记录 | 不执行退款、履约、售后写操作 |
+
+将通过证据回写到 `UCP接入SOP.md` 与本 Runbook。任何阶段失败或缺授权时,状态保持在对应 gate,不得升级为完整 UCP 接入。
 
 ## 7. 完成定义
 - 读店铺数据通过。

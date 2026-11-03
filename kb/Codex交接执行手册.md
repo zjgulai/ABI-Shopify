@@ -5,7 +5,7 @@ updated: 2026-06-30
 summary: ABI 智能化独立站 Codex 执行手册:仓库结构、可移植构建脚本、T1–T7 状态、命令、验收与红线;已补线上发布状态 API/页面面板。
 ---
 
-# 🤝 Codex 交接执行手册 · ABI 智能化独立站
+# Codex 交接执行手册 · ABI 智能化独立站
 
 > 当前事实层:整套知识库+产品已落地,CodeGraph 已初始化,腾讯云站点已上线到 `platform.shopify.lute-tlz-dddd.top`。线上 release/commit/hash 以公网 `/api/deploy-status` 为准;本轮盘点时为 `20260630T1148-8043768`。T1/T2/T3/T4/T5 已有本地或生产证据;T4b 线上实际模型为 `BAAI/bge-small-zh-v1.5 + Chroma + Neo4jGraphStore`,`bge-m3` 因轻量 CPU 资源限制未作为生产模型;T6 已补执行队列、离线入库工具、中文社媒入库 SOP 与 7 组视频深度萃取,后续中文平台真实案例仍待用户提供帖子正文/清单/截图文字;T7 已补测试店受控写 Runbook、授权前置包、本地 preflight 脚本和网站配置中心,真实读写必须测试店与人审授权。
 
@@ -33,23 +33,23 @@ kb/
 ├─ site/                          index.html / kb_data.js / server.py / deploy/ / 部署SOP.md
 ├─ skills/ + marketplace/         Claude Code skills + 一键装插件
 ├─ tools/accio_to_shopify.py / t7_test_store_preflight.py
-├─ _build/                        ★可移植构建脚本(本手册用)
+├─ _build/                        可移植构建脚本(本手册用)
 └─ 迭代方案与PRD_TODO.md / 项目总览与收敛.md
 ```
 
 ## 2. 任务 T1–T7(执行 → 测试 → 验收)
 
-### ✅ T1 商业图堆叠修复(P0)
+### 已覆盖 T1 商业图堆叠修复(P0)
 - 状态:脚本坐标已采用修复版,当前生成 5 张 PNG/PDF 商业图与 `商业图全集_5页.pdf`。
 - 本轮补充:图脚本中的 RAG 块数量改为从 `_rag/chunks.jsonl` 动态读取,避免统计漂移。
 - 验收:重跑 `diag_*.py` 后检查 `_diagrams/*.png` 无明显重叠/出血。
 
-### ✅ T2 网站迭代(P0)
+### 已覆盖 T2 网站迭代(P0)
 状态:节点专题文档渲染、`openDoc`、P0/P1/P2 路线图、页脚 10 源 + ABI、页面手动录入 DeepSeek API Key 已落地。保留实现参考:
 1. **前端渲染专题文档**(`site/index.html`,`showNode(i)` 函数内):
    ```js
    if(n.docs&&n.docs.length){h+=`<h3>本节点专题文档</h3><div class="chips">`+
-     n.docs.map((dd,j)=>`<span class="chip" style="cursor:pointer" onclick="openDoc(${i},${j})">📄 ${esc(dd.title)}</span>`).join('')+`</div>`;}
+     n.docs.map((dd,j)=>`<span class="chip" style="cursor:pointer" onclick="openDoc(${i},${j})"> ${esc(dd.title)}</span>`).join('')+`</div>`;}
    ```
    并在 `openMD` 函数旁新增:
    ```js
@@ -61,12 +61,12 @@ kb/
 - **测试**:`awk '/<script>$/{f=1;next}/<\/script>/{f=0}f' site/index.html|node --check -` JS 无误。
 - **验收**:浏览器开 `site/index.html` → 点节点 02 能看到并打开「Shopify 代理式商务技术栈2026 / Hydrogen脚手架SOP」;下一步显示 P0/P1/P2;页脚显示 10 源 + ABI。
 
-### ✅ T3 完整 PRD(P0)
+### 已覆盖 T3 完整 PRD(P0)
 - 文件:`kb/PRD_ABI智能化独立站.md`。
 - 内容:背景、产品定位、用户角色、范围、总体架构、14 节点功能需求、非功能需求、里程碑、验收、风险。
 - **验收**:14 节点 + 横切层全覆盖,每节点字段齐全;重建 RAG/site 后可检索到。
 
-### ✅ T4 检索生产化(P1,已完成 T4b 线上启用)
+### 已覆盖 T4 检索生产化(P1,已完成 T4b 线上启用)
 - 已落地:`retriever.py` 支持 manifest 驱动的 `LSAEmbedder` / `STEmbedder` / `OpenAIEmbedder`,`numpy` / `Chroma` store,`JSON` / `Neo4j` graph backend;`mcp_server.py` 暴露 `kb_status` / `kb_search` / `kb_ask`。
 - 新增:`eval_retrieval.py` 小型离线召回评测;`compare_retrieval.py` 做 LSA vs candidate A/B;`neo4j_export.py` 支持 dry-run、Cypher 导出与显式 `NEO4J_*` 写入。
 - 部署新增:`site/deploy/docker-compose.vector.yml` 启用 vector extras + `shopifykb-neo4j`;`entrypoint.sh` 等待 Neo4j 并按需导入图谱;`requirements.vector.txt` 与默认运行依赖分离。
@@ -90,7 +90,7 @@ kb/
 - 已验收:默认 LSA 评测 `pass_rate=1.00(5/5)`;本地 compose config 已确认 vector args、Neo4j 服务和回环端口;本地当前图谱为 260 实体 / 785 关系(0 悬挂)。线上 `/api/deploy-status` 返回 `chunks_loaded=647`,`embedder=st`,`store=chroma`,`model=BAAI/bge-small-zh-v1.5`,`vector_dim=512`,`graph_backend=Neo4jGraphStore`;`shopifykb-app` / `shopifykb-neo4j` 均 healthy。
 - 线上公开检查:`/api/health` 返回 `client_key_supported=true`,`retriever=true`,`server_key_set=false`;页面仍为手动录入 DeepSeek API Key。
 
-### ✅ T5 网站上线(P1)
+### 已覆盖 T5 网站上线(P1)
 - 已执行:腾讯云轻量服务器独立 Docker project `shopify-kb`;共享 nginx 反代 `platform.shopify.lute-tlz-dddd.top`;HTTPS 证书独立签发。
 - 运行边界:服务器 `.env` 仅模型配置,不保存 `DEEPSEEK_API_KEY`;API Key 在网站页面手动录入。
 - 生产验收以 `/api/deploy-status` 为准;本轮盘点时 release 为 `20260630T1148-8043768`。`/api/health` 返回 ok;`/api/deploy-status` 返回 release/commit/hash/runtime;`#config` 页面“线上发布状态”显示 647 chunks、`BAAI/bge-small-zh-v1.5` 和 `server_key_set=false`;无 key 调用 `/api/chat` 返回页面填 key 提示。真实 provider 问答需用户在页面输入 Key 后授权验证。

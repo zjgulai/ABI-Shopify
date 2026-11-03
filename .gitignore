@@ -23,3 +23,12 @@ venv/
 
 # Rebuildable local index artifacts
 kb/_rag/kb_index/index_store/
+
+# Temporary outputs, browser state, and duplicate snapshots
+tmp/
+.playwright-mcp/
+.codex/
+archive/snapshots/20261103_dups/
+*(1)*
+inbox/
+reports/.*

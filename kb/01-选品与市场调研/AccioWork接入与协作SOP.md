@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: 把 Alibaba 的 Accio Work(agentic 业务团队)接到选品/采购/合规环节,与 Shopify 自营站协作的落地 SOP、任务边界、数据流与人审/合规闸。
 ---
 
-# 🤝 Accio Work × Shopify 接入与协作 SOP
+# Accio Work × Shopify 接入与协作 SOP
 
 ## 0. 先认清边界(关键)
 - **Accio Work 是什么**:Alibaba International 2026-03 推出的"agentic 业务团队"——AI 智能体团队做市场分析、选品、RFQ 与多轮供应商谈判、100+ 市场合规(VAT/退税/海关)、跨市场营销与物流(经 WhatsApp/Telegram),背靠阿里巴巴贸易数据;有桌面端(mac/Win)与 web 版,已服务 23 万+ 商家〔web:Alibaba/PRNewswire〕。

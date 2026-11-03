@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 import os, re, json, glob, hashlib
+EMOJI_RE = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
+def strip_emoji(s):
+    return EMOJI_RE.sub("", s) if isinstance(s, str) else s
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT=os.path.join(ROOT,"_rag"); os.makedirs(OUT,exist_ok=True)
 
@@ -23,7 +26,7 @@ def parse_fm(txt):
 
 def chunks_from(path):
     rel=os.path.relpath(path,ROOT)
-    meta,body=parse_fm(open(path,encoding="utf-8").read())
+    meta,body=parse_fm(strip_emoji(open(path,encoding="utf-8").read()))
     title=meta.get("title") or os.path.basename(path)
     # split by level-2 headings
     parts=re.split(r"\n(?=## )", body)

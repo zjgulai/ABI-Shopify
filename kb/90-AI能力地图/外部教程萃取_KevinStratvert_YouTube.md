@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: Kevin Stratvert 频道 Shopify 视频萃取(用户提供的搜索清单),标题/链接/要点/对应节点,适合团队对照"人工怎么做 vs Agent 怎么做"。
 ---
 
-# 🎬 外部教程萃取 · Kevin Stratvert(YouTube · Shopify)
+# 外部教程萃取 · Kevin Stratvert(YouTube · Shopify)
 
 > 来源:用户从 `@KevinStratvert` 搜索「Shopify」页提供的清单(精确)。仅萃取标题/链接/要点,未提取逐字稿。
 

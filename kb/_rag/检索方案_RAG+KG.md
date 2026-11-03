@@ -5,7 +5,7 @@ updated: 2026-06-26
 summary: 把本知识库接成可问答的运营 Agent 的架构:离线原型(kb_query.py)+ 生产方案(向量库 + 图库 + 混合检索 + MCP 服务)。
 ---
 
-# 🔎 检索方案 — RAG + 知识图谱 可问答运营 Agent
+# 检索方案 — RAG + 知识图谱 可问答运营 Agent
 
 目标:让 Claude/Agent 能"问知识库",并把答案落到具体节点 + 真实项目 + Shopify 能力,写操作过人审。
 

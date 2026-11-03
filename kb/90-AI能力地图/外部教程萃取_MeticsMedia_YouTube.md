@@ -9,7 +9,7 @@ updated: 2026-06-28
 summary: Metics Media 频道 Shopify 搜索页近2年共31个视频(用户提供清单),按流程节点归类;含大量建站入门、AI建站、无货源(dropshipping)与 Claude×Shopify;2026-06-28 复核 rhuYy9LP72M 真实频道为 Mark Tilbury,iwmz1sL5r9g 真实频道为 Rihab Seb。
 ---
 
-# 🎬 外部教程萃取 · Metics Media(YouTube · Shopify · 近2年 31 个)
+# 外部教程萃取 · Metics Media(YouTube · Shopify · 近2年 31 个)
 
 > 来源:用户从 `Metics Media` 频道搜索「Shopify」页提供(已排除 3 年前及更早,保留近 2 年共 31 个)。第 17、18 条相关性较弱(通用建站/平台对比),按页面范围保留。第 22 条与 Kevin 表同一视频 ID(UKs338dQzbY),去重对待。第 29 条已用 browser-harness 打开播放页,页面作者为 `Rihab Seb - eCommerce Coach`,按跨频道长课资料处理。
 

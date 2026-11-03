@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: 用 Accio Work 做选品/采购的逐步实操 SOP、可直接填的选品需求 brief 模板,以及把选定 SKU 一键转成 Shopify 导入的数据桥。
 ---
 
-# 🛒 Accio Work 选品实操 SOP
+# Accio Work 选品实操 SOP
 
 > **边界**:本助手**不替你登录 Accio、不替你 RFQ/下单/付款/签合同**——这些必须你操作。我提供:实操步骤、brief 模板、以及可运行的 **Accio→Shopify 数据桥**(`tools/accio_to_shopify.py`)。
 > 现状:Chrome 扩展未放行 accio.com 域名,故暂无法陪你走 UI;如需我"只读陪走",请在扩展放行该域名并保持登录。
