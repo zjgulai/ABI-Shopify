@@ -3,135 +3,243 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>上架审批队列</title>
+<title>MAS 上架审批队列与巡检控制台</title>
 <style>
   :root{
-    --bg:#0f1115; --panel:#171a21; --line:#262b36; --ink:#e6e9ef;
-    --dim:#8b93a7; --ok:#3ddc97; --warn:#f5a524; --bad:#ff5c5c;
-    --accent:#5b8cff;
+    --bg:#0b130e;
+    --panel:#111c15;
+    --panel-sub:#0e1711;
+    --line:#223328;
+    --ink:#e6efe8;
+    --dim:#8da394;
+    --ok:#4cc38a;
+    --warn:#dfa646;
+    --bad:#e56b5f;
+    --accent:#1f7a54;      /* 实心按钮底：配 #ffffff 对比度 5.3:1 (WCAG AA) */
+    --accent-ink:#72cf9f;  /* 暗底文字与链接：配 --panel 对比度 8.9:1 */
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
-  header{position:sticky;top:0;z-index:10;background:rgba(15,17,21,.92);
-    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
-    padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  h1{font-size:15px;margin:0;font-weight:600}
-  .stats{display:flex;gap:14px;font-size:12px;color:var(--dim)}
-  .stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Segoe UI",sans-serif;
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+  }
+  :where(button,input,a,[tabindex]):focus-visible{
+    outline:2px solid var(--accent-ink);outline-offset:2px;
+  }
+  header{
+    position:sticky;top:0;z-index:10;background:var(--bg);
+    border-bottom:1px solid var(--line);
+    padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  }
+  h1{font-size:18px;margin:0;font-weight:600;color:var(--ink)}
+  .stats{display:flex;gap:14px;font-size:13px;color:var(--dim)}
+  .stats b{color:var(--ink)}
   .filters{display:flex;gap:6px;margin-left:auto}
-  .filters button{background:var(--panel);color:var(--dim);border:1px solid var(--line);
-    padding:5px 11px;border-radius:6px;font-size:12px;cursor:pointer}
-  .filters button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  main{max-width:1080px;margin:0 auto;padding:20px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    margin-bottom:14px;overflow:hidden}
-  .card.blocked{border-color:rgba(255,92,92,.45)}
-  .card.done{opacity:.5}
-  .hd{padding:14px 16px;display:flex;gap:12px;align-items:flex-start;
-    border-bottom:1px solid var(--line);cursor:pointer}
-  .hd:hover{background:rgba(255,255,255,.02)}
+  .filters button{
+    background:var(--panel);color:var(--dim);border:1px solid var(--line);
+    padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;
+  }
+  .filters button:hover{border-color:var(--accent-ink);color:var(--ink)}
+  .filters button.on{background:var(--accent);color:#ffffff;border-color:var(--accent)}
+
+  main{max-width:1120px;margin:0 auto;padding:24px}
+  .sec-title{
+    font-size:15px;font-weight:600;color:var(--ink);
+    margin:28px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .sec-title:first-child{margin-top:0}
+  .sec-sub{font-size:12px;color:var(--dim);font-weight:400}
+
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    margin-bottom:12px;overflow:hidden;
+  }
+  .card.blocked{border-color:rgba(229,107,95,.5)}
+  .card.done{background:var(--panel-sub);border-color:var(--line)}
+  .hd{
+    padding:14px 18px;display:flex;gap:12px;align-items:flex-start;
+    cursor:pointer;
+  }
+  .hd:hover{background:rgba(114,207,159,.04)}
   .hd .grow{flex:1;min-width:0}
-  .t{font-weight:600;font-size:14px;margin:0 0 3px;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap}
-  .meta{font-size:11.5px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
-  .badge{font-size:11px;padding:2px 7px;border-radius:4px;white-space:nowrap}
-  .b-ok{background:rgba(61,220,151,.13);color:var(--ok)}
-  .b-warn{background:rgba(245,165,36,.13);color:var(--warn)}
-  .b-bad{background:rgba(255,92,92,.15);color:var(--bad)}
-  .b-dim{background:rgba(139,147,167,.13);color:var(--dim)}
-  .body{display:none;padding:16px;border-top:1px solid var(--line)}
+  .t{
+    font-weight:600;font-size:15px;margin:0 0 4px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);
+  }
+  .meta{font-size:12px;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap}
+  .badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap}
+  .b-ok{background:rgba(76,195,138,.15);color:var(--ok)}
+  .b-warn{background:rgba(223,166,70,.15);color:var(--warn)}
+  .b-bad{background:rgba(229,107,95,.16);color:var(--bad)}
+  .b-dim{background:rgba(141,163,148,.14);color:var(--dim)}
+
+  .body{display:none;padding:18px;border-top:1px solid var(--line)}
   .card.open .body{display:block}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
   @media(max-width:820px){.grid{grid-template-columns:1fr}}
-  h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;
-    color:var(--dim);margin:0 0 8px;font-weight:600}
-  .thumbs{display:flex;gap:6px;flex-wrap:wrap}
-  .thumbs img{width:74px;height:74px;object-fit:cover;border-radius:5px;
-    border:1px solid var(--line);background:#000}
-  .desc{max-height:190px;overflow:auto;font-size:12.5px;color:#c3c9d6;
-    background:#12151b;padding:10px;border-radius:6px;border:1px solid var(--line);
-    white-space:pre-wrap}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line)}
-  th{color:var(--dim);font-weight:500;font-size:11px}
+
+  .field-label{
+    font-size:12px;color:var(--dim);margin:0 0 8px;font-weight:600;
+  }
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap}
+  .thumbs img{
+    width:72px;height:72px;object-fit:cover;border-radius:5px;
+    border:1px solid var(--line);background:var(--panel-sub);
+  }
+  /* 拍平内嵌卡片：使用左侧引导线代替独立边框盒子 */
+  .desc{
+    max-height:190px;overflow:auto;font-size:13px;color:var(--ink);
+    padding:4px 0 4px 12px;border-left:2px solid var(--line);
+    white-space:pre-wrap;
+  }
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:600;font-size:12px}
   td.num{text-align:right;font-variant-numeric:tabular-nums}
-  .findings{margin:14px 0 0}
-  .find{display:flex;gap:8px;padding:6px 9px;border-radius:5px;margin-bottom:4px;
-    font-size:12.5px;background:#12151b}
+
+  .findings{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+  .find{
+    display:flex;gap:10px;padding:6px 0 6px 10px;margin-bottom:4px;
+    font-size:13px;border-bottom:1px solid var(--line);
+  }
+  .find:last-child{border-bottom:none}
   .find.block{border-left:2px solid var(--bad)}
   .find.warn{border-left:2px solid var(--warn)}
   .find.info{border-left:2px solid var(--dim);color:var(--dim)}
-  .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
-  .acts button{padding:8px 16px;border-radius:6px;border:1px solid var(--line);
-    background:var(--panel);color:var(--ink);cursor:pointer;font-size:13px}
-  .acts .approve{background:rgba(61,220,151,.15);color:var(--ok);border-color:rgba(61,220,151,.4)}
-  .acts .reject{background:rgba(255,92,92,.12);color:var(--bad);border-color:rgba(255,92,92,.35)}
-  .acts button:disabled{opacity:.4;cursor:not-allowed}
-  .acts input{flex:1;min-width:200px;background:#12151b;border:1px solid var(--line);
-    color:var(--ink);padding:8px 11px;border-radius:6px;font-size:13px}
-  .hint{font-size:12px;color:var(--dim);margin-top:14px;padding:10px 12px;
-    background:#12151b;border-radius:6px;border:1px solid var(--line)}
-  .hint a{color:var(--accent);text-decoration:none}
-  .empty{text-align:center;padding:60px 20px;color:var(--dim)}
-  .decided{font-size:11.5px;color:var(--dim)}
 
-  /* Agent 名册：上区 = 资产（能干什么），下区 = 运营（今天干了什么） */
-  .roster{background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    margin-bottom:16px;overflow:hidden}
-  .roster-hd{padding:12px 16px;display:flex;align-items:center;gap:10px;
-    cursor:pointer;border-bottom:1px solid var(--line)}
-  .roster-hd:hover{background:rgba(255,255,255,.02)}
-  .agent-name{font-weight:600;font-size:14px}
-  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
-  .dot.running{background:var(--ok);box-shadow:0 0 6px rgba(61,220,151,.6)}
+  .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+  .acts button{
+    padding:8px 16px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;
+  }
+  .acts .approve{background:var(--accent);color:#ffffff;border-color:var(--accent)}
+  .acts .reject{background:rgba(229,107,95,.14);color:var(--bad);border-color:rgba(229,107,95,.4)}
+  .acts button:disabled{opacity:.4;cursor:not-allowed}
+  .acts input{
+    flex:1;min-width:200px;background:var(--panel-sub);border:1px solid var(--line);
+    color:var(--ink);padding:8px 12px;border-radius:6px;font-size:13px;font-family:inherit;
+  }
+  .hint{
+    font-size:12px;color:var(--dim);margin-top:14px;padding:10px 14px;
+    background:var(--panel-sub);border-radius:6px;border:1px solid var(--line);
+  }
+  .hint a,.ext-link{color:var(--accent-ink);text-decoration:none;font-weight:600}
+  .hint a:hover,.ext-link:hover{text-decoration:underline}
+  .empty{text-align:center;padding:48px 20px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:8px}
+  .decided{font-size:12px;color:var(--dim)}
+
+  /* 审计报告与 Agent 名册折叠面板 */
+  .audit,.roster{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    margin-bottom:10px;overflow:hidden;
+  }
+  .audit-hd,.roster-hd{
+    padding:12px 18px;display:flex;align-items:center;gap:12px;cursor:pointer;
+  }
+  .audit-hd:hover,.roster-hd:hover{background:rgba(114,207,159,.04)}
+  .audit-body,.roster-body{display:none;padding:0 18px 16px;border-top:1px solid var(--line)}
+  .audit.open .audit-body,.roster.open .roster-body{display:block}
+  .roster-body{padding:0}
+
+  /* 零 dark-glow：使用干净的实心状态点 */
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .dot.running{background:var(--ok)}
   .dot.idle{background:var(--dim)}
   .dot.stalled{background:var(--bad)}
-  .agent-mini{font-size:11.5px;color:var(--dim);display:flex;gap:12px;margin-left:auto;flex-wrap:wrap}
-  .agent-mini b{color:var(--ink);font-variant-numeric:tabular-nums}
-  .roster-body{display:none;padding:0}
-  .roster.open .roster-body{display:block}
-  .zone{padding:14px 16px;border-bottom:1px solid var(--line)}
+
+  .agent-name{font-weight:600;font-size:14px;color:var(--ink)}
+  .agent-mini{font-size:12px;color:var(--dim);display:flex;gap:12px;margin-left:auto;flex-wrap:wrap}
+  .agent-mini b{color:var(--ink)}
+  .sev{display:inline-flex;gap:6px;margin-left:12px;font-size:12px}
+  .sev span{padding:2px 8px;border-radius:4px;font-weight:600}
+  .sev .h{background:rgba(229,107,95,.16);color:var(--bad)}
+  .sev .m{background:rgba(223,166,70,.15);color:var(--warn)}
+  .sev .l{background:rgba(141,163,148,.14);color:var(--dim)}
+
+  .au-row{
+    display:grid;grid-template-columns:52px 1fr;gap:12px;padding:10px 0;
+    border-bottom:1px solid var(--line);font-size:13px;
+  }
+  .au-row:last-child{border-bottom:none}
+  .au-score{font-weight:600;text-align:right}
+  .au-score.bad{color:var(--bad)} .au-score.mid{color:var(--warn)}
+  .au-issues{margin-top:4px;display:flex;flex-wrap:wrap;gap:6px}
+  .au-chip{font-size:12px;padding:2px 7px;border-radius:4px;background:var(--panel-sub);color:var(--dim)}
+  .au-chip.m{border-left:2px solid var(--warn)} .au-chip.l{border-left:2px solid var(--line)}
+
+  .mark{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:3px;margin-right:6px}
+  .mark.keep{background:rgba(76,195,138,.15);color:var(--ok)}
+  .mark.remove{background:rgba(229,107,95,.16);color:var(--bad)}
+
+  .zone{padding:14px 18px;border-bottom:1px solid var(--line)}
   .zone:last-child{border-bottom:none}
-  .zone-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;
-    color:var(--dim);margin:0 0 10px;font-weight:600}
-  .kv{display:grid;grid-template-columns:88px 1fr;gap:6px 12px;font-size:12.5px}
+  .zone-label{font-size:12px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .kv{display:grid;grid-template-columns:88px 1fr;gap:6px 12px;font-size:13px}
   .kv dt{color:var(--dim)}
   .kv dd{margin:0}
-  .chips{display:flex;flex-wrap:wrap;gap:5px}
-  .chip{font-size:11.5px;padding:2px 8px;border-radius:4px;
-    background:rgba(91,140,255,.12);color:#93b0ff}
-  .chip.no{background:rgba(255,92,92,.11);color:#ff8b8b}
-  .chip.tool{background:rgba(139,147,167,.14);color:var(--dim);font-family:ui-monospace,monospace}
-  .ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
-  .op{background:#12151b;border:1px solid var(--line);border-radius:7px;padding:10px 12px}
-  .op .n{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
-  .op .l{font-size:10.5px;color:var(--dim);margin-top:3px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{
+    font-size:12px;padding:2px 8px;border-radius:4px;
+    background:rgba(76,195,138,.14);color:var(--accent-ink);
+  }
+  .chip.no{background:rgba(229,107,95,.14);color:var(--bad)}
+  .chip.tool{background:rgba(141,163,148,.14);color:var(--dim);font-family:ui-monospace,monospace}
+
+  /* 拍平内层 .op 指标卡，改为分隔带 */
+  .ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:12px;padding-top:8px;border-top:1px solid var(--line)}
+  .op{padding:4px 0}
+  .op .n{font-size:20px;font-weight:600;line-height:1.2;color:var(--ink)}
+  .op .l{font-size:12px;color:var(--dim);margin-top:2px}
   .op.warn .n{color:var(--warn)}
   .op.zero .n{color:var(--dim)}
 </style>
 </head>
 <body>
 <header>
-  <h1>上架审批队列</h1>
+  <h1>MAS 上架审批队列</h1>
   <div class="stats" id="stats"></div>
-  <div class="filters">
-    <button data-f="all" class="on">全部</button>
-    <button data-f="todo">待审</button>
-    <button data-f="blocked">阻断</button>
-    <button data-f="done">已决</button>
+  <div class="filters" role="group" aria-label="审批状态筛选">
+    <button type="button" data-f="all" class="on">全部</button>
+    <button type="button" data-f="todo">待审</button>
+    <button type="button" data-f="blocked">阻断</button>
+    <button type="button" data-f="done">已决</button>
   </div>
 </header>
 <main>
-  <div id="roster"></div>
+  <!-- 第一顺位直接展示核心任务：待审商品队列 -->
+  <div class="sec-title">
+    <span>待审 DRAFT 商品队列</span>
+    <span class="sec-sub">机器预检阻断项禁止批准 · 正式发布需在 Shopify 后台切为 Active</span>
+  </div>
   <div id="queue"><div class="empty">加载中…</div></div>
+
+  <!-- 第二顺位：4 个 T0 只读巡检报告 -->
+  <div class="sec-title">
+    <span>T0 只读巡检报告（点击展开详情）</span>
+    <span class="sec-sub">零修改权限 · 实时读取容器 /data/*.json</span>
+  </div>
+  <div id="audit"></div>
+  <div id="seo"></div>
+  <div id="dedup"></div>
+  <div id="site"></div>
+
+  <!-- 第三顺位：5 个生产 Agent 身份与今日运行态 -->
+  <div class="sec-title">
+    <span>生产 Agent 运行名册</span>
+    <span class="sec-sub">状态由 runs.jsonl 与 decisions.jsonl 实时派生</span>
+  </div>
+  <div id="roster"></div>
 </main>
 
 <script>
 const $ = s => document.querySelector(s);
 let ITEMS = [], FILTER = 'all';
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
+const esc = s => String(s ?? '').replace(EMOJI_RE, '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function badge(it) {
@@ -155,11 +263,11 @@ function card(it) {
     .map(f => `<div class="find ${f.level}">
         <b>${f.level === 'block' ? '阻断' : f.level === 'warn' ? '警告' : '提示'}</b>
         <span>${esc(f.rule)} — ${esc(f.why)}${f.match ? ' 「' + esc(f.match) + '」' : ''}</span>
-      </div>`).join('') || '<div class="find info"><span>无</span></div>';
+      </div>`).join('') || '<div class="find info"><span>无异常项</span></div>';
 
-  const thumbs = it.images.map(i =>
-    `<img src="${esc(i.url)}" alt="${esc(i.alt || '')}" loading="lazy">`).join('')
-    || '<span class="decided">无图片</span>';
+  const thumbs = it.images.map((i, idx) =>
+    `<img src="${esc(i.url)}" alt="${esc(i.alt || (it.title + ' 图 ' + (idx + 1)))}" loading="lazy">`).join('')
+    || '<span class="decided">无商品图片</span>';
 
   const rows = it.variants.map(v => `<tr>
       <td>${esc(v.title)}</td>
@@ -172,7 +280,7 @@ function card(it) {
     : '';
 
   return `<div class="${cls.join(' ')}" data-id="${esc(it.id)}">
-    <div class="hd" onclick="this.parentNode.classList.toggle('open')">
+    <div class="hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
       <div class="grow">
         <p class="t">${esc(it.title)}</p>
         <div class="meta">
@@ -188,82 +296,81 @@ function card(it) {
     <div class="body">
       <div class="grid">
         <div>
-          <h3>图片 (${it.image_count})</h3>
+          <p class="field-label">商品图片 (${it.image_count})</p>
           <div class="thumbs">${thumbs}</div>
-          <h3 style="margin-top:16px">描述（前 1200 字）</h3>
+          <p class="field-label" style="margin-top:16px">商品描述（前 1200 字）</p>
           <div class="desc">${esc(it.description_text || '（空）')}</div>
         </div>
         <div>
-          <h3>变体 (${it.variant_count})</h3>
-          <table><thead><tr><th>变体</th><th>售价</th><th>划线价</th><th>SKU</th></tr></thead>
+          <p class="field-label">商品变体 (${it.variant_count})</p>
+          <table><thead><tr><th>变体</th><th style="text-align:right">售价</th><th style="text-align:right">划线价</th><th>SKU</th></tr></thead>
             <tbody>${rows}</tbody></table>
-          <h3 style="margin-top:16px">标签</h3>
+          <p class="field-label" style="margin-top:16px">商品标签</p>
           <div class="meta">${it.tags.map(t => `<span class="badge b-dim">${esc(t)}</span>`).join(' ') || '—'}</div>
         </div>
       </div>
-      <div class="findings"><h3>机器预检</h3>${finds}</div>
+      <div class="findings"><p class="field-label">机器合规预检</p>${finds}</div>
       <div class="acts">
-        <input placeholder="打回原因或备注（可选）" data-note>
-        ${it.decision ? '<span class="decided">已决定，可重新决定</span>' : ''}
-        <button class="approve" data-act="approve"
-          ${!it.precheck.ok ? 'disabled title="预检阻断，不可批准"' : ''}>批准</button>
-        <button class="reject" data-act="reject">打回</button>
+        <input aria-label="审批备注" placeholder="打回原因或审批备注（可选）" data-note>
+        ${it.decision ? '<span class="decided">已记录决定，可重新提交覆盖</span>' : ''}
+        <button type="button" class="approve" data-act="approve"
+          ${!it.precheck.ok ? 'disabled title="预检存在阻断项，不可批准"' : ''}>批准</button>
+        <button type="button" class="reject" data-act="reject">打回</button>
         <a href="https://aibobo.myshopify.com/admin/products/${esc(it.numeric_id)}"
-           target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;
-           margin-left:auto">在 Shopify 后台打开 ↗</a>
+           target="_blank" rel="noreferrer" class="ext-link" style="font-size:12px;margin-left:auto">在 Shopify 后台打开 →</a>
       </div>
       <div class="hint">
-        批准只记录决定，<b>不会发布商品</b>。发布请点右上链接去 Shopify 后台把状态改为
-        <b>Active</b>。本服务没有发布接口。
+        批准仅写入审计账本，<b>不会自动发布商品</b>。确认上架请点击右侧链接前往 Shopify 后台将状态切换为
+        <b>Active</b>。本服务不提供发布接口。
         ${decidedInfo}
       </div>
     </div>
   </div>`;
 }
 
-
-function rosterCard(a) {
+function rosterCard(a, storeCounts) {
   const st = a.status || {};
+  const sc = storeCounts || {};
   const n = v => v == null ? '—' : v;
   const rework = st.rework_rate == null ? '—' : Math.round(st.rework_rate * 100) + '%';
   const zeros = [
     st.runs_today ? '' : 'zero',
-    st.published ? '' : 'zero',
+    sc.published ? '' : 'zero',
   ];
+  const storeOps = sc.all == null ? '' : `
+          <div class="op"><div class="n">${n(sc.all)}</div><div class="l">在店商品</div></div>
+          <div class="op ${zeros[1]}"><div class="n">${n(sc.active)}</div><div class="l">已发布</div></div>`;
   return `<div class="roster" data-agent="${esc(a.id)}">
-    <div class="roster-hd" onclick="this.parentNode.classList.toggle('open')">
+    <div class="roster-hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
       <span class="dot ${esc(st.state || 'idle')}"></span>
       <span class="agent-name">${esc(a.name)}</span>
       <span class="badge b-dim">${esc(a.risk_tier || '')}</span>
       <span class="agent-mini">
         <span>今日 <b>${n(st.runs_today)}</b> 次</span>
-        <span>在店 <b>${n(st.in_store)}</b></span>
-        <span>已发布 <b>${n(st.published)}</b></span>
+        <span>在店 <b>${n(sc.all)}</b>（店铺级）</span>
         <span>返工 <b>${rework}</b></span>
       </span>
     </div>
     <div class="roster-body">
       <div class="zone">
-        <p class="zone-label">身份与边界 · 它是什么</p>
+        <p class="zone-label">身份与边界 · 岗位定义</p>
         <dl class="kv">
           <dt>职责</dt><dd>${esc(a.responsibility || '')}</dd>
           <dt>产出</dt><dd>${esc(a.produces || '—')}</dd>
-          <dt>入口</dt><dd><code style="font-size:11.5px;color:var(--dim)">${esc(a.entry || '—')}</code></dd>
+          <dt>入口</dt><dd><code style="font-size:12px;color:var(--dim)">${esc(a.entry || '—')}</code></dd>
           <dt>权限</dt><dd><div class="chips">${(a.scopes||[]).map(x=>`<span class="chip tool">${esc(x)}</span>`).join('') || '—'}</div></dd>
           <dt>工具</dt><dd><div class="chips">${(a.tools||[]).map(x=>`<span class="chip tool">${esc(x)}</span>`).join('') || '—'}</div></dd>
         </dl>
-        <p class="zone-label" style="margin-top:14px">能做</p>
+        <p class="zone-label" style="margin-top:14px">允许动作</p>
         <div class="chips">${(a.can_do||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('') || '—'}</div>
-        <p class="zone-label" style="margin-top:14px">不能做</p>
+        <p class="zone-label" style="margin-top:14px">禁止边界</p>
         <div class="chips">${(a.cannot_do||[]).map(x=>`<span class="chip no">${esc(x)}</span>`).join('') || '—'}</div>
       </div>
       <div class="zone">
-        <p class="zone-label">运行状态 · 它今天干了什么</p>
+        <p class="zone-label">运行指标 · 账本实时聚合</p>
         <div class="ops">
           <div class="op ${zeros[0]}"><div class="n">${n(st.runs_today)}</div><div class="l">今日运行</div></div>
-          <div class="op"><div class="n">${n(st.runs_total)}</div><div class="l">累计运行</div></div>
-          <div class="op"><div class="n">${n(st.in_store)}</div><div class="l">在店商品</div></div>
-          <div class="op ${zeros[1]}"><div class="n">${n(st.published)}</div><div class="l">已发布</div></div>
+          <div class="op"><div class="n">${n(st.runs_total)}</div><div class="l">累计运行</div></div>${storeOps}
           <div class="op"><div class="n">${n(st.approved)}</div><div class="l">已批准</div></div>
           <div class="op ${st.rejected ? 'warn' : ''}"><div class="n">${n(st.rejected)}</div><div class="l">已打回</div></div>
           <div class="op ${st.rework_rate > 0.2 ? 'warn' : ''}"><div class="n">${rework}</div><div class="l">返工率</div></div>
@@ -271,16 +378,175 @@ function rosterCard(a) {
         </div>
         <div class="hint" style="margin-top:12px">
           状态判据：<b>${esc(st.state || '?')}</b> — ${esc(st.state_reason || '')}
-          · 「未发布」不等于失败：Agent 只能建 DRAFT，发布必须你在 Shopify 后台点。
+          · Agent 仅创建 DRAFT，正式上架需在 Shopify 后台手动完成。
         </div>
       </div>
     </div>
   </div>`;
 }
 
-function renderRoster(agents) {
+function renderAudit(a) {
+  if (!a || !a.ok) { $('#audit').innerHTML = ''; return; }
+  const sev = a.by_severity || {};
+  const top = (a.top || []).filter(r => r.issues && r.issues.length).slice(0, 8);
+  const rows = top.map(r => {
+    const cls = r.score < 80 ? 'bad' : r.score < 92 ? 'mid' : '';
+    const chips = r.issues.map(i =>
+      `<span class="au-chip ${i.severity[0]}">${esc(i.code)}</span>`).join('');
+    return `<div class="au-row">
+      <div class="au-score ${cls}">${r.score}</div>
+      <div><div>${esc(r.title)}</div><div class="au-issues">${chips}</div></div>
+    </div>`;
+  }).join('');
+  $('#audit').innerHTML = `<div class="audit">
+    <div class="audit-hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
+      <span class="dot running"></span>
+      <span class="agent-name">商品审计 Agent</span>
+      <span class="badge b-dim">T0 只读</span>
+      <span class="agent-mini">审计 <b>${a.audited || 0}</b> · 均分 <b>${a.avg_score || 0}</b></span>
+      <span class="sev">
+        ${sev.high ? `<span class="h">高危 ${sev.high}</span>` : ''}
+        ${sev.medium ? `<span class="m">中 ${sev.medium}</span>` : ''}
+        ${sev.low ? `<span class="l">低 ${sev.low}</span>` : ''}
+      </span>
+    </div>
+    <div class="audit-body">${rows || '<div class="decided">无问题</div>'}</div>
+  </div>`;
+}
+
+function renderSeo(a) {
+  if (!a || !a.ok) { $('#seo').innerHTML = ''; return; }
+  const sev = a.by_severity || {};
+  const codes = a.by_code || {};
+  const top = (a.top || []).slice(0, 6);
+  const rows = top.map(r => {
+    const cls = r.score < 80 ? 'bad' : r.score < 92 ? 'mid' : '';
+    const chips = (r.issues || []).map(i =>
+      `<span class="au-chip ${i.severity[0]}">${esc(i.code)}</span>`).join('');
+    return `<div class="au-row">
+      <div class="au-score ${cls}">${r.score}</div>
+      <div><div>${esc(r.title)}</div><div class="au-issues">${chips}</div></div>
+    </div>`;
+  }).join('');
+  const topCodes = Object.entries(codes)
+    .sort((x, y) => y[1] - x[1]).slice(0, 5)
+    .map(([c, n]) => `<span class="au-chip">${esc(c)} ${n}</span>`).join('');
+  $('#seo').innerHTML = `<div class="audit">
+    <div class="audit-hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
+      <span class="dot running"></span>
+      <span class="agent-name">SEO 元数据 Agent</span>
+      <span class="badge b-dim">T0 只读</span>
+      <span class="agent-mini">审计 <b>${a.audited || 0}</b> · 均分 <b>${a.avg_score || 0}</b></span>
+      <span class="sev">
+        ${sev.high ? `<span class="h">高危 ${sev.high}</span>` : ''}
+        ${sev.medium ? `<span class="m">中 ${sev.medium}</span>` : ''}
+        ${sev.low ? `<span class="l">低 ${sev.low}</span>` : ''}
+      </span>
+    </div>
+    <div class="audit-body">
+      <div style="margin:10px 0;display:flex;gap:6px;flex-wrap:wrap">${topCodes}</div>
+      ${rows || '<div class="decided">无问题</div>'}
+    </div>
+  </div>`;
+}
+
+function renderDedup(a) {
+  if (!a || !a.ok) { $('#dedup').innerHTML = ''; return; }
+  const conf = a.by_confidence || {};
+  const groups = a.groups || [];
+  const rows = groups.map(g => {
+    const sev = g.confidence === 'high' ? 'h' : 'm';
+    const keep = g.suggested_keep
+      ? '建议保留 ' + esc(String(g.suggested_keep).split('/').pop())
+      : '两者等价，由人工业务裁决';
+    const items = g.titles.map((t, i) => {
+      const isKeep = g.suggested_keep === g.product_ids[i];
+      const isRem = g.suggested_remove && g.suggested_remove.includes(g.product_ids[i]);
+      const mark = isRem
+        ? '<span class="mark remove">建议移除</span>'
+        : (isKeep ? '<span class="mark keep">建议保留</span>' : '<span class="mark">并列候选</span>');
+      return `<div style="padding:3px 0 3px 8px">${mark}${esc(t)}</div>`;
+    }).join('');
+    return `<div class="au-row" style="grid-template-columns:1fr">
+      <div>
+        <div class="au-issues" style="margin:0 0 6px">
+          <span class="au-chip ${sev}">${esc(g.confidence)}</span>
+          <span class="au-chip">${esc(g.reason)}</span>
+        </div>
+        ${items}
+        <div class="decided" style="margin-top:4px">${esc(g.why)} · ${keep}</div>
+      </div>
+    </div>`;
+  }).join('');
+  $('#dedup').innerHTML = `<div class="audit">
+    <div class="audit-hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
+      <span class="dot running"></span>
+      <span class="agent-name">重复商品 Agent</span>
+      <span class="badge b-dim">T0 只读</span>
+      <span class="agent-mini">扫描 <b>${a.scanned || 0}</b> · 重复组 <b>${a.groups && a.groups.length || 0}</b></span>
+      <span class="sev">
+        ${conf.high ? `<span class="h">确证 ${conf.high}</span>` : ''}
+        ${conf.medium ? `<span class="m">待核 ${conf.medium}</span>` : ''}
+      </span>
+    </div>
+    <div class="audit-body">${rows || '<div class="decided">未发现重复商品</div>'}</div>
+  </div>`;
+}
+
+function renderSite(a) {
+  if (!a || !a.ok) { $('#site').innerHTML = ''; return; }
+  const sc = a.score || {};
+  const checks = a.checks || [];
+  const order = { blocker: 0, conversion: 1, polish: 2 };
+  const stOrder = { fail: 0, manual_required: 1, unknown_scope: 2, pass: 9 };
+  const shown = checks
+    .filter(c => c.status !== 'pass')
+    .sort((x, y) => (order[x.blocking] - order[y.blocking]) ||
+                    (stOrder[x.status] - stOrder[y.status]))
+    .slice(0, 12);
+
+  const rows = shown.map(c => {
+    const cls = c.status === 'fail' ? 'h' : c.status === 'unknown_scope' ? 'm' : '';
+    return `<div class="au-row" style="grid-template-columns:1fr">
+      <div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="au-chip ${cls}">${esc(c.status)}</span>
+          <span class="au-chip">${esc(c.blocking)}</span>
+          <b style="font-size:13px">${esc(c.name)}</b>
+        </div>
+        <div class="decided" style="margin-top:3px">${esc(c.detail || '')}</div>
+        ${c.next_step ? `<div class="decided" style="color:var(--accent-ink)">下一步：${esc(c.next_step)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const scopes = (a.missing_scopes || []);
+  const scopeNote = scopes.length
+    ? `<div class="hint" style="margin-top:10px">缺只读 scope（在后台 Settings → Apps 加上后重装）：
+        <b>${scopes.map(esc).join(' · ')}</b></div>` : '';
+
+  $('#site').innerHTML = `<div class="audit">
+    <div class="audit-hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
+      <span class="dot running"></span>
+      <span class="agent-name">建站就绪度 Agent</span>
+      <span class="badge b-dim">T0 只读</span>
+      <span class="agent-mini">就绪度 <b>${sc.readiness_pct || 0}%</b> ·
+        阻塞 <b>${sc.blockers_pass || 0}/${sc.blockers_total || 0}</b></span>
+      <span class="sev">${sc.ready_for_launch_review
+        ? '<span class="h">可提交上线审阅</span>'
+        : `<span class="m">未就绪</span>`}</span>
+    </div>
+    <div class="audit-body">${rows || '<div class="decided">全部通过</div>'}${scopeNote}</div>
+  </div>`;
+}
+
+function renderRoster(agents, storeCounts, unattributed) {
   if (!agents || !agents.length) { $('#roster').innerHTML = ''; return; }
-  $('#roster').innerHTML = agents.map(rosterCard).join('');
+  const note = unattributed
+    ? `<div class="hint" style="margin-top:0;margin-bottom:12px">有 <b>${esc(unattributed)}</b> 条历史决策缺少产出 Agent 归因，
+       已排除在各 Agent 的返工率外（宁可少展示，也不摊给错的人）。</div>`
+    : '';
+  $('#roster').innerHTML = note + agents.map(a => rosterCard(a, storeCounts)).join('');
 }
 
 function render() {
@@ -295,7 +561,7 @@ function render() {
   else if (FILTER === 'done') list = ITEMS.filter(i => i.decision);
 
   $('#queue').innerHTML = list.length ? list.map(card).join('')
-    : '<div class="empty">这个筛选下没有商品</div>';
+    : '<div class="empty">当前筛选条件下没有待处理商品</div>';
 }
 
 async function decide(id, act, note) {
@@ -329,15 +595,38 @@ document.querySelectorAll('.filters button').forEach(b => {
 
 (async function load() {
   try {
-    const [qr, ar] = await Promise.all([fetch('api/queue'), fetch('api/agents')]);
+    const [qr, ar] = await Promise.all([
+      fetch('api/queue'), fetch('api/agents')
+    ]);
     const j = await qr.json();
     if (!j.ok) throw new Error(j.error);
     ITEMS = j.items;
     render();
     try {
       const a = await ar.json();
-      if (a.ok) renderRoster(a.agents);
-    } catch (e2) { /* 名册失败不该挡住队列 */ }
+      const active = ITEMS.filter(x => x.status === 'ACTIVE').length;
+      if (a.ok) renderRoster(a.agents, {
+        all: j.total_all ?? ITEMS.length,
+        active: j.total_active ?? active,
+        published: (j.total_active ?? active) > 0,
+      }, a.unattributed_decisions);
+    } catch (e2) {}
+    try {
+      const au = await (await fetch('api/audit')).json();
+      renderAudit(au);
+    } catch (e3) {}
+    try {
+      const se = await (await fetch('api/seo')).json();
+      renderSeo(se);
+    } catch (e4) {}
+    try {
+      const dd = await (await fetch('api/dedup')).json();
+      renderDedup(dd);
+    } catch (e5) {}
+    try {
+      const sd = await (await fetch('api/site')).json();
+      renderSite(sd);
+    } catch (e6) {}
   } catch (e) {
     $('#queue').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
   }

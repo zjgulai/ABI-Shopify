@@ -91,10 +91,15 @@ def live_stats() -> dict[str, int]:
 def agents_payload() -> dict:
     st = live_stats()
     roster = agent_status.snapshot(live_products=st["draft"] + st["active"])
-    for a in roster:
-        a["status"]["published"] = st["active"]
-        a["status"]["in_store"] = st["all"]
-    return {"ok": True, "agents": roster, "store": st}
+    # published/in_store 是店铺级事实，不是某个 Agent 的产出。写在每个 Agent 上会让
+    # 只读 Agent（inspector/seo/dedup）也声称自己发布了 N 个商品。只放 store 级。
+    unattributed = agent_status.unattributed_decisions()
+    return {
+        "ok": True,
+        "agents": roster,
+        "store": st,
+        "unattributed_decisions": unattributed,
+    }
 
 
 def load_queue() -> list[dict]:
@@ -225,6 +230,58 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json({"ok": False, "error": str(e)[:400]}, 500)
 
+        if u.path == "/api/audit":
+            # 只读磁盘上的审计报告，不实时查 Shopify（避免匿名刷消耗配额）
+            rp = Path(os.environ.get("MAS_AUDIT_OUT", "/tmp/mas_audit.json"))
+            if not rp.exists():
+                return self._json({"ok": False, "error": "尚无审计报告，请先运行 inspector"}, 404)
+            try:
+                d = json.loads(rp.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                return self._json({"ok": False, "error": "审计报告损坏"}, 500)
+            brief = {k: v for k, v in d.items() if k != "report"}
+            brief["ok"] = True
+            brief["top"] = d.get("report", [])[:20]
+            return self._json(brief)
+
+        if u.path == "/api/seo":
+            # 同审计：只读磁盘报告，不实时查 Shopify
+            rp = Path(os.environ.get("MAS_SEO_OUT", "/tmp/mas_seo.json"))
+            if not rp.exists():
+                return self._json({"ok": False, "error": "尚无 SEO 报告，请先运行 seo"}, 404)
+            try:
+                d = json.loads(rp.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                return self._json({"ok": False, "error": "SEO 报告损坏"}, 500)
+            brief = {k: v for k, v in d.items() if k != "report"}
+            brief["ok"] = True
+            brief["top"] = [r for r in d.get("report", []) if r.get("issues")][:20]
+            return self._json(brief)
+
+        if u.path == "/api/dedup":
+            rp = Path(os.environ.get("MAS_DEDUP_OUT", "/tmp/mas_dedup.json"))
+            if not rp.exists():
+                return self._json({"ok": False, "error": "尚无去重报告"}, 404)
+            try:
+                dd = json.loads(rp.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                return self._json({"ok": False, "error": "报告损坏"}, 500)
+            brief = {k: v for k, v in dd.items() if k != "details"}
+            brief["ok"] = True
+            brief["groups"] = dd.get("details", [])
+            return self._json(brief)
+
+        if u.path == "/api/site":
+            rp = Path(os.environ.get("MAS_SITE_OUT", "/tmp/mas_site.json"))
+            if not rp.exists():
+                return self._json({"ok": False, "error": "尚无建站就绪度报告"}, 404)
+            try:
+                sd = json.loads(rp.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                return self._json({"ok": False, "error": "报告损坏"}, 500)
+            sd["ok"] = True
+            return self._json(sd)
+
         if u.path == "/api/health":
             return self._json({"ok": True, "port": PORT})
 
@@ -307,10 +364,27 @@ class H(BaseHTTPRequestHandler):
 
         # --- 归因：共享代理凭据下无法区分是谁批的，至少记 IP/UA ---
         proxy_user = self.headers.get("X-Authenticated-User", "").strip()
+        # 决策落账时把这次预检的结论一起固化：日后回看「为什么拦/为什么放」
+        # 不能靠重跑规则——规则会变，而当初的判断依据必须可追溯。
+        rule_ids = sorted({
+            f.get("rule_id") or f.get("rule", "")
+            for f in chk["findings"]
+            if f.get("level") in ("block", "warn")
+        })
         rec = store.append({
             "product_id": pid,
             "title": product["title"],
             "decision": decision,
+            "task_id": str(body.get("task_id") or ""),
+            "attestation": body.get("attestation") or {},
+            "reject_reason": str(body.get("reject_reason") or "")[:500],
+            "rule_ids": rule_ids,
+            "precheck_snapshot": {
+                "ok": chk["ok"],
+                "block_count": chk["block_count"],
+                "warn_count": chk["warn_count"],
+                "summary": chk["summary"],
+            },
             "note": str(body.get("note") or "")[:500],
             "actor": proxy_user or "human",
             "remote_addr": self.headers.get("X-Forwarded-For", "").split(",")[0].strip()

@@ -18,13 +18,133 @@
         "删除商品（无 delete 工具，清理孤儿仅在创建失败时内部触发）",
         "改价、退款、碰订单/客户/库存/优惠券（token scope 不含）"
       ],
-      "tools": ["create_draft_product", "get_product", "list_products"],
-      "scopes": ["read_products", "write_products"],
+      "tools": [
+        "create_draft_product",
+        "get_product",
+        "list_products"
+      ],
+      "scopes": [
+        "read_products",
+        "write_products"
+      ],
       "entry": "src/mas/listing_mcp/server.py",
       "contract_test": "src/mas/listing_mcp/test_contract.py",
       "risk_tier": "T2",
       "mode": "runnable",
       "produces": "shopify_product_draft"
+    },
+    {
+      "id": "inspector",
+      "version": "0.1.0",
+      "name": "商品审计 Agent",
+      "responsibility": "对已建商品做结构审计，找出影响转化与对账的质量问题",
+      "can_do": [
+        "读取全部商品的完整结构（标题/描述/变体/SKU/图片/标签）",
+        "按 8 类规则打分（0-100），按严重度分组",
+        "输出可执行的修复建议（每个问题带 fix 字段）"
+      ],
+      "cannot_do": [
+        "修改任何商品（无 update 工具）",
+        "删除商品",
+        "发布商品",
+        "修改价格、库存、订单"
+      ],
+      "tools": [
+        "list_products",
+        "get_product"
+      ],
+      "scopes": [
+        "read_products"
+      ],
+      "entry": "src/mas/inspector/run.py",
+      "risk_tier": "T0",
+      "mode": "runnable",
+      "produces": "product_audit_report"
+    },
+    {
+      "id": "seo",
+      "version": "0.1.0",
+      "name": "SEO 元数据 Agent",
+      "responsibility": "审计商品的可发现性：meta 字段、handle 质量、关键词布局",
+      "can_do": [
+        "读取商品标题、handle、seo.title、seo.description、描述正文、标签、图片 alt",
+        "按 9 条规则打分（0-100），标出影响点击率与索引的问题",
+        "输出可直接执行的修复建议"
+      ],
+      "cannot_do": [
+        "生成关键词建议（无搜索量数据，做了就是假建议）",
+        "评判文案质量（需主观判断，不在确定性规则范围）",
+        "修改任何商品"
+      ],
+      "tools": [
+        "list_products",
+        "get_product"
+      ],
+      "scopes": [
+        "read_products"
+      ],
+      "entry": "src/mas/seo/run.py",
+      "risk_tier": "T0",
+      "mode": "runnable",
+      "produces": "seo_audit_report"
+    },
+    {
+      "id": "dedup",
+      "version": "0.1.0",
+      "name": "重复商品 Agent",
+      "responsibility": "找出被重复创建的商品，按证据强度分级",
+      "can_do": [
+        "比对全部商品的 SKU 集合、handle、标题归一化形式",
+        "按 identical / subset / partial / title-similar 四级给证据",
+        "给出保留建议（分不出高下时明确返回并列，不硬选）"
+      ],
+      "cannot_do": [
+        "合并或删除商品（无 update/delete 工具）",
+        "判断哪个商品「该」保留（需业务判断：渠道、库存、外链）",
+        "修改任何字段"
+      ],
+      "tools": [
+        "list_products"
+      ],
+      "scopes": [
+        "read_products"
+      ],
+      "entry": "src/mas/dedup/run.py",
+      "risk_tier": "T0",
+      "mode": "runnable",
+      "produces": "duplicate_report"
+    },
+    {
+      "id": "site_ready",
+      "version": "0.1.0",
+      "name": "建站就绪度 Agent",
+      "responsibility": "审计店铺建站就绪度，按三级列出缺口并给确切下一步",
+      "can_do": [
+        "实测店铺状态：店名/邮箱/币种/时区/主域名/SSL/商品状态分布/集合",
+        "24 项检查按上线阻塞/影响转化/后续优化三级分类",
+        "每个缺口给确切下一步：能 API 的给调用，不能的给后台路径",
+        "汇总缺失的 access scope 清单，可直接照做"
+      ],
+      "cannot_do": [
+        "不创建/修改/删除任何 Shopify 资源（无写 mutation）",
+        "不申请 scope（scope 授权必须商户在后台操作）",
+        "不改店名/邮箱/币种/时区（Shop 对象只读）",
+        "不连接域名/不改 DNS（无 domainCreate）",
+        "不开通支付/不配税务/不写配送规则（无 API）",
+        "不写主题文件（需 write_themes + Shopify exemption）",
+        "不输出「已建站完成」，最高状态 ready_for_launch_review",
+        "不把 unknown_scope / unknown_config 算作通过"
+      ],
+      "tools": [
+        "list_products"
+      ],
+      "scopes": [
+        "read_products"
+      ],
+      "entry": "src/mas/site/run.py",
+      "risk_tier": "T0",
+      "mode": "runnable",
+      "produces": "site_readiness_report"
     }
   ]
 }

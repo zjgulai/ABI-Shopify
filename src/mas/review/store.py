@@ -8,13 +8,47 @@ import time
 from pathlib import Path
 from typing import Any
 
+from mas.core import ledger
+
 LOG = Path(os.environ.get("MAS_REVIEW_LOG",
                           "~/.shopify-mas/review_decisions.jsonl")).expanduser()
 
 
+def _review_agent_id() -> str:
+    """延迟读取：模块级缓存会让 import 顺序决定身份。"""
+    return os.environ.get("MAS_AGENT_ID", "review")
+
+
+def resolve_producing_agent(product_id: str, task_id: str = "") -> str:
+    """这条决策针对的商品是哪个 Agent 造的。
+
+    agent 字段记的是「谁写的这条决策」（= review），不能用来归因返工率——
+    否则 5 个 Agent 共享同一组 approved/rejected。产出方只能从 runs 账本反查。
+    优先用 task_id（精确），回退 product_id；查不到返回 unattributed，
+    由调用方决定如何展示，绝不猜。
+    """
+    for r in ledger.read_runs():
+        if task_id and r.get("task_id") and r.get("task_id") == task_id:
+            return r.get("agent") or "unattributed"
+    for r in ledger.read_runs():
+        if product_id and r.get("product_id") == product_id:
+            return r.get("agent") or "unattributed"
+    return "unattributed"
+
+
 def append(rec: dict[str, Any]) -> dict[str, Any]:
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **rec}
+    # agent 是「谁写的这条决策」，producing_agent 是「被审的商品是谁造的」。
+    # 返工率必须按 producing_agent 归因，否则一个 Agent 的返工算到所有人头上。
+    rec = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "agent": _review_agent_id(),
+        "producing_agent": resolve_producing_agent(
+            str(rec.get("product_id") or ""),
+            str(rec.get("task_id") or ""),
+        ),
+        **rec,
+    }
     with LOG.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec

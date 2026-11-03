@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import time
+import uuid
 from typing import Any
 
 from .config import store_domain
-from .ledger import log
+from .ledger import log, log_failure
 from .models import DraftProductInput, ProductOption, Variant
 from .shopify import get_product, graphql, raise_user_errors
 
@@ -54,6 +55,9 @@ mutation DiscardOrphan($input: ProductDeleteInput!) {
 def create_draft(payload: DraftProductInput) -> dict[str, Any]:
     """创建 Shopify 商品，状态强制为 DRAFT。本函数无法发布商品。"""
     started = time.time()
+    # task_id 是运行与决策之间的唯一外键；没有它，runs 与 review_decisions 只能靠
+    # product_id 弱关联，无法回答「这次生成经过了什么检查」。
+    task_id = uuid.uuid4().hex[:16]
 
     product: dict[str, Any] = {
         "title": payload.title,
@@ -81,9 +85,14 @@ def create_draft(payload: DraftProductInput) -> dict[str, Any]:
         else None
     )
 
-    data = graphql(Q_CREATE, {"product": product, "media": media})
-    created = data["productCreate"]
-    raise_user_errors(created, "productCreate")
+    try:
+        data = graphql(Q_CREATE, {"product": product, "media": media})
+        created = data["productCreate"]
+        raise_user_errors(created, "productCreate")
+    except Exception as exc:
+        # productCreate 阶段没有 product_id，只能靠 task_id 关联后续排查
+        log_failure("create_draft_product", exc, task_id=task_id, phase="product_create")
+        raise
 
     node = created["product"]
     product_id = node["id"]
@@ -92,11 +101,15 @@ def create_draft(payload: DraftProductInput) -> dict[str, Any]:
     # 的残骸留在店里，而调用方只看到抛错。必须自清理，否则批量跑会积累孤儿商品。
     try:
         variants_written = _write_variants(product_id, payload)
-    except Exception:
+    except Exception as exc:
+        # 失败必须落账。此前只在成功路径 log，导致 89 行账本里 0 条失败——
+        # 控制台显示"没失败过"，实际跑挂过（2 条 _discard_orphan 就是证据）。
+        log_failure("create_draft_product", exc, task_id=task_id,
+                    product_id=product_id, phase="write_variants")
         _discard_orphan(product_id)
         raise
 
-    return _finish(product_id, node, variants_written, started)
+    return _finish(product_id, node, variants_written, started, task_id)
 
 
 def _write_variants(product_id: str, payload: DraftProductInput) -> int:
@@ -152,7 +165,13 @@ def _discard_orphan(product_id: str) -> None:
              "reason": "cleanup_failed", "product_id": product_id, "error": str(exc)[:200]})
 
 
-def _finish(product_id: str, node: dict[str, Any], variants_written: int, started: float) -> dict[str, Any]:
+def _finish(
+    product_id: str,
+    node: dict[str, Any],
+    variants_written: int,
+    started: float,
+    task_id: str,
+) -> dict[str, Any]:
     # 写后读回：把"误发布"从不可检测的越界变成可检测的违规
     readback = _assert_draft(product_id)
 
@@ -160,6 +179,7 @@ def _finish(product_id: str, node: dict[str, Any], variants_written: int, starte
         {
             "tool": "create_draft_product",
             "ok": True,
+            "task_id": task_id,
             "product_id": product_id,
             "status_readback": readback["status"],
             "variant_count": len(readback.get("variants", {}).get("nodes", [])),
@@ -169,6 +189,7 @@ def _finish(product_id: str, node: dict[str, Any], variants_written: int, starte
     )
 
     return {
+        "task_id": task_id,
         "product_id": product_id,
         "handle": node["handle"],
         "status": readback["status"],

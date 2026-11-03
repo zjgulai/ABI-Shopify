@@ -19,6 +19,10 @@ COPY src/mas/status.py        /app/mas/status.py
 COPY src/mas/agents.json      /app/mas/agents.json
 COPY src/mas/core             /app/mas/core
 COPY src/mas/review           /app/mas/review
+COPY src/mas/inspector        /app/mas/inspector
+COPY src/mas/seo              /app/mas/seo
+COPY src/mas/dedup            /app/mas/dedup
+COPY src/mas/site             /app/mas/site
 
 # 非 root 运行
 RUN useradd -r -u 10001 -s /sbin/nologin mas \

@@ -50,7 +50,10 @@ def _day(ts: str) -> str:
 
 def compute(agent_id: str, live_products: int | None = None) -> dict[str, Any]:
     runs = [r for r in _read_jsonl(RUN_LOG) if r.get("agent") == agent_id]
-    decisions = _read_jsonl(DECISION_LOG)
+    # 决策按 producing_agent 归因。旧记录没有这个字段——它们属于哪个 Agent 已经
+    # 无法可靠恢复，只能归入 unattributed，不摊给任何一个 Agent（摊了就是造假）。
+    decisions = [d for d in _read_jsonl(DECISION_LOG)
+                 if d.get("producing_agent") == agent_id]
     today = time.strftime("%Y-%m-%d")
 
     # 注意：账本里的 product_id 数是「创建次数」，不是「当前存活数」。
@@ -88,6 +91,11 @@ def compute(agent_id: str, live_products: int | None = None) -> dict[str, Any]:
         "runs_total": len(runs),
         "runs_today": runs_today,
         "failures": failures,
+        # 「没有失败记录」不等于「没失败过」。此前 log() 只写在成功路径，
+        # failures 恒为 0。用 successes 对账：两者相加应等于 runs_total，
+        # 差值为「既不成功也没记失败」的丢失记录，必须可见。
+        "successes": sum(1 for r in runs if r.get("ok") is True),
+        "unrecorded": sum(1 for r in runs if "ok" not in r),
         "created_attempts": len(created_attempts),
         "produced_live": live_products,   # None = 未查询，不假装知道
         "approved": approved,
@@ -98,6 +106,13 @@ def compute(agent_id: str, live_products: int | None = None) -> dict[str, Any]:
         "state": state,
         "state_reason": why,
     }
+
+
+def unattributed_decisions() -> int:
+    """没有 producing_agent 的旧决策条数。不为 0 说明账本里有无法归因的历史，
+    必须在 UI 上明示，否则用户会把「已决定 3 条」当成 3 条都可归因。"""
+    return sum(1 for d in _read_jsonl(DECISION_LOG)
+               if not d.get("producing_agent"))
 
 
 def snapshot(live_products: int | None = None) -> list[dict[str, Any]]:

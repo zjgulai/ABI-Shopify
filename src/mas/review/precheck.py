@@ -24,7 +24,10 @@ class RuleLoadError(RuntimeError):
     pass
 
 
-def _load_rules() -> tuple[list[tuple[re.Pattern, str]], list[tuple[re.Pattern, str]]]:
+RuleTuple = tuple[re.Pattern[str], str, str]  # (pattern, why, rule_id)
+
+
+def _load_rules() -> tuple[list[RuleTuple], list[RuleTuple]]:
     """加载规则。任何一条编译失败都必须抛错。
 
     静默跳过坏规则等于悄悄削掉一条合规检查，而预检仍显示"通过" ——
@@ -36,7 +39,7 @@ def _load_rules() -> tuple[list[tuple[re.Pattern, str]], list[tuple[re.Pattern, 
     for bucket, target in (("hard", hard), ("soft", soft)):
         for i, r in enumerate(data.get(bucket, [])):
             try:
-                target.append((re.compile(r["regex"], re.I), r["why"]))
+                target.append((re.compile(r["regex"], re.I), r["why"], r.get("id", "")))
             except re.error as exc:
                 broken.append(f"{bucket}[{i}]: {exc} | {r['regex'][:80]}")
     if broken:
@@ -80,16 +83,16 @@ def _strip_html(h: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _scan(text: str, rules: list[tuple[re.Pattern, str]], level: Level, field: str = "") -> list[dict[str, Any]]:
+def _scan(text: str, rules: list[RuleTuple], level: Level, field: str = "") -> list[dict[str, Any]]:
     if not text:
         return []
     # 先剔除免责/建议就医的上下文，避免把合规声明判成违规
     for ctx in ALLOWLIST_CONTEXT:
         text = re.sub(ctx, " __OK__ ", text, flags=re.I)
     out = []
-    for rx, why in rules:
+    for rx, why, rid in rules:
         for m in rx.finditer(text):
-            out.append({"level": level, "rule": "claim", "field": field,
+            out.append({"level": level, "rule": "claim", "rule_id": rid, "field": field,
                         "match": m.group(0)[:80], "why": why})
     return out
 
