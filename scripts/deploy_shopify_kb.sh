@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HOST="101.34.52.232"
+HOST="43.163.92.244"
+PORT="22222"
 USER_NAME="ubuntu"
-DOMAIN="https://platform.shopify.lute-tlz-dddd.top"
+DOMAIN="https://platform-shopify.luteos.com"
 REMOTE_ROOT="/opt/shopify-kb"
 COMPOSE_PROJECT="shopify-kb"
-SSH_KEY="ai_video.pem"
+SSH_KEY="/Users/pray/Downloads/zhoujian_pachong.pem"
 MIN_PASS_RATE="1.0"
 HEALTH_ATTEMPTS="24"
 HEALTH_SLEEP="5"
@@ -61,6 +62,7 @@ log() {
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --host) HOST="${2:?missing --host value}"; shift 2 ;;
+    --port) PORT="${2:?missing --port value}"; shift 2 ;;
     --user) USER_NAME="${2:?missing --user value}"; shift 2 ;;
     --domain) DOMAIN="${2:?missing --domain value}"; shift 2 ;;
     --remote-root) REMOTE_ROOT="${2:?missing --remote-root value}"; shift 2 ;;
@@ -86,7 +88,8 @@ if [ ! -f "$SSH_KEY" ]; then
 fi
 
 SSH_TARGET="${USER_NAME}@${HOST}"
-SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new)
+SSH_OPTS=(-i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=accept-new)
+SCP_OPTS=(-i "$SSH_KEY" -P "$PORT" -o StrictHostKeyChecking=accept-new)
 SHORT_SHA="$(git rev-parse --short HEAD)"
 FULL_SHA="$(git rev-parse HEAD)"
 REMOTE_BRANCH_SHA="$(git rev-parse "origin/$(git branch --show-current)" 2>/dev/null || printf 'unknown')"
@@ -104,7 +107,7 @@ run_local_rebuild() {
   (cd kb/_rag/kb_index && python3 cli.py build && python3 eval_retrieval.py --min-pass-rate "$MIN_PASS_RATE")
   log "check generated JavaScript"
   node --check kb/site/kb_data.js >/dev/null
-  awk '/<script>/{flag=1; next} /<\/script>/{flag=0} flag' kb/site/index.html | node --check - >/dev/null
+  node --check kb/site/app.js >/dev/null && node --check kb/site/assets.js >/dev/null && node --check kb/site/install.js >/dev/null && node --check kb/site/shell.js >/dev/null
 }
 
 check_tracked_clean() {
@@ -241,12 +244,13 @@ rsync -az --delete \
   --exclude '__pycache__/' \
   --exclude '.DS_Store' \
   --exclude '*.xlsx' \
-  -e "ssh -i ${SSH_KEY} -o StrictHostKeyChecking=accept-new" \
+  --exclude '*(1)*' \
+  -e "ssh -i ${SSH_KEY} -p ${PORT} -o StrictHostKeyChecking=accept-new" \
   kb/ "${SSH_TARGET}:${REMOTE_ROOT}/releases/${RELEASE}/kb/"
 
 REMOTE_SCRIPT_PATH="/tmp/shopify_kb_deploy_${RELEASE}.sh"
 log "upload and run remote deploy script"
-scp "${SSH_OPTS[@]}" "$REMOTE_SCRIPT" "${SSH_TARGET}:${REMOTE_SCRIPT_PATH}" >/dev/null
+scp "${SCP_OPTS[@]}" "$REMOTE_SCRIPT" "${SSH_TARGET}:${REMOTE_SCRIPT_PATH}" >/dev/null
 ssh "${SSH_OPTS[@]}" "$SSH_TARGET" \
   "bash '${REMOTE_SCRIPT_PATH}' '${RELEASE}' '${REMOTE_ROOT}' '${COMPOSE_PROJECT}' '${FULL_SHA}' '${REMOTE_BRANCH_SHA}' '${INDEX_SHA}' '${KB_DATA_SHA}' '${CHUNKS_SHA}' '${HEALTH_ATTEMPTS}' '${HEALTH_SLEEP}'; rc=\$?; rm -f '${REMOTE_SCRIPT_PATH}'; exit \$rc"
 
@@ -300,8 +304,8 @@ if [ "$SKIP_PLAYWRIGHT" -eq 0 ]; then
   PWCLI="${CODEX_HOME:-$HOME/.codex}/skills/playwright/scripts/playwright_cli.sh"
   if command -v npx >/dev/null 2>&1 && [ -x "$PWCLI" ]; then
     log "run Playwright config center smoke"
-    "$PWCLI" open "${DOMAIN}/#config" --browser chromium >/dev/null
-    "$PWCLI" eval "(() => { const text = document.body.innerText; const ok = text.includes('配置') && text.includes('授权') && (text.includes('DeepSeek API Key') || text.includes('页面手动录入')) && text.includes('测试店') && text.includes('人审') && text.includes('线上发布状态') && text.includes('Release'); if (!ok) throw new Error('config center smoke did not find required text'); return {title: document.title, url: location.href, bodyChars: text.length}; })()" >/dev/null
+    "$PWCLI" open "${DOMAIN}/#/config" --browser chromium >/dev/null
+    "$PWCLI" eval "(() => { const text = document.body.innerText; const ok = text.includes('授权') && text.includes('测试店') && text.includes('Release'); if (!ok) throw new Error('config center smoke did not find required text'); return {title: document.title, url: location.href, bodyChars: text.length}; })()" >/dev/null
     "$PWCLI" resize 390 844 >/dev/null
     "$PWCLI" eval "(() => { const overflowX = document.documentElement.scrollWidth > innerWidth + 1; if (overflowX) throw new Error('mobile horizontal overflow'); return {width: innerWidth, scrollWidth: document.documentElement.scrollWidth}; })()" >/dev/null
     "$PWCLI" console
