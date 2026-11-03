@@ -1,18 +1,22 @@
 # -*- coding: utf-8 -*-
 """安全后端:DeepSeek RAG 问答。API Key 由页面手动录入并随请求转发;服务端不保存。
 运行:  pip install flask  &&  python server.py  → http://localhost:8000
-可选:  DEEPSEEK_MODEL=deepseek-v4-pro(默认 deepseek-v4-flash);
+可选:  DEEPSEEK_MODEL=deepseek-chat;
        DEEPSEEK_API_KEY 可作为本地 fallback,部署时不必配置。"""
-import os,sys,json,urllib.request
+import os,sys,re,json,urllib.request
 from flask import Flask,request,jsonify,send_from_directory
 HERE=os.path.dirname(os.path.abspath(__file__))
 DEPLOY_STATUS_PATH=os.path.join(HERE,"deploy_status.json")
 sys.path.insert(0,os.path.join(HERE,"..","_rag","kb_index"))
-KEY=os.environ.get("DEEPSEEK_API_KEY"); MODEL=os.environ.get("DEEPSEEK_MODEL","deepseek-v4-flash")
+KEY=os.environ.get("DEEPSEEK_API_KEY"); MODEL=os.environ.get("DEEPSEEK_MODEL","deepseek-chat")
+EMOJI_RE=re.compile("[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\u2B00-\\u2BFF\\uFE0F\\u200D]")
+def strip_emoji(s):
+    return EMOJI_RE.sub("", s) if isinstance(s, str) else s
+
 try:
-    import retriever as R; _r=R.Retriever(); print("✓ retriever loaded")
+    import retriever as R; _r=R.Retriever(); print("[OK] retriever loaded")
 except Exception as e:
-    _r=None; print("! retriever unavailable (先在 kb_index 跑 python cli.py build):",e)
+    _r=None; print("[WARN] retriever unavailable (先在 kb_index 跑 python cli.py build):",e)
 app=Flask(__name__,static_folder=None)
 @app.get("/api/health")
 def health(): return jsonify(ok=True,retriever=_r is not None,model=MODEL,server_key_set=bool(KEY),client_key_supported=True)
@@ -52,15 +56,15 @@ def deploy_status():
 
 @app.post("/api/chat")
 def chat():
-    b=request.get_json(force=True); q=b.get("question","")
+    b=request.get_json(force=True); q=strip_emoji(b.get("question",""))
     api_key=(b.get("api_key") or KEY or "").strip()
     if not api_key: return jsonify(error="请先在页面填入 DeepSeek API Key")
     cites=[]
     if _r:
         hits=_r.search(q,6)
-        ctx="\n\n".join(f"[{i+1}] ({d['doc_title']}›{d['section']})\n{d['text']}" for i,(s,d) in enumerate(hits))
-        cites=[f"{d['doc_title']}›{d['section']}" for s,d in hits[:4]]
-        messages=[{"role":"system","content":"你是 Shopify 独立站 AI 经营知识库问答助手。只依据【知识库片段】用中文简洁专业作答;无法回答时说明并建议查看相关节点。"},
+        ctx="\n\n".join(f"[{i+1}] ({d['doc_title']}›{d['section']})\n{strip_emoji(d['text'])}" for i,(s,d) in enumerate(hits))
+        cites=[strip_emoji(f"{d['doc_title']}›{d['section']}") for s,d in hits[:4]]
+        messages=[{"role":"system","content":"你是 Shopify 独立站 AI 经营知识库问答助手。只依据【知识库片段】用中文简洁专业作答；严禁使用任何 emoji 表情符号；无法回答时说明并建议查看相关节点。"},
                   {"role":"user","content":f"【知识库片段】\n{ctx}\n\n【问题】{q}"}]
     else:
         messages=b.get("messages",[{"role":"user","content":q}])
@@ -69,7 +73,9 @@ def chat():
             data=json.dumps({"model":MODEL,"messages":messages,"temperature":0.3}).encode(),
             headers={"Content-Type":"application/json","Authorization":"Bearer "+api_key})
         with urllib.request.urlopen(req,timeout=90) as r:
-            j=json.loads(r.read()); return jsonify(answer=j["choices"][0]["message"]["content"],cites=cites)
+            j=json.loads(r.read())
+            ans=strip_emoji(j["choices"][0]["message"]["content"])
+            return jsonify(answer=ans,cites=cites)
     except Exception as e:
         return jsonify(error=f"DeepSeek 调用失败:{e}")
 @app.get("/")

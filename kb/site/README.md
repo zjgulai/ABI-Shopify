@@ -29,10 +29,10 @@ python server.py                                 # 3) 打开 http://localhost:80
 - Command Center:首屏展示当前资产、执行状态、授权边界和三条主入口。
 - 路径选择:新店冷启动、已有店诊断、Theme 快速上线、Hydrogen 改造、站外增长、联盟红人和 T7 测试店准备 7 条 Journey;T7 Journey 现在包含本地 preflight、development store 域名确认和人审文本。
 - 技术选型中心:区分 Theme、Hydrogen、Shopify App、Checkout/UI Extension、CLI/MCP、Storefront MCP/UCP 的场景、输出和风险。
-- SOP 库:把建站、Listing、SEO/CRO、增长、中文社媒入库、归因、素材授权、履约库存、客户 VOC、风控、Creator Store Front、UCP 和 T7 Runbook 变成可检索 playbook。
+- SOP 库:把建站、Listing、SEO/CRO、增长、中文社媒入库、归因、素材授权、履约库存、客户 VOC、风控、Creator Store Front、UCP、Catalog 只读发现和 T7 Runbook 变成可检索 playbook。
 - 工程仓库地图:基于 GitHub P0 官方仓库结构快照,展示 Theme、Hydrogen、App Template、UI Extension、CLI/MCP 的适用场景、输出和边界。
 - 增长作战室:把 SEO/GEO、Meta/Google Ads、Reddit、YouTube/PR、KOL/UGC、Affiliate/Creator Store Front、Deal/大促统一到渠道角色、承接、归因指标和复盘节奏。
-- Agent 工作流库:市场洞察、内容素材、红人联盟、SEO/GEO、广告诊断、经营复盘 6 类 Agent,并展示任务模板和移交物。
+- Agent 工作流库:市场洞察、内容素材、红人联盟、SEO/GEO、广告诊断、经营复盘 6 类 Agent,并展示任务模板和移交物;运营 Agent 数据接入包定义真实/脱敏快照的 schema、校验脚本、只读巡检报告和动作审批包渲染。
 - 配置与授权中心:统一录入测试店域名,生成 T7 preflight 命令、CLI 登录指引、只读/受控写审批文本,并维护浏览器本地证据台账;页面不登录 Shopify、不读写店铺、不保存 Shopify 凭据。
 - 执行准备度:T6 多源入库、DeepSeek 问答、T7 测试店本地前置检查、测试店只读、T7 受控写、外部规则核验等能力状态。
 - 风控与人审闸:真实店铺写入、Admin API/MCP token、Checkout/UI Extension、社区发帖、UGC 授权、广告预算和折扣佣金。
@@ -55,5 +55,28 @@ python server.py                                 # 3) 打开 http://localhost:80
 
 ## T7 前置补充
 - `../10-自动化编排/T7测试店授权前置包.md`:测试店创建、CLI/AI Toolkit/Dev MCP 本地前置、人审文本和低风险测试写入建议。
+- `../10-自动化编排/Catalog只读发现执行包.md`:UCP/Catalog 的 read-only discovery 查询矩阵、命令模板、证据台账和 gate 状态码;真实执行仍等待测试店授权和 agent profile 状态确认。
+- `../10-自动化编排/运营Agent真实数据接入执行包.md`:真实/脱敏经营快照字段、CSV 映射、隐私边界和本地校验命令。
+- `../10-自动化编排/运营Agent只读巡检报告执行包.md`:只读巡检报告结构、owner 映射、管理层价值表达和后续审批 gate。
+- `../10-自动化编排/运营Agent动作审批包执行包.md`:逐条动作审批包 schema、审批文本、风险、回滚和执行后复查字段。
+- `../10-自动化编排/LoopEngineering总控状态面板.md`:Loop 0/A/B/C/D/E 的状态、证据等级、等待输入和下一 gate 总控面板。
+- `../10-自动化编排/LoopEngineering资源投入路线图.md`:把 loop readiness 转成面向 owner/领导的资源投入项、授权清单、业务价值和验收证据。
+- `../10-自动化编排/LoopEngineeringOwnerReview会议包.md`:把资源路线图压缩成 30 分钟 owner review 议程、决策表、证据台账和下周指派。
+- `../10-自动化编排/LoopEngineeringStakeholder请求包.md`:把 owner review 决策表拆成给各 owner 的手动请求文本、材料清单和验收证据。
+- `../10-自动化编排/LoopEngineeringStakeholder回复接收与路由包.md`:把 owner 回复转成本地 intake 槽位、脱敏检查和 Loop A/B/C/D/E 路由规则。
+- `../10-自动化编排/LoopEngineeringStakeholder回复Fixture路由Smoke包.md`:用 synthetic reply fixture 验证字段检查、脱敏探针和 A/B/C/D/E 路由输出。
+- `../10-自动化编排/LoopEngineeringRouteSpecific交接包模板.md`:把 A/B/C/D/E 路由结果转成入口条件、预检查、证据要求和禁止升级。
+- `../10-自动化编排/LoopEngineering外部输入等待台账.md`:把 route-specific 交接模板汇总成 owner 回复等待台账,跟踪材料、证据路径、隐私检查和下一 gate。
+- `../tools/validate_ops_snapshot.py`:本地校验 `ops_snapshot.json`,生成只读巡检候选摘要;不连接任何业务系统。
+- `../tools/render_ops_patrol_report.py`:把 snapshot 和 validation summary 渲染为 Markdown 巡检报告草稿;仍停留在 review-only 层。
+- `../tools/render_ops_action_approval_packet.py`:把巡检候选任务渲染为 Markdown/JSON 审批包草稿;默认不授权外部写入。
+- `../tools/render_loop_status_dashboard.py`:读取计划和进度,渲染 Loop Engineering Markdown/JSON 总控面板;不触发任何外部动作。
+- `../tools/render_loop_resource_roadmap.py`:读取总控面板 JSON,渲染资源投入路线图;不触发任何外部动作。
+- `../tools/render_owner_review_briefing.py`:读取资源路线图和总控面板,渲染 owner review 会议包;不触发任何外部动作。
+- `../tools/render_stakeholder_request_pack.py`:读取 owner review 会议包,渲染 stakeholder 请求包;不发送消息,不触发任何外部动作。
+- `../tools/render_stakeholder_response_intake.py`:读取 stakeholder 请求包,渲染回复 intake 与路由包;不接收密钥、不发送消息、不触发任何外部动作。
+- `../tools/smoke_stakeholder_response_routing.py`:读取回复 intake 包,生成 synthetic fixture 和路由 smoke 摘要;不接收真实 owner 材料。
+- `../tools/render_route_specific_handoff_templates.py`:读取回复 intake 与 fixture smoke 摘要,渲染 route-specific 交接模板;不执行任何建议命令。
+- `../tools/render_external_input_tracker.py`:读取 route-specific 交接模板,渲染 owner 回复等待台账;不接收真实材料、不触发任何外部动作。
 - `../tools/t7_test_store_preflight.py`:本地只读检查脚本,不登录 Shopify、不访问网络、不读取或写入店铺、不输出密钥值。
 - 网站 `#config` 配置与授权中心:把测试店域名、preflight 命令、人审文本和本地证据台账统一到页面内;真实 `shopify auth login`、测试店读取和 mutation 执行仍必须由用户现场确认。

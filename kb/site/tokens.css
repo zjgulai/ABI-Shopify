@@ -1,0 +1,123 @@
+/* 森林绿品牌语义层（Botanical / Forest Emerald Design System）。
+   规范：暖绿鼠尾草中性底 + 高对比森林绿品牌色 + 同轴六阶节点色 + 六档角色字阶。 */
+
+:root {
+  /* 1. 鼠尾草暖绿中性阶（Sage-tinted Neutrals） */
+  --bg:             #fafbf8;  /* 页面画布底色 */
+  --bg-subtle:      #f2f5ef;  /* 分区/侧栏/表头底色 */
+  --surface:        #e7ede3;  /* 组件浅底 */
+  --surface-hover:  #dce5d7;  /* 悬停 */
+  --surface-active: #cfdcc8;  /* 选中 */
+
+  --border-subtle:  #dce3d7;  /* 内部 hairline 分隔线 */
+  --border:         #c6d1bf;  /* 容器外边框 */
+  --border-strong:  #9fb096;  /* 强调/悬停边框 */
+
+  --card-white:     #ffffff;
+  --code-bg:        #111c15;  /* 深林墨绿代码块底 */
+  --code-fg:        #e6efe8;  /* 深底文字 14.2:1 */
+
+  --text-subtle:    #526356;  /* 次要文字 5.8:1 */
+  --text:           #142218;  /* 森林墨黑正文 15.6:1 */
+  --text-muted:     #526356;
+
+  /* 2. 主品牌色：Forest Emerald（森林绿） */
+  --accent:         #1b6b47;  /* 实心主按钮底（配白字 6.48:1，AA 通过） */
+  --accent-hover:   #124d33;  /* 悬停深林绿（配白字 9.85:1） */
+  --accent-text:    #165e3e;  /* 浅底上的品牌文字/链接（7.45:1） */
+  --accent-on-bg:   #0f3d28;  /* 浅绿底上的高对比文字（10.6:1） */
+  --accent-bg:      #e2f1e8;  /* 浅绿高亮底 */
+  --accent-border:  #88b99a;  /* 品牌描边 */
+
+  /* 3. 同轴六阶绿色节点组（替代旧版蓝/紫/青/琥珀彩虹色盘，白字对比度全部 >= 5.2:1） */
+  --node-1-bg: #e2f1e8; --node-1-line: #88b99a; --node-1-solid: #14593b;
+  --node-2-bg: #e6f2e6; --node-2-line: #94bf97; --node-2-solid: #1f6642;
+  --node-3-bg: #ebf3e6; --node-3-line: #a3c493; --node-3-solid: #2d6e3e;
+  --node-4-bg: #e4f1ee; --node-4-line: #8ebcb2; --node-4-solid: #1d6459;
+  --node-5-bg: #eff2e2; --node-5-line: #b8c28c; --node-5-solid: #4d6628;
+  --node-6-bg: #eaeeea; --node-6-line: #a7b5a9; --node-6-solid: #2b4233;
+
+  /* 4. 语义状态色（仅用于状态反馈，绝不用于装饰） */
+  --warn:           #b7791f;
+  --warn-text:      #85550f;
+  --warn-on-bg:     #452d0b;
+  --warn-bg:        #f7eed8;
+  --warn-border:    #dec082;
+
+  --danger:         #b4433a;
+  --danger-text:    #993129;
+  --danger-on-bg:   #4a1713;
+  --danger-bg:      #f9e6e4;
+  --danger-border:  #dfa39d;
+
+  --info:           #246359;
+  --info-text:      #1d574e;
+  --info-on-bg:     #0f302b;
+  --info-bg:        #e1efec;
+  --info-border:    #93bdb5;
+
+  /* 5. 侧栏与遮罩 */
+  --nav-bg:         #f2f5ef;
+  --nav-surface:    #e7ede3;
+  --nav-hover:      #dce5d7;
+  --nav-active:     #cfdcc8;
+  --nav-text:       #142218;
+  --nav-text-dim:   #526356;
+  --nav-text-hi:    #0a140d;
+  --nav-border:     #dce3d7;
+
+  --overlay:        rgba(12, 26, 18, 0.62);
+  --overlay-strong: rgba(8, 18, 12, 0.90);
+  --scrim:          rgba(20, 34, 24, 0.42);
+
+  /* 6. 角色字号体系（6 档明确层级，告别 h1=h2=21px 塌缩） */
+  --fs-xs:          12px;   /* 表头、状态胶囊、时间戳 */
+  --fs-sm:          14px;   /* 正文、导航、表单、列表 */
+  --fs-md:          16px;   /* 卡片标题 h3 */
+  --fs-lg:          18px;   /* 面板标题、副标题 lead */
+  --fs-xl:          22px;   /* 视图主标题 h2.t */
+  --fs-metric:      28px;   /* KPI 与统计大数字 */
+  --fs-display:     clamp(28px, 3.4vw, 34px); /* 总览 Hero h1 */
+
+  --fs-base:        var(--fs-sm);
+
+  /* 7. 间距基数 4px */
+  --s1: 4px;  --s2: 8px;  --s3: 12px;
+  --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+
+  /* 8. 圆角与阴影（静态卡片一律零阴影，仅浮层使用 shadow-md） */
+  --r-outer: 8px;
+  --r-inner: 5px;
+  --r-pill:  999px;
+
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(20, 34, 24, 0.12);
+
+  --focus-ring: #1b6b47;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 160ms;
+}
+
+/* 兼容性别名全部收敛至森林绿语义层 */
+:root {
+  --ink:       var(--text);
+  --navy:      var(--accent-hover);
+  --green:     var(--accent);
+  --green2:    var(--accent-hover);
+  --lime:      var(--accent-border);
+  --mint:      var(--accent-bg);
+  --indigo:    var(--accent);
+  --lav:       var(--accent-bg);
+  --teal:      var(--info-text);
+  --tealbg:    var(--info-bg);
+  --blue:      var(--accent);
+  --bluebg:    var(--accent-bg);
+  --amber:     var(--warn-text);
+  --amberbg:   var(--warn-bg);
+  --dangerbg:  var(--danger-bg);
+  --card:      #ffffff;
+  --grey:      var(--text-subtle);
+  --line:      var(--border);
+  --sh:        var(--shadow-md);
+  --sh2:       none;
+}
