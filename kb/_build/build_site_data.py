@@ -65,7 +65,7 @@ for d in sorted(glob.glob(KB+"[0-9]*/")):
             subs=[l.strip("- ").strip() for l in s.splitlines() if l.strip().startswith("- ")]
     docs=[]; doc_sources=[]
     for sub in sorted(glob.glob(os.path.join(d,"*.md"))):
-        if os.path.basename(sub)=="README.md": continue
+        if os.path.basename(sub)=="README.md" or "(1)" in os.path.basename(sub): continue
         sm,sb=parse(sub)
         if isinstance(sm.get("sources"),list): doc_sources.extend(sm.get("sources"))
         docs.append({"title":sm.get("title",os.path.basename(sub)[:-3]),"md":sb})

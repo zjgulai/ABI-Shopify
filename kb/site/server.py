@@ -4,7 +4,7 @@
 可选:  DEEPSEEK_MODEL=deepseek-chat;
        DEEPSEEK_API_KEY 可作为本地 fallback,部署时不必配置。"""
 import os,sys,re,json,urllib.request
-from flask import Flask,request,jsonify,send_from_directory
+from flask import Flask,abort,request,jsonify,send_from_directory
 HERE=os.path.dirname(os.path.abspath(__file__))
 DEPLOY_STATUS_PATH=os.path.join(HERE,"deploy_status.json")
 sys.path.insert(0,os.path.join(HERE,"..","_rag","kb_index"))
@@ -78,10 +78,34 @@ def chat():
             return jsonify(answer=ans,cites=cites)
     except Exception as e:
         return jsonify(error=f"DeepSeek 调用失败:{e}")
+SAFE_STATIC_EXTS = {
+    ".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico", ".webp", ".woff", ".woff2", ".ttf",
+}
+BLOCKED_STATIC_PREFIXES = ("deploy/", "deploy\\")
+BLOCKED_STATIC_FILES = {"deploy_status.json", "server.py", "requirements.txt"}
+
+
+def is_safe_static_path(rel_path: str) -> bool:
+    norm = (rel_path or "").strip().lstrip("/").replace("\\", "/")
+    if not norm or norm in BLOCKED_STATIC_FILES or norm.startswith(BLOCKED_STATIC_PREFIXES):
+        return False
+    parts = [seg for seg in norm.split("/") if seg]
+    if any(seg in (".", "..") or seg.startswith(".") for seg in parts):
+        return False
+    if parts[0] == "data" and len(parts) == 2 and parts[1].endswith(".json"):
+        return True
+    _, ext = os.path.splitext(parts[-1].lower())
+    return ext in SAFE_STATIC_EXTS
+
+
 @app.get("/")
 def idx(): return send_from_directory(HERE,"index.html")
 @app.get("/<path:p>")
-def st(p): return send_from_directory(HERE,p)
+def st(p):
+    if not is_safe_static_path(p):
+        abort(404)
+    return send_from_directory(HERE,p)
 if __name__=="__main__":
     print(f"→ http://localhost:8000  (model={MODEL}, client_key_supported=True, server_key_set={bool(KEY)})")
     app.run(port=8000)
