@@ -11,10 +11,10 @@ FPB=fm.FontProperties(fname=P+"NotoSansSC-Bold.ttf")
 plt.rcParams["font.family"]=FP.get_name()
 plt.rcParams["axes.unicode_minus"]=False
 
-INK="#0B1F3A"; NAVY="#13294B"; GREEN="#008060"; LIME="#95BF47"; MINT="#DCF0E6"
-INDIGO="#5C6AC4"; LAV="#E7E9F8"; AMBER="#C98A00"; AMBERBG="#FBEFD2"; CORAL="#D9543B"
-TEAL="#0E7C86"; TEALBG="#D7EEF0"; BLUE="#2D6CDF"; BLUEBG="#DCE8FB"
-BG="#F4F7FB"; CARD="#FFFFFF"; GREY="#62718A"; LINE="#CBD7E6"
+INK="#142218"; NAVY="#124D33"; GREEN="#1B6B47"; LIME="#88B99A"; MINT="#E2F1E8"
+INDIGO="#1F6642"; LAV="#E6F2E6"; AMBER="#85550F"; AMBERBG="#F7EED8"; CORAL="#993129"
+TEAL="#1D6459"; TEALBG="#E4F1EE"; BLUE="#14593B"; BLUEBG="#E2F1E8"
+BG="#FAFBF8"; CARD="#FFFFFF"; GREY="#526356"; LINE="#C6D1BF"
 
 def box(ax,x,y,w,h,fc=CARD,ec=LINE,lw=1.4,r=0.02,z=2,alpha=1):
     p=FancyBboxPatch((x,y),w,h,boxstyle=f"round,pad=0,rounding_size={r}",

@@ -20,8 +20,8 @@ verification_status: local_readonly_snapshot
 ## README Signals
 - # Shopify MCP Server
 - MCP Server for Shopify API, enabling interaction with store data through GraphQL API. This server provides tools for managing products, customers, orders, and more.
-- **📦 Package Name: `shopify-mcp`**
-- **🚀 Command: `shopify-mcp` (NOT `shopify-mcp-server`)**
+- ** Package Name: `shopify-mcp`**
+- ** Command: `shopify-mcp` (NOT `shopify-mcp-server`)**
 - <a href="https://glama.ai/mcp/servers/@GeLi2001/shopify-mcp">
 - <img width="380" height="200" src="https://glama.ai/mcp/servers/@GeLi2001/shopify-mcp/badge" alt="Shopify MCP server" />
 - ## Features

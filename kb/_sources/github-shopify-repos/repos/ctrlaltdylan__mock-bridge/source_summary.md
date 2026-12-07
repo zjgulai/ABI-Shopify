@@ -20,15 +20,15 @@ verification_status: local_readonly_snapshot
 ## README Signals
 - # Shopify Mock Bridge
 - A comprehensive browser testing solution for Shopify embedded apps. Mock the Shopify Admin environment and App Bridge APIs locally without needing real Shopify credentials, captchas, or 2FA.
-- ## 🎥 See It In Action
-- **[▶️ Watch the Demo Video](https://www.youtube.com/watch?v=swflaGObK4A)** - See how Mock Bridge simplifies Shopify app testing
-- ## 🎯 Why Use This Package?
+- ##  See It In Action
+- **[▶ Watch the Demo Video](https://www.youtube.com/watch?v=swflaGObK4A)** - See how Mock Bridge simplifies Shopify app testing
+- ##  Why Use This Package?
 - **Testing Shopify embedded apps is hard:**
-- - 🚫 Shopify Admin requires 2FA and captchas
-- - 🔒 Chrome DevTools MCP can't interact with your embedded Shopify app
-- - ✅ No captchas, 2FA, or real Shopify account needed
-- - ✅ Chrome MCP and DevTools compatibility
-- ## 🗺️ API Support
+- -  Shopify Admin requires 2FA and captchas
+- -  Chrome DevTools MCP can't interact with your embedded Shopify app
+- - 已覆盖 No captchas, 2FA, or real Shopify account needed
+- - 已覆盖 Chrome MCP and DevTools compatibility
+- ##  API Support
 - ### Core Features
 
 ## Boundary

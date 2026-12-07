@@ -9,7 +9,7 @@ updated: 2026-06-26
 summary: Shopify Hydrogen(agent-first)脚手架到部署的可执行 SOP:何时上 headless、create 命令、连店、Storefront MCP 代理、Oxygen/Vercel 部署。
 ---
 
-# ⚡ Hydrogen 脚手架 SOP(Agent-first headless)
+# Hydrogen 脚手架 SOP(Agent-first headless)
 
 > 何时用:主题(Online Store 2.0)满足不了的**深度定制 / 长期 headless** 项目;否则先用主题起步更快、更省维护。
 

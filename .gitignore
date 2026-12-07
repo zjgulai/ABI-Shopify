@@ -19,7 +19,25 @@ __pycache__/
 venv/
 
 # Local tooling state
+.claude/
+.codex/
+.kiro/
+.lody/
 .codegraph/
+.playwright-mcp/
+
+# Graphify runtime caches (keep GRAPH_REPORT.md, graph.json, graph.html)
+graphify-out/cache/
+graphify-out/cost.json
+graphify-out/manifest.json
+graphify-out/.graphify_*
+graphify-out/.needs_update
 
 # Rebuildable local index artifacts
 kb/_rag/kb_index/index_store/
+
+# Temporary outputs and duplicate files
+tmp/
+*(1)*
+inbox/
+reports/.*

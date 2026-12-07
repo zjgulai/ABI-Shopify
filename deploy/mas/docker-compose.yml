@@ -1,0 +1,47 @@
+# MAS 控制面。独立 compose project + 独立网络，不碰宿主机任何已有容器。
+# 默认不发布任何主机端口：通过 SSH 隧道或反代访问。
+name: shopify-mas
+
+services:
+  mas:
+    build:
+      context: ../..                 # = 仓库根
+      dockerfile: deploy/mas/Dockerfile
+    image: shopify-mas:latest
+    container_name: shopifymas
+    restart: unless-stopped
+    env_file:
+      - .env                          # 只放非敏感项；token 走 secrets
+    secrets:
+      - mas_env
+    environment:
+      MAS_ENV_FILE: /run/secrets/mas_env
+    expose:
+      - "8099"
+    volumes:
+      - mas_data:/data                # 账本持久化：容器重建不丢审批证据
+    networks:
+      - masnet
+    # 容器硬化
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # 仅本机回环可达，供 SSH 隧道使用；公网部署时删掉这段改用反代
+    ports:
+      - "127.0.0.1:8099:8099"
+
+networks:
+  masnet:
+    name: shopify-mas-net
+
+volumes:
+  mas_data:
+    name: shopify-mas-data
+
+secrets:
+  mas_env:
+    file: ./secrets/mas_env          # 宿主上 chmod 600、属主 10001；不进 git

@@ -4,7 +4,7 @@ from diag_common import txt,box
 f,ax=d.fig(15,10)  # 160 x 106.7
 H=106.7
 txt(ax,6,H-6,"节点 × Shopify 能力 矩阵",size=23,color=d.INK,bold=True,ha="left")
-txt(ax,6,H-11,"每个节点由哪些 Shopify 原生 AI 能力支撑(✓)",size=12,color=d.GREEN,ha="left",bold=True)
+txt(ax,6,H-11,"每个节点由哪些 Shopify 原生 AI 能力支撑(●)",size=12,color=d.GREEN,ha="left",bold=True)
 
 caps=[("Sidekick","S"),("Pulse","S"),("Magic","C"),("Flow","A"),("Storefront\nMCP","M"),
 ("Dev MCP","M"),("Catalog\nAPI","M"),("AI Toolkit","M"),("Campaign\nAutopilot","A"),
@@ -32,7 +32,7 @@ for i,(rname,sup) in enumerate(rows):
         on=j in sup
         fc=catcol[caps[j][1]] if on else "#EEF2F7"
         box(ax,cx+0.4,ry+0.4,cw-0.8,ch-0.8,fc=fc,ec=("#FFFFFF" if on else d.LINE),lw=1,r=0.12,z=3)
-        if on: txt(ax,cx+cw/2,ry+ch/2,"✓",size=11,color="#FFFFFF",bold=True,z=5)
+        if on: txt(ax,cx+cw/2,ry+ch/2,"●",size=11,color="#FFFFFF",bold=True,z=5)
 # legend
 ly=7
 cats=[("S","Sidekick 家族"),("M","MCP / Catalog / UCP"),("C","内容 / 店面 AI"),("A","自动化 / 投放"),("B","建站 / 结账")]

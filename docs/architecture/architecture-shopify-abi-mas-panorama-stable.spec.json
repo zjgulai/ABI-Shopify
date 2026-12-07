@@ -1,0 +1,320 @@
+{
+  "lang": "zh-CN",
+  "width": 1280,
+  "pageTitle": "ABI 智能化独立站 · 全产品架构全景图",
+  "title": "ABI 智能化独立站  ·  {gr:全产品架构全景图}  ·  知识底座 × 经营作战台 × {cy:MAS 多智能体} × {am:人审风控闭环}",
+  "subtitle": "覆盖仓库全部产品资产：14 节点知识库 + RAG/KG + 19 视图作战台 (kb/site) + 7 Skills 插件 + 5 生产 Agent (src/mas) + 审批台 (:8099) + Shopify 边界",
+  "statusLabels": {
+    "ok": "已上线",
+    "warn": "受控门禁",
+    "dev": "规划中",
+    "done": "已就绪"
+  },
+  "layers": [
+    { "id": "surface", "label": "交互台面与入口产品", "color": "green" },
+    { "id": "agent", "label": "MAS 智能体执行层 (src/mas)", "color": "cyan" },
+    { "id": "gov", "label": "人审风控与账本核验", "color": "amber" },
+    { "id": "kb", "label": "知识底座与构建编译 (kb/)", "color": "blue" },
+    { "id": "ext", "label": "Shopify 与外部 AI 协议边界", "color": "purple" }
+  ],
+  "flows": [
+    { "id": "exec", "label": "MCP 调用 / 技能触发", "color": "cyan" },
+    { "id": "write", "label": "受控写 (强制 DRAFT) / 写账本", "color": "amber" },
+    { "id": "read", "label": "只读拉取 / 静态快照注入", "color": "green" },
+    { "id": "gate", "label": "人审批准 / 门禁校验闭环", "color": "amber", "dash": true },
+    { "id": "kb_flow", "label": "知识萃取与构建流水线", "color": "blue", "dash": true }
+  ],
+  "groups": [
+    {
+      "id": "g-row1",
+      "label": "L1 产品交互台面 · 运营作战台 / 开发者插件 / 内部审批台",
+      "color": "green",
+      "solid": true,
+      "x": 12,
+      "y": 156,
+      "w": 1256,
+      "h": 228
+    },
+    {
+      "id": "g-row2",
+      "label": "L2 编排编译与 MAS 内核",
+      "color": "cyan",
+      "solid": true,
+      "x": 12,
+      "y": 456,
+      "w": 1256,
+      "h": 252
+    },
+    {
+      "id": "g-row3",
+      "label": "L3 知识底座与平台边界",
+      "color": "blue",
+      "x": 12,
+      "y": 780,
+      "w": 1256,
+      "h": 228
+    }
+  ],
+  "nodes": [
+    {
+      "id": "site",
+      "short": "经营作战台",
+      "layer": "surface",
+      "status": "ok",
+      "x": 28,
+      "y": 184,
+      "w": 336,
+      "h": 184,
+      "title": "产品 1 · ABI 经营作战台",
+      "sub": "kb/site · 左侧栏 19 视图 · server.py",
+      "rows": [
+        { "name": "指挥舱 (16视图)", "desc": "总览/路径/选型/SOP", "color": "green" },
+        { "name": "T7 授权作战台", "desc": "preflight + 证据台账", "color": "amber" },
+        { "name": "检索与问答", "desc": "RAG + DeepSeek 问答", "color": "blue" },
+        { "name": "作战室 (3视图)", "desc": "Agent/数据资产/接入", "color": "cyan" }
+      ]
+    },
+    {
+      "id": "plugin",
+      "short": "Skills 插件",
+      "layer": "surface",
+      "status": "ok",
+      "x": 472,
+      "y": 184,
+      "w": 336,
+      "h": 184,
+      "title": "产品 2 · Claude/Codex 插件",
+      "sub": "shopify-ai-kb · 7 个领域 Skill",
+      "rows": [
+        { "name": "listing-studio", "desc": "节点03 · 转 DRAFT" },
+        { "name": "hydrogen-scaffold", "desc": "节点02 · Headless" },
+        { "name": "cro / fulfillment", "desc": "节点06/08 · 转化履约" },
+        { "name": "ucp / admin / kb", "desc": "节点10/90 · UCP检索" }
+      ]
+    },
+    {
+      "id": "review_ui",
+      "short": "上架审批台",
+      "layer": "gov",
+      "status": "ok",
+      "x": 916,
+      "y": 184,
+      "w": 336,
+      "h": 184,
+      "title": "产品 3 · MAS 上架审批队列",
+      "sub": "src/mas/review · 仅绑 127.0.0.1:8099",
+      "rows": [
+        { "name": "DRAFT 审批队列", "desc": "预检阻断禁批 · 写账本", "color": "amber" },
+        { "name": "4 大只读巡检面板", "desc": "商品/SEO/查重/就绪度", "color": "cyan" },
+        { "name": "Agent 实时运行态", "desc": "今日运行 · 返工率<20%", "color": "green" },
+        { "name": "安全访问边界", "desc": "无公网 · SSH 隧道访问", "color": "text" }
+      ]
+    },
+    {
+      "id": "builder",
+      "short": "快照编译器",
+      "layer": "kb",
+      "status": "ok",
+      "x": 28,
+      "y": 484,
+      "w": 336,
+      "h": 208,
+      "title": "静态数据与快照构建桥",
+      "sub": "kb/_build/ · 隔离公网站点与内部容器",
+      "rows": [
+        { "name": "build_site_data", "desc": "编译 KB → kb_data.js", "color": "blue" },
+        { "name": "build_mas_snap", "desc": "抓 :8099 → 快照 JSON", "color": "cyan" },
+        { "name": "build_rag.py", "desc": "切块 → chunks.jsonl", "color": "blue" },
+        { "name": "安全脱敏防线", "desc": "公网站点零 Token", "color": "amber" }
+      ],
+      "footer": "连接静态展示层与容器运行态"
+    },
+    {
+      "id": "mas_agents",
+      "short": "5 生产 Agent",
+      "layer": "agent",
+      "status": "ok",
+      "x": 472,
+      "y": 484,
+      "w": 336,
+      "h": 208,
+      "title": "MAS 5 生产 Agent (1写+4读)",
+      "sub": "src/mas/ · 另有 6 个规划态 Agent",
+      "rows": [
+        { "name": "Listing (T2写)", "desc": "强制 DRAFT + 读回校验", "color": "amber" },
+        { "name": "inspector (T0)", "desc": "8 类打分 → audit.json", "color": "cyan" },
+        { "name": "seo + dedup (T0)", "desc": "SEO 9规 + 四级查重", "color": "cyan" },
+        { "name": "site_ready (T0)", "desc": "24 项建站三级阻塞检查", "color": "cyan" }
+      ],
+      "footer": "T2 无 publish/update/delete 工具"
+    },
+    {
+      "id": "ledger",
+      "short": "风控与账本",
+      "layer": "gov",
+      "status": "ok",
+      "x": 916,
+      "y": 484,
+      "w": 336,
+      "h": 208,
+      "title": "机器预检与状态账本内核",
+      "sub": "src/mas/core + review · 状态实时派生",
+      "rows": [
+        { "name": "precheck + rules", "desc": "FDA/FTC 功效词预检", "color": "amber" },
+        { "name": "runs.jsonl", "desc": "Agent 调用与产出账本", "color": "text" },
+        { "name": "decisions.jsonl", "desc": "人工批准/打回账本", "color": "green" },
+        { "name": "容器 /data/*.json", "desc": "4 份 T0 巡检报告存储", "color": "cyan" }
+      ],
+      "footer": "杜绝手填状态腐烂"
+    },
+    {
+      "id": "kb_core",
+      "short": "知识与 RAG/KG",
+      "layer": "kb",
+      "status": "ok",
+      "x": 28,
+      "y": 808,
+      "w": 336,
+      "h": 184,
+      "title": "ABI 知识库 + RAG + 知识图谱",
+      "sub": "kb/00..10, 90..92 · _rag · _kg",
+      "rows": [
+        { "name": "10 源 × 14 节点", "desc": "25 篇可执行 SOP", "color": "blue" },
+        { "name": "chunks.jsonl", "desc": "本地 LSA / 线上 bge", "color": "blue" },
+        { "name": "graph.json", "desc": "实体关系图谱 (0悬挂)", "color": "green" },
+        { "name": "_meta 治理矩阵", "desc": "信息源与节点覆盖矩阵", "color": "text" }
+      ]
+    },
+    {
+      "id": "shopify",
+      "short": "Shopify 边界",
+      "layer": "ext",
+      "status": "warn",
+      "x": 472,
+      "y": 808,
+      "w": 336,
+      "h": 184,
+      "title": "Shopify Admin & AI Channel",
+      "sub": "aibobo.myshopify.com · API 2026-10",
+      "rows": [
+        { "name": "Admin GraphQL", "desc": "只接 DRAFT 创建与查询", "color": "purple" },
+        { "name": "Shopify 后台", "desc": "商户手动切为 Active", "color": "amber" },
+        { "name": "Storefront MCP", "desc": "Catalog 只读发现先行", "color": "cyan" },
+        { "name": "UCP 协议接入", "desc": "Cart/Checkout 门禁", "color": "purple" }
+      ]
+    },
+    {
+      "id": "t7_loop",
+      "short": "Loop 门禁工具",
+      "layer": "gov",
+      "status": "ok",
+      "x": 916,
+      "y": 808,
+      "w": 336,
+      "h": 184,
+      "title": "Loop A-N 与 T7 门禁工具链",
+      "sub": "kb/tools/ · 预检脚本与交接台账",
+      "rows": [
+        { "name": "t7_store_preflight", "desc": "本地只读授权前置检查", "color": "amber" },
+        { "name": "validate_ops_snap", "desc": "脱敏快照校验与巡检包", "color": "cyan" },
+        { "name": "loop_dashboard", "desc": "Loop A-E 总控与路由", "color": "green" },
+        { "name": "action_approval", "desc": "逐条审批包与回滚预案", "color": "amber" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "flow": "kb_flow",
+      "from": "kb_core.t@0.85",
+      "to": "builder.b@0.85",
+      "label": "MD + RAG + KG",
+      "labelSide": "right"
+    },
+    {
+      "flow": "read",
+      "from": "builder.t@0.85",
+      "to": "site.b@0.85",
+      "label": "kb_data + 快照",
+      "labelSide": "right"
+    },
+    {
+      "flow": "exec",
+      "from": "plugin.b@0.65",
+      "to": "mas_agents.t@0.65",
+      "label": "MCP 调用 / 巡检",
+      "labelSide": "right"
+    },
+    {
+      "flow": "write",
+      "from": "mas_agents.b@0.3",
+      "to": "shopify.t@0.3",
+      "label": "建 DRAFT",
+      "labelSide": "left"
+    },
+    {
+      "flow": "read",
+      "from": "shopify.t@0.75",
+      "to": "mas_agents.b@0.75",
+      "label": "只读拉取",
+      "labelSide": "right"
+    },
+    {
+      "flow": "write",
+      "from": "mas_agents.r",
+      "to": "ledger.l",
+      "label": "写账本",
+      "labelSide": "above"
+    },
+    {
+      "flow": "read",
+      "from": "mas_agents.l",
+      "to": "builder.r",
+      "label": "名册与快照",
+      "labelSide": "above"
+    },
+    {
+      "flow": "gate",
+      "from": "ledger.t@0.3",
+      "to": "review_ui.b@0.3",
+      "label": "待审队列",
+      "labelSide": "left"
+    },
+    {
+      "flow": "gate",
+      "from": "review_ui.b@0.75",
+      "to": "ledger.t@0.75",
+      "label": "批准 / 打回",
+      "labelSide": "right"
+    },
+    {
+      "flow": "read",
+      "from": "review_ui.l",
+      "to": "plugin.r",
+      "label": "返工反馈",
+      "labelSide": "above"
+    },
+    {
+      "flow": "kb_flow",
+      "from": "t7_loop.t@0.25",
+      "to": "ledger.b@0.25",
+      "label": "门禁契约",
+      "labelSide": "left"
+    },
+    {
+      "flow": "gate",
+      "from": "t7_loop.l",
+      "to": "shopify.r",
+      "label": "T7 门禁",
+      "labelSide": "above"
+    }
+  ],
+  "log": {
+    "title": "全产品数据流与人审闭环实时追踪 (Live Trace)",
+    "live": { "rows": 7 }
+  },
+  "footer": {
+    "cwd": "~/project/Sage_hub/shopify",
+    "cmd": "python3 kb/_build/build_site_data.py && python3 kb/_build/build_mas_snapshot.py && uvicorn src.mas.review.app:app --host 127.0.0.1 --port 8099",
+    "note": "安全铁律：公网站点只读零 Token · 审批台仅绑 127.0.0.1 · Listing Agent 强制 DRAFT · 正式上架必须人工在 Shopify 后台点 Active"
+  }
+}

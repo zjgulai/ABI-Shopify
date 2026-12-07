@@ -13,7 +13,7 @@ updated: 2026-06-28
 summary: 从 GitHub 萃取与 Shopify 建站、Theme、Hydrogen、App、Checkout、MCP/Agent 相关的高价值仓库,按类别、流程节点和风控边界整理。
 ---
 
-# 🐙 GitHub 开源仓库萃取
+# GitHub 开源仓库萃取
 
 > 2026-06-28 批次:已确认用户 Chrome 打开的 GitHub 搜索页为 `https://github.com/search?q=shopify&type=repositories`;仓库事实层以 GitHub 官方搜索 API 已取得结果、`git ls-remote` HEAD、raw README/License 摘要为依据。GitHub API 未认证额度已用完,后续取证不继续打 API。所有社区 MCP/Admin API 仓库默认需要安全复核,不接真实店铺 token。
 
