@@ -19,25 +19,18 @@ from mas.core import shopify  # noqa: E402
 from mas.core.ledger import log, log_failure  # noqa: E402
 from mas.seo.checks import audit, score  # noqa: E402
 
-Q_SEO = """
-query SeoAudit($first: Int!) {
-  products(first: $first) {
-    nodes {
-      id title handle status
-      seo { title description }
-      descriptionHtml
-      tags
-      media(first: 20) { nodes { id mediaContentType
-        ... on MediaImage { image { altText } } } }
-    }
-  }
-}
+SEO_NODE_FIELDS = """
+id title handle status
+seo { title description }
+descriptionHtml
+tags
+media(first: 20) { nodes { id mediaContentType
+  ... on MediaImage { image { altText } } } }
 """
 
 
-def fetch(first: int = 250) -> list[dict[str, Any]]:
-    data = shopify.graphql(Q_SEO, {"first": min(first, 250)})
-    nodes = (data.get("products") or {}).get("nodes") or []
+def fetch(first: int | None = None) -> list[dict[str, Any]]:
+    nodes = shopify.paginate_products(SEO_NODE_FIELDS, limit=first)
     # 把 alt 拍平进 media.nodes[].alt，简化 checks 的读取
     for p in nodes:
         for m in ((p.get("media") or {}).get("nodes") or []):
@@ -46,7 +39,7 @@ def fetch(first: int = 250) -> list[dict[str, Any]]:
     return nodes
 
 
-def run(first: int = 250) -> dict[str, Any]:
+def run(first: int | None = None) -> dict[str, Any]:
     started = time.time()
     products = fetch(first)
 
@@ -100,7 +93,8 @@ def main() -> None:
         raise
     print(json.dumps({k: v for k, v in out.items() if k != "report"},
                      ensure_ascii=False, indent=2))
-    dest = Path(os.environ.get("MAS_SEO_OUT", "/tmp/mas_seo.json"))
+    dest = shopify.report_path("MAS_SEO_OUT", "mas_seo.json")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n完整报告: {dest}")
 

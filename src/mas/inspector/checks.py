@@ -28,8 +28,12 @@ def _is_placeholder(name: str) -> bool:
     return name.strip().lower() in {"default title", "title", "default"}
 
 
-def audit(product: dict[str, Any]) -> list[dict[str, Any]]:
-    """对单个商品做结构审计，返回问题清单。"""
+def audit(product: dict[str, Any], channel_prefix: str | None = "aibobo-") -> list[dict[str, Any]]:
+    """对单个商品做结构审计，返回问题清单。
+
+    channel_prefix: 渠道站 handle 前缀。主站传 None 关闭前缀检查与中文标签检查
+    —— 这两条只对多站并用的渠道站成立，套在主站上是 100% 误报。
+    """
     out: list[dict[str, Any]] = []
     title = (product.get("title") or "").strip()
     desc_raw = product.get("descriptionHtml") or ""
@@ -120,9 +124,11 @@ def audit(product: dict[str, Any]) -> list[dict[str, Any]]:
             "按品类补 productType")
 
     # --- 标签空或含非英文（英文站的筛选入口） ---
+    # 中文标签只在英文渠道站算问题；主站后台标签本来就是中文运营口径。
     if not tags:
-        add("medium", "tags_empty", "没有任何标签，站内筛选与集合规则失效", "补 3-5 个英文业务标签")
-    else:
+        add("medium", "tags_empty", "没有任何标签，站内筛选与集合规则失效",
+            "补 3-5 个业务标签" if not channel_prefix else "补 3-5 个英文业务标签")
+    elif channel_prefix:
         cn = [t for t in tags if re.search(r"[一-鿿]", t)]
         if cn:
             add("medium", "tags_chinese",
@@ -130,10 +136,10 @@ def audit(product: dict[str, Any]) -> list[dict[str, Any]]:
                 "翻译为英文业务标签")
 
     # --- handle 缺渠道前缀：多站并用时会与主站撞 URL ---
-    if handle and not handle.startswith("aibobo-"):
+    if channel_prefix and handle and not handle.startswith(channel_prefix):
         add("high", "handle_no_channel_prefix",
-            f"handle「{handle[:40]}」没有渠道前缀，与 momcozy.com 同款商品 URL 冲突",
-            "加渠道前缀（如 aibobo-）")
+            f"handle「{handle[:40]}」没有渠道前缀，与主站同款商品 URL 冲突",
+            f"加渠道前缀（{channel_prefix}）")
 
     # --- 描述里提到的配件数 vs 变体数（粗略：找 "N Pieces"/"N Pack"） ---
     if vnodes and len(vnodes) > 1:

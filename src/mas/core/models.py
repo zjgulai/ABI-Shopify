@@ -30,6 +30,10 @@ class Metafield(BaseModel):
 
 
 class DraftProductInput(BaseModel):
+    pack_id: str | None = Field(
+        default=None,
+        description="上游资料包标识，可选。账本用它把一次创建追溯到具体的 pack，gate 拦截时也能定位来源",
+    )
     title: str = Field(description="商品标题")
     description_html: str = Field(description="商品描述 HTML")
     vendor: str = Field(description="品牌/供应商")

@@ -22,27 +22,20 @@ from mas.core import shopify  # noqa: E402
 from mas.core.ledger import log, log_failure  # noqa: E402
 from mas.inspector.checks import audit, score  # noqa: E402
 
-Q_AUDIT = """
-query AuditProducts($first: Int!) {
-  products(first: $first) {
-    nodes {
-      id title handle vendor productType status tags descriptionHtml
-      options { name values }
-      variants(first: 250) { nodes { id title price compareAtPrice
-        inventoryItem { sku } selectedOptions { name value } } }
-      media(first: 250) { nodes { id mediaContentType } }
-    }
-  }
-}
+AUDIT_NODE_FIELDS = """
+id title handle vendor productType status tags descriptionHtml
+options { name values }
+variants(first: 250) { nodes { id title price compareAtPrice
+  inventoryItem { sku } selectedOptions { name value } } }
+media(first: 250) { nodes { id mediaContentType } }
 """
 
 
-def fetch(first: int = 250) -> list[dict[str, Any]]:
-    data = shopify.graphql(Q_AUDIT, {"first": min(first, 250)})
-    return (data.get("products") or {}).get("nodes") or []
+def fetch(first: int | None = None) -> list[dict[str, Any]]:
+    return shopify.paginate_products(AUDIT_NODE_FIELDS, limit=first)
 
 
-def run(first: int = 250) -> dict[str, Any]:
+def run(first: int | None = None) -> dict[str, Any]:
     started = time.time()
     products = fetch(first)
 
@@ -94,7 +87,8 @@ def main() -> None:
     brief = {k: v for k, v in out.items() if k != "report"}
     print(json.dumps(brief, ensure_ascii=False, indent=2))
 
-    dest = Path(os.environ.get("MAS_AUDIT_OUT", "/tmp/mas_audit.json"))
+    dest = shopify.report_path("MAS_AUDIT_OUT", "mas_audit.json")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n完整报告: {dest}")
 

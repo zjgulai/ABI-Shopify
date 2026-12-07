@@ -19,22 +19,16 @@ from mas.core import shopify  # noqa: E402
 from mas.core.ledger import log, log_failure  # noqa: E402
 from mas.dedup.checks import find_duplicates, suggest_keep  # noqa: E402
 
-Q = """
-query Dedup($first: Int!) {
-  products(first: $first) {
-    nodes {
-      id title handle status
-      variants(first: 250) { nodes { id title price sku inventoryItem { sku } } }
-      media(first: 5) { nodes { id mediaContentType } }
-    }
-  }
-}
+DEDUP_NODE_FIELDS = """
+id title handle status
+variants(first: 250) { nodes { id title price sku inventoryItem { sku } } }
+media(first: 5) { nodes { id mediaContentType } }
 """
 
 
-def run(first: int = 250) -> dict[str, Any]:
+def run(first: int | None = None) -> dict[str, Any]:
     started = time.time()
-    nodes = (shopify.graphql(Q, {"first": min(first, 250)}).get("products") or {}).get("nodes") or []
+    nodes = shopify.paginate_products(DEDUP_NODE_FIELDS, limit=first)
 
     groups = find_duplicates(nodes)
     idx = {p["id"]: p for p in nodes}
@@ -79,7 +73,8 @@ def main() -> None:
         raise
     print(json.dumps({k: v for k, v in out.items() if k != "details"},
                      ensure_ascii=False, indent=2))
-    dest = Path(os.environ.get("MAS_DEDUP_OUT", "/tmp/mas_dedup.json"))
+    dest = shopify.report_path("MAS_DEDUP_OUT", "mas_dedup.json")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n完整报告: {dest}")
 
