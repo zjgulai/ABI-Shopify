@@ -896,6 +896,8 @@ K.chunks.forEach(c => {
   seen.forEach(t => DF[t] = (DF[t] || 0) + 1);
 });
 const N = K.chunks.length;
+const kbEl = document.getElementById('kbChunkCount');
+if (kbEl) kbEl.textContent = '检索 ' + N.toLocaleString('en') + ' 个知识块';
 function retrieve(q, k) {
   const qt = {};
   toks(q).forEach(t => qt[t] = (qt[t] || 0) + 1);

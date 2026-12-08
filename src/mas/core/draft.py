@@ -6,6 +6,8 @@ import time
 import uuid
 from typing import Any
 
+from mas.review import precheck
+
 from .config import store_domain
 from .ledger import log, log_failure
 from .models import DraftProductInput, ProductOption, Variant
@@ -52,12 +54,127 @@ mutation DiscardOrphan($input: ProductDeleteInput!) {
 """
 
 
+def precheck_view(payload: DraftProductInput) -> dict[str, Any]:
+    """把资料包转成 precheck 期望的 Shopify 商品形状。
+
+    变体按 product_options 与 option_values 的 zip 构造，不截断 —— 短 zip 会让
+    变体矩阵比对静默通过，等于悄悄关掉一项检查。
+    """
+    options = [{"name": o.name, "values": list(o.values)} for o in payload.product_options]
+    nodes = []
+    for v in payload.variants:
+        selected = []
+        if v.option_values:
+            for idx, val in enumerate(v.option_values):
+                opt_name = (
+                    payload.product_options[idx].name
+                    if idx < len(payload.product_options)
+                    else f"__extra_option_{idx}__"
+                )
+                selected.append({"name": opt_name, "value": val})
+        nodes.append({
+            "id": "",
+            "title": " / ".join(v.option_values) if v.option_values else "Default Title",
+            "price": v.price,
+            "compareAtPrice": v.compare_at_price,
+            "inventoryItem": {"sku": v.sku or ""},
+            "selectedOptions": selected,
+        })
+    return {
+        "title": payload.title,
+        "descriptionHtml": payload.description_html,
+        "vendor": payload.vendor,
+        "handle": payload.handle or "",
+        "productType": payload.product_type,
+        "tags": payload.tags,
+        "options": options,
+        "variants": {"nodes": nodes},
+        "media": {"nodes": [{"mediaContentType": "IMAGE"} for _ in payload.media]},
+        "metafields": payload.metafields,
+    }
+
+
+def _intake_gate(payload: DraftProductInput, task_id: str, started: float) -> dict[str, Any] | None:
+    """准入闸门。返回阻断结果则中止创建；返回 None 表示放行。
+
+    fail closed：规则加载/编译失败直接抛出，不降级成「没查到就通过」。
+    少查一条还报通过，比直接崩溃危险得多。
+    """
+    chk = precheck.run(precheck_view(payload))
+    blocks = [f for f in chk["findings"] if f["level"] == "block"]
+    # 校验变体选项取值必须落在 product_options 声明集合内，防止首次创建成功后再写变体失败
+    if payload.product_options:
+        allowed_sets = [set(o.values) for o in payload.product_options]
+        for vi, v in enumerate(payload.variants):
+            if len(v.option_values) != len(payload.product_options):
+                blocks.append({
+                    "level": "block",
+                    "rule": "variants",
+                    "rule_id": "INTAKE_OPT_ARITY",
+                    "field": f"variants[{vi}].option_values",
+                    "why": f"变体选项数 {len(v.option_values)} 与选项层数 {len(payload.product_options)} 不一致",
+                })
+                continue
+            for oi, val in enumerate(v.option_values):
+                if val not in allowed_sets[oi]:
+                    blocks.append({
+                        "level": "block",
+                        "rule": "variants",
+                        "rule_id": "INTAKE_OPT_VALUE",
+                        "field": f"variants[{vi}].option_values[{oi}]",
+                        "why": f"变体取值 {val!r} 未在选项 {payload.product_options[oi].name!r} 中声明",
+                    })
+    elif any(v.option_values for v in payload.variants):
+        blocks.append({
+            "level": "block",
+            "rule": "variants",
+            "rule_id": "INTAKE_OPT_MISSING",
+            "field": "product_options",
+            "why": "变体含 option_values 但未声明 product_options",
+        })
+    if not blocks:
+        return None
+
+    ids = sorted({f.get("rule_id") or f.get("rule") or "" for f in blocks})
+    log({
+        "tool": "create_draft_product",
+        # ok=True 是刻意的：闸门正常工作，不是执行失败。
+        # 记成 False 会被 status.compute 的 failures 计入，把「拦下坏 pack」统计成「Agent 故障」。
+        "ok": True,
+        "outcome": "blocked",
+        "phase": "intake_gate",
+        "task_id": task_id,
+        "pack_id": payload.pack_id,
+        "block_count": len(blocks),
+        "rule_ids": ids,
+        "rules_sha256": chk["rules_sha256"],
+        "duration_ms": int((time.time() - started) * 1000),
+    })
+    return {
+        "ok": False,
+        "created": False,
+        "blocked": True,
+        "task_id": task_id,
+        "pack_id": payload.pack_id,
+        "block_count": len(blocks),
+        "rule_ids": ids,
+        "rules_sha256": chk["rules_sha256"],
+        "findings": blocks[:20],
+        "note": "预检阻断，未创建任何 Shopify 商品。不要改写文案后重试，需上游修正 pack。",
+    }
+
+
 def create_draft(payload: DraftProductInput) -> dict[str, Any]:
     """创建 Shopify 商品，状态强制为 DRAFT。本函数无法发布商品。"""
     started = time.time()
     # task_id 是运行与决策之间的唯一外键；没有它，runs 与 review_decisions 只能靠
     # product_id 弱关联，无法回答「这次生成经过了什么检查」。
     task_id = uuid.uuid4().hex[:16]
+
+    # 闸门必须在第一次 Shopify 写之前。放在创建之后，坏 pack 会先变成 DRAFT 再靠人 reject。
+    blocked = _intake_gate(payload, task_id, started)
+    if blocked is not None:
+        return blocked
 
     product: dict[str, Any] = {
         "title": payload.title,
@@ -109,7 +226,7 @@ def create_draft(payload: DraftProductInput) -> dict[str, Any]:
         _discard_orphan(product_id)
         raise
 
-    return _finish(product_id, node, variants_written, started, task_id)
+    return _finish(product_id, node, variants_written, started, task_id, payload.pack_id)
 
 
 def _write_variants(product_id: str, payload: DraftProductInput) -> int:
@@ -171,6 +288,7 @@ def _finish(
     variants_written: int,
     started: float,
     task_id: str,
+    pack_id: str | None = None,
 ) -> dict[str, Any]:
     # 写后读回：把"误发布"从不可检测的越界变成可检测的违规
     readback = _assert_draft(product_id)
@@ -179,7 +297,9 @@ def _finish(
         {
             "tool": "create_draft_product",
             "ok": True,
+            "outcome": "created",
             "task_id": task_id,
+            "pack_id": pack_id,
             "product_id": product_id,
             "status_readback": readback["status"],
             "variant_count": len(readback.get("variants", {}).get("nodes", [])),

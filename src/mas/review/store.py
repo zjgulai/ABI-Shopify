@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import time
@@ -27,10 +28,11 @@ def resolve_producing_agent(product_id: str, task_id: str = "") -> str:
     优先用 task_id（精确），回退 product_id；查不到返回 unattributed，
     由调用方决定如何展示，绝不猜。
     """
-    for r in ledger.read_runs():
+    runs = ledger.read_runs()
+    for r in runs:
         if task_id and r.get("task_id") and r.get("task_id") == task_id:
             return r.get("agent") or "unattributed"
-    for r in ledger.read_runs():
+    for r in runs:
         if product_id and r.get("product_id") == product_id:
             return r.get("agent") or "unattributed"
     return "unattributed"
@@ -38,24 +40,29 @@ def resolve_producing_agent(product_id: str, task_id: str = "") -> str:
 
 def append(rec: dict[str, Any]) -> dict[str, Any]:
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    # agent 是「谁写的这条决策」，producing_agent 是「被审的商品是谁造的」。
-    # 返工率必须按 producing_agent 归因，否则一个 Agent 的返工算到所有人头上。
-    rec = {
+    # 服务端计算的权威字段放在 **rec 之后，防止请求载荷伪造归因、身份或时间戳。
+    entry = {
+        **rec,
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "agent": _review_agent_id(),
         "producing_agent": resolve_producing_agent(
             str(rec.get("product_id") or ""),
             str(rec.get("task_id") or ""),
         ),
-        **rec,
     }
+    line = json.dumps(entry, ensure_ascii=False) + "\n"
     with LOG.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    return rec
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            fh.write(line)
+            fh.flush()
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    return entry
 
 
 def latest() -> dict[str, dict[str, Any]]:
-    """每个 product_id 取最后一次决定。"""
+    """每个 product_id 取最后一次决定。坏行跳过，避免一行截断拖垮审批队列。"""
     out: dict[str, dict[str, Any]] = {}
     if not LOG.exists():
         return out
@@ -63,7 +70,10 @@ def latest() -> dict[str, dict[str, Any]]:
         line = line.strip()
         if not line:
             continue
-        r = json.loads(line)
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
         pid = r.get("product_id")
         if pid:
             out[pid] = r
@@ -78,7 +88,10 @@ def history(product_id: str) -> list[dict[str, Any]]:
         line = line.strip()
         if not line:
             continue
-        r = json.loads(line)
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
         if r.get("product_id") == product_id:
             out.append(r)
     return out

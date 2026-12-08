@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import time
@@ -35,8 +36,14 @@ def read_runs() -> list[dict[str, Any]]:
 def log(record: dict[str, Any]) -> None:
     RUN_LOG.parent.mkdir(parents=True, exist_ok=True)
     record = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "agent": agent_id(), **record}
+    line = json.dumps(record, ensure_ascii=False) + "\n"
     with RUN_LOG.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            fh.write(line)
+            fh.flush()
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 def log_failure(tool: str, error: Exception | str, **fields: Any) -> None:

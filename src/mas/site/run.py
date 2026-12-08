@@ -127,7 +127,8 @@ def main() -> None:
         raise
     brief = {k: v for k, v in out.items() if k != "checks"}
     print(json.dumps(brief, ensure_ascii=False, indent=2))
-    dest = Path(os.environ.get("MAS_SITE_OUT", "/tmp/mas_site.json"))
+    dest = shopify.report_path("MAS_SITE_OUT", "mas_site.json")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n完整报告: {dest}")
 

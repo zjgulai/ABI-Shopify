@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,11 @@ class RuleLoadError(RuntimeError):
 
 
 RuleTuple = tuple[re.Pattern[str], str, str]  # (pattern, why, rule_id)
+
+
+def rules_sha256() -> str:
+    """规则文件指纹。账本记下它，才能回答「这条判定用的是哪版规则」。"""
+    return hashlib.sha256(_RULES_PATH.read_bytes()).hexdigest()[:16]
 
 
 def _load_rules() -> tuple[list[RuleTuple], list[RuleTuple]]:
@@ -231,4 +237,5 @@ def run(product: dict[str, Any], expected: dict[str, Any] | None = None) -> dict
         "block_count": len(blocks),
         "warn_count": len(warns),
         "summary": f"{len(blocks)} 阻断 / {len(warns)} 警告",
+        "rules_sha256": rules_sha256(),
     }

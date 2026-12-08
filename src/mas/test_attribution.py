@@ -91,7 +91,60 @@ def test_rework_rate_is_per_agent_not_global() -> None:
     assert listing["rejected"] == 1, f"listing 应有 1 条打回，实为 {listing['rejected']}"
     assert inspector["rejected"] == 0, f"inspector 不该背 listing 的打回，实为 {inspector['rejected']}"
     assert inspector["decisions_total"] == 0, "只读 Agent 不该有决策计数"
-    assert listing["rework_rate"] == 0.5, f"返工率应为 0.5，实为 {listing['rework_rate']}"
+    # 2 个提案 < 设计文档 §3.3 要求的 10 个，返工率必须是 None 而不是 0.5
+    assert listing["rework_rate"] is None, f"数据不足时不该给出返工率，实为 {listing['rework_rate']}"
+
+
+def test_rework_rate_none_when_data_insufficient() -> None:
+    """§3.3：窗口不完整 / 周提案 <5 / review_seconds 缺失 → None，不得输出数字。"""
+    runs = [
+        {"agent": "listing", "tool": "create_draft_product", "ok": True,
+         "product_id": f"gid://shopify/Product/{i}", "task_id": f"t{i}"}
+        for i in range(3)
+    ]
+    decisions = [
+        {"product_id": f"gid://shopify/Product/{i}", "task_id": f"t{i}",
+         "decision": "reject" if i == 0 else "approve",
+         "reject_reason_code": "agent" if i == 0 else None,
+         "review_seconds": 60,
+         "producing_agent": "listing",
+         "ts": f"2026-11-0{5 - i}T10:00:00+0800"}
+        for i in range(3)
+    ]
+    _setup(runs, decisions)
+    anchor = status.parse_ts("2026-11-05T18:00:00+0800")
+    got = status.compute("listing", now=anchor)
+    assert got["rework_rate"] is None, f"3 个提案不足 10 个，应为 None，实为 {got['rework_rate']}"
+    assert got["rework_blockers"], "必须说明为什么是 None"
+    assert got["proposals_in_window"] == 3, f"窗口提案数应为 3，实为 {got['proposals_in_window']}"
+
+
+def test_rework_rate_computed_when_data_sufficient() -> None:
+    """窗口内 10 个提案、每周 ≥5、review_seconds 齐全 → 才输出数字。"""
+    runs = [
+        {"agent": "listing", "tool": "create_draft_product", "ok": True,
+         "product_id": f"gid://shopify/Product/{i}", "task_id": f"t{i}"}
+        for i in range(10)
+    ]
+    # 5 个在第 1 周（11-04），5 个在第 2 周（10-30），距 11-05 都在 14 天内
+    decisions = []
+    for i in range(10):
+        # 11-04 落在本周桶；10-28 距 11-05 是 8 天，落上一周桶（10-30 只有 6 天，会误入本周）
+        day = "2026-11-04" if i < 5 else "2026-10-28"
+        decisions.append({
+            "product_id": f"gid://shopify/Product/{i}", "task_id": f"t{i}",
+            "decision": "reject" if i < 2 else "approve",
+            "reject_reason_code": "agent" if i < 2 else None,
+            "review_seconds": 60,
+            "producing_agent": "listing",
+            "ts": f"{day}T10:00:00+0800",
+        })
+    _setup(runs, decisions)
+    anchor = status.parse_ts("2026-11-05T18:00:00+0800")
+    got = status.compute("listing", now=anchor)
+    assert got["rework_rate"] is not None, f"数据充分时应给出返工率，blockers={got['rework_blockers']}"
+    assert got["rework_rate"] == 0.2, f"10 提案 2 个 agent 打回应为 0.2，实为 {got['rework_rate']}"
+    assert got["week_proposals"] == [5, 5], f"周提案应各 5，实为 {got['week_proposals']}"
 
 
 def test_legacy_decisions_excluded_from_agent_rework() -> None:

@@ -39,20 +39,14 @@ MAX_BODY = 64 * 1024
 SOCKET_TIMEOUT = 10
 ALLOWED_ORIGIN = os.environ.get("MAS_ALLOWED_ORIGIN", "").strip()
 
-Q_LIST = """
-query {
-  products(first: 100, query: "status:draft") {
-    nodes {
-      id title handle vendor productType status tags descriptionHtml
-      seo { title description }
-      options { name values }
-      variants(first: 250) { nodes { id title price compareAtPrice
-        inventoryItem { sku } selectedOptions { name value } } }
-      media(first: 250) { nodes { id mediaContentType
-        ... on MediaImage { image { url width height altText } } } }
-    }
-  }
-}
+QUEUE_NODE_FIELDS = """
+id title handle vendor productType status tags descriptionHtml
+seo { title description }
+options { name values }
+variants(first: 250) { nodes { id title price compareAtPrice
+  inventoryItem { sku } selectedOptions { name value } } }
+media(first: 250) { nodes { id mediaContentType
+  ... on MediaImage { image { url width height altText } } } }
 """
 
 Q_ONE = """
@@ -103,8 +97,7 @@ def agents_payload() -> dict:
 
 
 def load_queue() -> list[dict]:
-    data = shop.graphql(Q_LIST, {})
-    nodes = (data.get("products") or {}).get("nodes") or []
+    nodes = shop.paginate_products(QUEUE_NODE_FIELDS, query="status:draft")
     decided = store.latest()
 
     out = []
@@ -232,7 +225,7 @@ class H(BaseHTTPRequestHandler):
 
         if u.path == "/api/audit":
             # 只读磁盘上的审计报告，不实时查 Shopify（避免匿名刷消耗配额）
-            rp = Path(os.environ.get("MAS_AUDIT_OUT", "/tmp/mas_audit.json"))
+            rp = shop.report_path("MAS_AUDIT_OUT", "mas_audit.json")
             if not rp.exists():
                 return self._json({"ok": False, "error": "尚无审计报告，请先运行 inspector"}, 404)
             try:
@@ -246,7 +239,7 @@ class H(BaseHTTPRequestHandler):
 
         if u.path == "/api/seo":
             # 同审计：只读磁盘报告，不实时查 Shopify
-            rp = Path(os.environ.get("MAS_SEO_OUT", "/tmp/mas_seo.json"))
+            rp = shop.report_path("MAS_SEO_OUT", "mas_seo.json")
             if not rp.exists():
                 return self._json({"ok": False, "error": "尚无 SEO 报告，请先运行 seo"}, 404)
             try:
@@ -259,7 +252,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(brief)
 
         if u.path == "/api/dedup":
-            rp = Path(os.environ.get("MAS_DEDUP_OUT", "/tmp/mas_dedup.json"))
+            rp = shop.report_path("MAS_DEDUP_OUT", "mas_dedup.json")
             if not rp.exists():
                 return self._json({"ok": False, "error": "尚无去重报告"}, 404)
             try:
@@ -272,7 +265,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(brief)
 
         if u.path == "/api/site":
-            rp = Path(os.environ.get("MAS_SITE_OUT", "/tmp/mas_site.json"))
+            rp = shop.report_path("MAS_SITE_OUT", "mas_site.json")
             if not rp.exists():
                 return self._json({"ok": False, "error": "尚无建站就绪度报告"}, 404)
             try:
@@ -283,7 +276,11 @@ class H(BaseHTTPRequestHandler):
             return self._json(sd)
 
         if u.path == "/api/health":
-            return self._json({"ok": True, "port": PORT})
+            return self._json({
+                "ok": True,
+                "port": PORT,
+                "rules_sha256": precheck.rules_sha256(),
+            })
 
         self._send(404, b"not found", "text/plain")
 
@@ -371,13 +368,26 @@ class H(BaseHTTPRequestHandler):
             for f in chk["findings"]
             if f.get("level") in ("block", "warn")
         })
+        raw_review_sec = body.get("review_seconds")
+        review_seconds: int | None = None
+        if isinstance(raw_review_sec, (int, float)) and not isinstance(raw_review_sec, bool) and raw_review_sec >= 0:
+            review_seconds = int(raw_review_sec)
+        raw_reason_code = str(body.get("reject_reason_code") or "").strip()
+        reject_reason_code = raw_reason_code[:64] if raw_reason_code else None
+        raw_run_kind = str(body.get("run_kind") or "real").strip()
+        run_kind = raw_run_kind if raw_run_kind in ("real", "test", "synthetic") else "real"
+
         rec = store.append({
             "product_id": pid,
             "title": product["title"],
             "decision": decision,
             "task_id": str(body.get("task_id") or ""),
+            "run_kind": run_kind,
             "attestation": body.get("attestation") or {},
             "reject_reason": str(body.get("reject_reason") or "")[:500],
+            "reject_reason_code": reject_reason_code,
+            "review_seconds": review_seconds,
+            "rules_sha256": precheck.rules_sha256(),
             "rule_ids": rule_ids,
             "precheck_snapshot": {
                 "ok": chk["ok"],

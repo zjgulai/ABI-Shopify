@@ -242,6 +242,11 @@ const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}
 const esc = s => String(s ?? '').replace(EMOJI_RE, '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// 失败态必须可见：'零发现' 与 '零数据' 不能长成同一个空面板。
+function markPanelFailed(sel, msg) {
+  $(sel).innerHTML = `<div class="empty" style="border-color:rgba(229,107,95,.5);color:var(--bad)">${esc(msg)}</div>`;
+}
+
 function badge(it) {
   if (it.decision === 'approve') return '<span class="badge b-ok">已批准</span>';
   if (it.decision === 'reject')  return '<span class="badge b-bad">已打回</span>';
@@ -280,7 +285,7 @@ function card(it) {
     : '';
 
   return `<div class="${cls.join(' ')}" data-id="${esc(it.id)}">
-    <div class="hd" tabindex="0" role="button" onclick="this.parentNode.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' ')this.parentNode.classList.toggle('open')">
+    <div class="hd" tabindex="0" role="button" aria-expanded="false" onclick="this.parentNode.classList.toggle('open');this.setAttribute('aria-expanded',this.parentNode.classList.contains('open'))" onkeydown="if(event.key==='Enter'||event.key===' '){this.parentNode.classList.toggle('open');this.setAttribute('aria-expanded',this.parentNode.classList.contains('open'))}">
       <div class="grow">
         <p class="t">${esc(it.title)}</p>
         <div class="meta">
@@ -332,7 +337,12 @@ function rosterCard(a, storeCounts) {
   const st = a.status || {};
   const sc = storeCounts || {};
   const n = v => v == null ? '—' : v;
-  const rework = st.rework_rate == null ? '—' : Math.round(st.rework_rate * 100) + '%';
+  // 返工率是 None 时不能只显示「—」——那是「数据不足以下结论」，不是「没数据」。
+  // 悬停给出 blocker，否则用户会把 — 当成初始化中的空值。
+  const blockers = (st.rework_blockers || []).join('；');
+  const rework = st.rework_rate == null
+    ? '<span title="' + esc(blockers || '数据不足') + '">—</span>'
+    : Math.round(st.rework_rate * 100) + '%';
   const zeros = [
     st.runs_today ? '' : 'zero',
     sc.published ? '' : 'zero',
@@ -386,9 +396,12 @@ function rosterCard(a, storeCounts) {
 }
 
 function renderAudit(a) {
-  if (!a || !a.ok) { $('#audit').innerHTML = ''; return; }
+  if (!a || !a.ok) { markPanelFailed('#audit', '商品审计巡检数据加载失败/不可用'); return; }
   const sev = a.by_severity || {};
-  const top = (a.top || []).filter(r => r.issues && r.issues.length).slice(0, 8);
+  const pool = (a.top || []).filter(r => r.issues && r.issues.length);
+  const top = pool.slice(0, 8);
+  const more = pool.length > top.length
+    ? `<div class="decided">…还有 ${pool.length - top.length} 项未显示</div>` : '';
   const rows = top.map(r => {
     const cls = r.score < 80 ? 'bad' : r.score < 92 ? 'mid' : '';
     const chips = r.issues.map(i =>
@@ -410,15 +423,18 @@ function renderAudit(a) {
         ${sev.low ? `<span class="l">低 ${sev.low}</span>` : ''}
       </span>
     </div>
-    <div class="audit-body">${rows || '<div class="decided">无问题</div>'}</div>
+    <div class="audit-body">${rows || '<div class="decided">无问题</div>'}${more}</div>
   </div>`;
 }
 
 function renderSeo(a) {
-  if (!a || !a.ok) { $('#seo').innerHTML = ''; return; }
+  if (!a || !a.ok) { markPanelFailed('#seo', 'SEO 巡检数据加载失败/不可用'); return; }
   const sev = a.by_severity || {};
   const codes = a.by_code || {};
-  const top = (a.top || []).slice(0, 6);
+  const pool = a.top || [];
+  const top = pool.slice(0, 6);
+  const more = pool.length > top.length
+    ? `<div class="decided">…还有 ${pool.length - top.length} 项未显示</div>` : '';
   const rows = top.map(r => {
     const cls = r.score < 80 ? 'bad' : r.score < 92 ? 'mid' : '';
     const chips = (r.issues || []).map(i =>
@@ -445,13 +461,13 @@ function renderSeo(a) {
     </div>
     <div class="audit-body">
       <div style="margin:10px 0;display:flex;gap:6px;flex-wrap:wrap">${topCodes}</div>
-      ${rows || '<div class="decided">无问题</div>'}
+      ${rows || '<div class="decided">无问题</div>'}${more}
     </div>
   </div>`;
 }
 
 function renderDedup(a) {
-  if (!a || !a.ok) { $('#dedup').innerHTML = ''; return; }
+  if (!a || !a.ok) { markPanelFailed('#dedup', '重复商品巡检数据加载失败/不可用'); return; }
   const conf = a.by_confidence || {};
   const groups = a.groups || [];
   const rows = groups.map(g => {
@@ -494,16 +510,18 @@ function renderDedup(a) {
 }
 
 function renderSite(a) {
-  if (!a || !a.ok) { $('#site').innerHTML = ''; return; }
+  if (!a || !a.ok) { markPanelFailed('#site', '建站就绪度巡检数据加载失败/不可用'); return; }
   const sc = a.score || {};
   const checks = a.checks || [];
   const order = { blocker: 0, conversion: 1, polish: 2 };
   const stOrder = { fail: 0, manual_required: 1, unknown_scope: 2, pass: 9 };
-  const shown = checks
+  const pool = checks
     .filter(c => c.status !== 'pass')
     .sort((x, y) => (order[x.blocking] - order[y.blocking]) ||
-                    (stOrder[x.status] - stOrder[y.status]))
-    .slice(0, 12);
+                    (stOrder[x.status] - stOrder[y.status]));
+  const shown = pool.slice(0, 12);
+  const more = pool.length > shown.length
+    ? `<div class="decided">…还有 ${pool.length - shown.length} 项未显示</div>` : '';
 
   const rows = shown.map(c => {
     const cls = c.status === 'fail' ? 'h' : c.status === 'unknown_scope' ? 'm' : '';
@@ -536,7 +554,7 @@ function renderSite(a) {
         ? '<span class="h">可提交上线审阅</span>'
         : `<span class="m">未就绪</span>`}</span>
     </div>
-    <div class="audit-body">${rows || '<div class="decided">全部通过</div>'}${scopeNote}</div>
+    <div class="audit-body">${rows || '<div class="decided">全部通过</div>'}${scopeNote}${more}</div>
   </div>`;
 }
 
@@ -564,16 +582,28 @@ function render() {
     : '<div class="empty">当前筛选条件下没有待处理商品</div>';
 }
 
-async function decide(id, act, note) {
-  const r = await fetch('api/decide', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({product_id: id, decision: act, note})
-  });
-  const j = await r.json();
-  if (!j.ok) { alert('失败：' + (j.error || '未知')); return; }
-  const it = ITEMS.find(x => x.id === id);
-  if (it) { it.decision = act; it.note = note; it.decided_at = j.record.ts; }
-  render();
+async function decide(id, act, note, cardEl) {
+  if (act === 'reject') {
+    const title = (ITEMS.find(x => x.id === id) || {}).title || id;
+    if (!confirm('确认打回「' + title + '」？决定写入只追加账本，不可撤销。')) return;
+  }
+  // 请求期间锁住该卡片按钮；决策是 append-only，双击不能产生两条记录。
+  const btns = cardEl ? Array.from(cardEl.querySelectorAll('[data-act]')) : [];
+  const wasDisabled = btns.map(b => b.disabled);
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const r = await fetch('api/decide', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({product_id: id, decision: act, note})
+    });
+    const j = await r.json();
+    if (!j.ok) { alert('失败：' + (j.error || '未知')); return; }
+    await loadAll();
+  } catch (e) {
+    alert('失败：' + (e.message || '网络或接口异常'));
+  } finally {
+    btns.forEach((b, i) => { b.disabled = wasDisabled[i]; });
+  }
 }
 
 document.addEventListener('click', e => {
@@ -581,7 +611,7 @@ document.addEventListener('click', e => {
   if (!btn) return;
   const card = btn.closest('.card');
   const note = card.querySelector('[data-note]')?.value || '';
-  decide(card.dataset.id, btn.dataset.act, note);
+  decide(card.dataset.id, btn.dataset.act, note, card);
 });
 
 document.querySelectorAll('.filters button').forEach(b => {
@@ -593,7 +623,7 @@ document.querySelectorAll('.filters button').forEach(b => {
   };
 });
 
-(async function load() {
+async function loadAll() {
   try {
     const [qr, ar] = await Promise.all([
       fetch('api/queue'), fetch('api/agents')
@@ -610,27 +640,29 @@ document.querySelectorAll('.filters button').forEach(b => {
         active: j.total_active ?? active,
         published: (j.total_active ?? active) > 0,
       }, a.unattributed_decisions);
-    } catch (e2) {}
+      else markPanelFailed('#roster', 'Agent 名册数据加载失败/不可用');
+    } catch (e2) { markPanelFailed('#roster', 'Agent 名册数据加载失败/不可用'); }
     try {
       const au = await (await fetch('api/audit')).json();
       renderAudit(au);
-    } catch (e3) {}
+    } catch (e3) { markPanelFailed('#audit', '商品审计巡检数据加载失败/不可用'); }
     try {
       const se = await (await fetch('api/seo')).json();
       renderSeo(se);
-    } catch (e4) {}
+    } catch (e4) { markPanelFailed('#seo', 'SEO 巡检数据加载失败/不可用'); }
     try {
       const dd = await (await fetch('api/dedup')).json();
       renderDedup(dd);
-    } catch (e5) {}
+    } catch (e5) { markPanelFailed('#dedup', '重复商品巡检数据加载失败/不可用'); }
     try {
       const sd = await (await fetch('api/site')).json();
       renderSite(sd);
-    } catch (e6) {}
+    } catch (e6) { markPanelFailed('#site', '建站就绪度巡检数据加载失败/不可用'); }
   } catch (e) {
     $('#queue').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
   }
-})();
+}
+loadAll();
 </script>
 </body>
 </html>
