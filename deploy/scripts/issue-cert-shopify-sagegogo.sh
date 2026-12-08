@@ -12,10 +12,20 @@ set -euo pipefail
 
 DOMAIN="shopify.sagegogo.com"
 EXPECTED_IP="${EXPECTED_IP:-81.68.192.59}"
-EMAIL="${CERTBOT_EMAIL:?请先 export CERTBOT_EMAIL=你的邮箱}"
 FINAL_CONF="${1:?用法: $0 <最终 vhost 绝对路径>}"
 BOOTSTRAP_CONF="/etc/nginx/conf.d/${DOMAIN}.bootstrap.conf"
 PROD_CONF="/etc/nginx/conf.d/${DOMAIN}.conf"
+
+# 实测本机 /etc/letsencrypt/renewal/*.conf 里不存 email，账号是复用已注册目录的。
+# 硬要 CERTBOT_EMAIL 会在“账号已存在、只缺邮箱”这台机器上白白卡死签发；
+# 但账号真不存在时非交互模式无法注册，必须 fail-closed 交回人工。
+CERTBOT_EMAIL_ARGS=()
+if [ -n "${CERTBOT_EMAIL:-}" ]; then
+  CERTBOT_EMAIL_ARGS=(--email "$CERTBOT_EMAIL")
+elif ! compgen -G "/etc/letsencrypt/accounts/*/*/*" > /dev/null; then
+  echo "无 Let's Encrypt 账号，请 export CERTBOT_EMAIL=你的邮箱 后重跑（非交互模式无法注册）"
+  exit 3
+fi
 
 [ -f "$FINAL_CONF" ] || { echo "找不到最终 vhost: $FINAL_CONF"; exit 2; }
 
@@ -43,7 +53,7 @@ mkdir -p /var/www/html/.well-known/acme-challenge
 echo "== 3/4 签发证书 =="
 certbot certonly --webroot -w /var/www/html \
   -d "$DOMAIN" \
-  --email "$EMAIL" --agree-tos --no-eff-email \
+  ${CERTBOT_EMAIL_ARGS[@]+"${CERTBOT_EMAIL_ARGS[@]}"} --agree-tos --no-eff-email \
   --keep-until-expiring --non-interactive
 
 echo "== 4/4 切换到完整 vhost =="
