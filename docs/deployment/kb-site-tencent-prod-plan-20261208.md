@@ -119,7 +119,7 @@
 | E4 | 现网 P0 泄露热修（vhost deny + web root 隔离） | 服务器（旧域名） | 已完成，见 §9.1 |
 | E5 | 镜像构建 + 容器上线 + 证书签发 + vhost 安装 | 服务器（+1 容器/+1 网络） | 已完成，见 §9.2、§9.3 |
 | E6 | 公网验收 + 旧入口下线 + 回滚演练 | 服务器 | 已完成，见 §9.4、§9.5 |
-| E7 | 文档与图谱同步（`/graphify . --update`） | 仓库 | 待做（E6 已完成） |
+| E7 | 文档与图谱同步（`/graphify . --update`） | 仓库 | 已完成，见 §9.6 |
 
 ## 9. 实测执行结果（2026-12-08，全部为命令输出而非推断）
 
@@ -167,6 +167,18 @@
 - 演练产物：`backups/shopify.sagegogo.com.conf.pre-rollback-drill-20261208T071118Z`、`backups/rollback-static.conf`。
 - 旧域名：`shopify.aibobod.com.conf` 移入 `backups/shopify.aibobod.com.conf.retired-20261208T071118Z`（未删除）。稳定态复测 80/443 与 `/server.py` 均为连接直接关闭（`000`），旧入口彻底不可读。
 - 快照挂载：`shared/mas_snapshot.json`（sha 前缀 `fc89625b5b36bdcf`）与容器内文件一致，证明数据未烤进镜像。
+
+### 9.6 E7 图谱增量同步（`/graphify . --update`）
+
+- 增量集：15 个变更文件（12 code + 3 document）+ 1 个删除（`deploy/scripts/issue-cert-shopify-aibobod.sh`），全量语料 226 文件 / 149,623 词。
+- 抽取：AST 118 nodes / 196 edges；语义 35 nodes / 38 edges（3 文档 1 chunk，逐文件覆盖校验通过，无截断重试项）。
+- 合并结果：1367 nodes / 2743 edges / 82 communities（更新前 1260 / 2642）。diff：+115 nodes、+127 edges、−8 nodes、−26 edges；删除项即 aibobod 证书脚本与旧 `kb/site/index.html` 英文节点名。
+- **一次显式 `force=True` 覆盖（非静默）**：#479 缩窄守卫报「丢失 5 个语义节点」。逐一比对确认是同一文件重抽取后 ID 由英文标签改为中文标签（`kb_site_index_workbench_shell` → `kb_site_index_站点外壳` 等，旧 5 个 → 新 12 个且语义全覆盖），并非内容丢失，才允许覆盖。后续若要让 ID 稳定，应在抽取规范里固定英文实体名。
+- 图谱健康告警（只读诊断，不阻断）：4 条自环 `calls` 边——`kb/tools/validate_ops_snapshot.py` 1 条、`kb/site/assets.js` 2 条、`kb/_build/build_site_data.py` 1 条，均为脚本内 helper 自调用；dangling / missing / collapsed 边均为 0，无导入环。
+- 本次新增的两条结构化线索正是这次上线的账本：**「生产 P0 泄露修复链（热修→容器化白名单→旧入口下线）」**（EXTRACTED 1.00）与**「MAS 只读快照数据链（8099 容器→挂载快照→公网资产视图）」**（INFERRED 0.85）。
+- God Nodes 头部 `log()` 23 / `esc()` 22 / `create_draft()` 21 / `compute()` 20，与 AGENTS.md 的「账本唯一派生 + 受控写边界」红线一致。
+- Token 记账为 0：代码走 AST 免费，文档由宿主子代理抽取不经第三方 API。
+- `graphify-out/` 历史上从未入库（当前仍为未跟踪状态），本次沿用现状；若要纳入版本管理请告知。
 
 ## 10. 本次执行中新发现（需你处置，我未代改）
 
