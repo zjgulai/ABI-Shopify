@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HOST="43.163.92.244"
-PORT="22222"
-USER_NAME="ubuntu"
-DOMAIN="https://platform-shopify.luteos.com"
-REMOTE_ROOT="/opt/shopify-kb"
+HOST="${SHOPIFY_KB_HOST:-43.163.92.244}"
+PORT="${SHOPIFY_KB_PORT:-22222}"
+USER_NAME="${SHOPIFY_KB_USER:-ubuntu}"
+DOMAIN="${SHOPIFY_KB_DOMAIN:-https://platform-shopify.luteos.com}"
+REMOTE_ROOT="${SHOPIFY_KB_REMOTE_ROOT:-/opt/shopify-kb}"
 COMPOSE_PROJECT="shopify-kb"
-SSH_KEY="/Users/pray/Downloads/zhoujian_pachong.pem"
+SSH_KEY="${SHOPIFY_KB_SSH_KEY:-}"
 MIN_PASS_RATE="1.0"
 HEALTH_ATTEMPTS="24"
 HEALTH_SLEEP="5"
@@ -19,18 +19,19 @@ SKIP_PLAYWRIGHT=0
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/deploy_shopify_kb.sh [options]
+Usage: scripts/deploy_shopify_kb.sh --ssh-key <PATH> [options]
 
 Deploy the Shopify KB site to the Tencent Cloud release layout:
   /opt/shopify-kb/releases/<release>/kb
   /opt/shopify-kb/current -> /opt/shopify-kb/releases/<release>
 
 Options:
-  --host HOST                 SSH host. Default: 101.34.52.232
-  --user USER                 SSH user. Default: ubuntu
-  --domain URL                Public URL. Default: https://platform.shopify.lute-tlz-dddd.top
+  --host HOST                 SSH host (or env SHOPIFY_KB_HOST). Default: 43.163.92.244
+  --port PORT                 SSH port (or env SHOPIFY_KB_PORT). Default: 22222
+  --user USER                 SSH user (or env SHOPIFY_KB_USER). Default: ubuntu
+  --domain URL                Public URL (or env SHOPIFY_KB_DOMAIN). Default: https://platform-shopify.luteos.com
   --remote-root PATH          Remote release root. Default: /opt/shopify-kb
-  --ssh-key PATH              SSH private key. Default: ai_video.pem
+  --ssh-key PATH              SSH private key (or env SHOPIFY_KB_SSH_KEY; required unless --dry-run)
   --min-pass-rate VALUE       Local RAG eval minimum. Default: 1.0
   --health-attempts N         Remote app health attempts. Default: 24
   --health-sleep SECONDS      Remote app health interval. Default: 5
@@ -83,8 +84,13 @@ done
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
 cd "$REPO_ROOT"
 
-if [ ! -f "$SSH_KEY" ]; then
-  die "SSH key not found: $SSH_KEY"
+if [ "$DRY_RUN" -eq 0 ]; then
+  if [ -z "$SSH_KEY" ]; then
+    die "missing SSH key: pass --ssh-key ~/.ssh/<key>.pem or set SHOPIFY_KB_SSH_KEY"
+  fi
+  if [ ! -f "$SSH_KEY" ]; then
+    die "SSH key not found: $SSH_KEY"
+  fi
 fi
 
 SSH_TARGET="${USER_NAME}@${HOST}"
