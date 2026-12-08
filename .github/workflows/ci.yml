@@ -18,6 +18,15 @@ jobs:
         with:
           node-version: "22"
 
+      # 治理测试会真实导入 requests / mcp / flask。依赖清单复用生产运行时的三份
+      # requirements，既让裸 runner 跑得动，也避免 CI 与线上依赖面漂移。
+      - name: 安装门禁依赖
+        run: |
+          python3 -m pip install --disable-pip-version-check \
+            -r deploy/mas/requirements.txt \
+            -r src/mas/listing_mcp/requirements.txt \
+            -r kb/site/deploy/requirements.deploy.txt
+
       - name: 架构治理与凭据门禁
         run: PYTHONPATH=src python3 -m unittest discover -s tests -v
 
