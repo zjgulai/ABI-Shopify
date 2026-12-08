@@ -180,10 +180,19 @@
 - Token 记账为 0：代码走 AST 免费，文档由宿主子代理抽取不经第三方 API。
 - `graphify-out/` 历史上从未入库（当前仍为未跟踪状态），本次沿用现状；若要纳入版本管理请告知。
 
+### 9.7 D5 第二步：443 兜底 `default_server`（2026-12-08，经你确认「加」后执行）
+
+- 变更：`/etc/nginx/conf.d/00-default-deny.conf` 追加 443 server 块（`listen 443 ssl default_server;` + `ssl_reject_handshake on;`，兜底块无需证书，nginx 1.26.3 支持）。备份：`/opt/shopify-kb-app/backups/00-default-deny.conf.pre-443-default-20261208T081902Z`。
+- 资产入库：`deploy/nginx/00-default-deny.conf` 与服务器同文件逐字节一致（sha256 `2881c597d96a1cc3…`），并同步修正 `shopify.sagegogo.com.conf` 里「443 无兜底」的过期注释。
+- 11 个域名逐一复测（`--resolve` 钉住 127.0.0.1）：shopify / ad / agent / sagegogo / skill / staging 返回 200，auth / auth.staging / native 返回 302，voc 返回 301，workflow 返回 307；`shopify.sagegogo.com/api/health` 仍 `{"ok":true,...}`，同机其它站点未受影响。
+- 收紧效果实测：未知 SNI（`evil.example`）→ `tlsv1 unrecognized name`，握手被拒；`https://127.0.0.1/`（IP 直连 HTTPS）→ 连接关闭；80 端口兜底仍 `444`。
+- 影响面（动手前查明）：近 3 天日志确有 Censys 与 Chrome 直接浏览 `https://81.68.192.59/` 并拿到 200 的记录，IP 直连 HTTPS 自此切断；域名访问不受影响。
+- 证书续期不受影响：11 份证书中 10 份 `webroot`、`workflow.sagegogo.com` 用 certbot-nginx 插件，两者都在各自域名的 server 块内完成挑战，不经过 443 默认块。
+
 ## 10. 本次执行中新发现（需你处置，我未代改）
 
 1. **P0：`shopifymas` 的 Shopify Admin 凭据已失效。** `127.0.0.1:8099/api/queue`、`/api/agents` 返回 500，报文为 `Shopify HTTP 401: Invalid API key or access token`；`/api/history` 正常。因此 `build_mas_snapshot.py` 抓出的快照只有 307 B、计数全 0（留证于 `shared/mas_snapshot.empty-20261208T1452.json`）。我没有挂载空快照，而是挂载仓内 `2026-10-31T04:51:01Z` 那份（54 DRAFT 商品 / 5 Agent / 3 已决定 / 2 被阻断），页面底部自述该时间戳，不会把旧数据伪装成新数据。恢复实时数据需要你轮换 `/opt/shopify-mas/deploy/mas/secrets/mas_env` 里的 `shpat_` Token——凭据不经我手，也不入库。
 2. **MAS 账本自 10-31 起未再写入**（`/data/runs.jsonl` 73 行、`review_decisions.jsonl` 3 行，最后修改 10-31 04:35），与凭据失效时间一致。
-3. **443 仍无 `default_server`（D5 第二步，未执行）。** 伪造 Host 会落到 `ad.sagegogo.com` 的证书上，靠 TLS 名称不符才断开，属于「碰巧安全」。建议给 `00-default-deny.conf` 增加 `listen 443 ssl default_server;` + `ssl_reject_handshake on;`（nginx ≥1.19.4 支持，兜底块无需证书）。这会改变全站未知 Host 的行为，按约定留给你确认。
+3. **443 兜底 `default_server`（D5 第二步）——已于 2026-12-08 经你确认后执行，见 §9.7。** `00-default-deny.conf` 增加 `listen 443 ssl default_server;` + `ssl_reject_handshake on;`。后果：未知 Host 与 IP 直连 HTTPS 一律拒收握手（此前 `https://81.68.192.59/` 能拿到 ad 站的 200，现已切断），11 个域名访问不受影响。
 4. **`99-kb-local-preview.conf` 仍把 `127.0.0.1:8090` 指向旧静态 release**（其文件注释原写「启用后可直接删除」）。D2 要求保留隧道预览，故我没动；若要让预览与线上一致，应改为反代 `127.0.0.1:8095`。
 5. **站点已公网可达且无应用层鉴权**，`/data/mas_snapshot.json` 含经营数据（54 商品 / 5 Agent 等级别）。当前只靠安全头，未加 CSP（页面使用内联 `onclick`，与同机既有站点保持一致）。是否需要登录或 IP 白名单，属产品决策。
