@@ -188,6 +188,7 @@
 - 收紧效果实测：未知 SNI（`evil.example`）→ `tlsv1 unrecognized name`，握手被拒；`https://127.0.0.1/`（IP 直连 HTTPS）→ 连接关闭；80 端口兜底仍 `444`。
 - 影响面（动手前查明）：近 3 天日志确有 Censys 与 Chrome 直接浏览 `https://81.68.192.59/` 并拿到 200 的记录，IP 直连 HTTPS 自此切断；域名访问不受影响。
 - 证书续期不受影响：11 份证书中 10 份 `webroot`、`workflow.sagegogo.com` 用 certbot-nginx 插件，两者都在各自域名的 server 块内完成挑战，不经过 443 默认块。
+- 续期 dry-run 实测（`certbot renew --dry-run`，改动后执行，全清单见 `/var/log/letsencrypt/letsencrypt.log` 16:29 那次）：**9 成功**（ad / agent / auth / native / shopify.sagegogo.com / skill / staging / voc / workflow，其中 workflow 正是唯一的 nginx 插件路径），**2 失败**——`shopify.aibobod.com`（域名已退役、vhost 已下线，webroot 挑战无处落）与 `auth.staging.sagegogo.com`（其 vhost 从 11-26 起就只有 `listen 443 ssl`、没有 80 端口块，webroot 无法命中）。两者都是 443 兜底之前就存在的旧账，根因与本次改动无关；处置建议见 §10.6。
 
 ## 10. 本次执行中新发现（需你处置，我未代改）
 
@@ -196,3 +197,4 @@
 3. **443 兜底 `default_server`（D5 第二步）——已于 2026-12-08 经你确认后执行，见 §9.7。** `00-default-deny.conf` 增加 `listen 443 ssl default_server;` + `ssl_reject_handshake on;`。后果：未知 Host 与 IP 直连 HTTPS 一律拒收握手（此前 `https://81.68.192.59/` 能拿到 ad 站的 200，现已切断），11 个域名访问不受影响。
 4. **`99-kb-local-preview.conf` 仍把 `127.0.0.1:8090` 指向旧静态 release**（其文件注释原写「启用后可直接删除」）。D2 要求保留隧道预览，故我没动；若要让预览与线上一致，应改为反代 `127.0.0.1:8095`。
 5. **站点已公网可达且无应用层鉴权**，`/data/mas_snapshot.json` 含经营数据（54 商品 / 5 Agent 等级别）。当前只靠安全头，未加 CSP（页面使用内联 `onclick`，与同机既有站点保持一致）。是否需要登录或 IP 白名单，属产品决策。
+6. **两份证书的续期一直失败，是 443 兜底之前就有的旧账**（见 §9.7 dry-run）：`shopify.aibobod.com` 的证书已无 vhost 引用，建议 `certbot delete --cert-name shopify.aibobod.com` 了结退役；`auth.staging.sagegogo.com` 的 vhost 只监听 443、没有 80 端口块，webroot 挑战无处落——要么给它补一个只放 ACME 的 `listen 80` 块、要么把 authenticator 换成 nginx 插件、要么若 staging 本就无人用就连证书一起删。两条都是删/改生产配置，我没有代做。
