@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 直连服务器回环端口排障用（公网入口已是 https://shopify.sagegogo.com）。
-# 用法：KEY=~/.ssh/<key>.pem [PORT=8095] bash deploy/scripts/preview-tunnel.sh
-#   PORT=8095 → 新容器（与线上同源）；PORT=8090 → 旧静态 release 兜底预览
+# 用法：KEY=~/.ssh/<key>.pem [PORT=8090] bash deploy/scripts/preview-tunnel.sh
+#   PORT=8090 → 预览入口（nginx 反代 8095，与线上同源）；PORT=8095 → 直连新容器
 set -euo pipefail
 
 KEY="${KEY:-}"

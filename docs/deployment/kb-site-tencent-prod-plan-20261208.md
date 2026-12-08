@@ -198,9 +198,9 @@
 
 ## 10. 本次执行中新发现（需你处置，我未代改）
 
-1. **P0：`shopifymas` 的 Shopify Admin 凭据已失效。** `127.0.0.1:8099/api/queue`、`/api/agents` 返回 500，报文为 `Shopify HTTP 401: Invalid API key or access token`；`/api/history` 正常。因此 `build_mas_snapshot.py` 抓出的快照只有 307 B、计数全 0（留证于 `shared/mas_snapshot.empty-20261208T1452.json`）。我没有挂载空快照，而是挂载仓内 `2026-10-31T04:51:01Z` 那份（54 DRAFT 商品 / 5 Agent / 3 已决定 / 2 被阻断），页面底部自述该时间戳，不会把旧数据伪装成新数据。恢复实时数据需要你轮换 `/opt/shopify-mas/deploy/mas/secrets/mas_env` 里的 `shpat_` Token——凭据不经我手，也不入库。
-2. **MAS 账本自 10-31 起未再写入**（`/data/runs.jsonl` 73 行、`review_decisions.jsonl` 3 行，最后修改 10-31 04:35），与凭据失效时间一致。
+1. **P0：`shopifymas` 的 Shopify Admin 凭据已失效。** `127.0.0.1:8099/api/queue`、`/api/agents` 返回 500，报文为 `Shopify HTTP 401: Invalid API key or access token`；`/api/history` 正常。因此 `build_mas_snapshot.py` 抓出的快照只有 307 B、计数全 0（留证于 `shared/mas_snapshot.empty-20261208T1452.json`）。我没有挂载空快照，而是挂载仓内 `2026-10-31T04:51:01Z` 那份（54 DRAFT 商品 / 5 Agent / 3 已决定 / 2 被阻断），页面底部自述该时间戳，不会把旧数据伪装成新数据。恢复实时数据需要你轮换 `/opt/shopify-mas/deploy/mas/secrets/mas_env` 里的 `shpat_` Token——凭据不经我手，也不入库。**2026-12-08 你已决策：不轮换**——快照继续用 2026-10-31 归档份，实时数据恢复搁置，待你自行处置凭据后再续。
+2. **MAS 账本自 10-31 起未再写入**（`/data/runs.jsonl` 73 行、`review_decisions.jsonl` 3 行，最后修改 10-31 04:35），与凭据失效时间一致。**2026-12-08 随第 1 项「不轮换」决策接受现状**：账本维持 10-31 停滞，不再单独处置。
 3. **443 兜底 `default_server`（D5 第二步）——已于 2026-12-08 经你确认后执行，见 §9.7。** `00-default-deny.conf` 增加 `listen 443 ssl default_server;` + `ssl_reject_handshake on;`。后果：未知 Host 与 IP 直连 HTTPS 一律拒收握手（此前 `https://81.68.192.59/` 能拿到 ad 站的 200，现已切断），11 个域名访问不受影响。
-4. **`99-kb-local-preview.conf` 仍把 `127.0.0.1:8090` 指向旧静态 release**（其文件注释原写「启用后可直接删除」）。D2 要求保留隧道预览，故我没动；若要让预览与线上一致，应改为反代 `127.0.0.1:8095`。
+4. ~~**`99-kb-local-preview.conf` 仍把 `127.0.0.1:8090` 指向旧静态 release**（其文件注释原写「启用后可直接删除」）。D2 要求保留隧道预览，故我没动；若要让预览与线上一致，应改为反代 `127.0.0.1:8095`。~~ **已于 2026-12-08 执行完毕（预览入口对齐线上）**：8090 端口块从 `root /opt/shopify-kb/current` 静态托管改为反代 `127.0.0.1:8095`（proxy 头集与生产 `/api/` 反代一致），备份 `/opt/shopify-kb-app/backups/99-kb-local-preview.conf.pre-proxy8095-*`。实测 8090 与 8095 字节一致（`/` 29758 B、`kb_data.js` 1166639 B），`/server.py` 返回 404 走静态白名单；旧静态树仍留在 `/opt/shopify-kb/current`，换回备份即可应急回退。
 5. **站点已公网可达且无应用层鉴权**，`/data/mas_snapshot.json` 含经营数据（54 商品 / 5 Agent 等级别）。当前只靠安全头，未加 CSP（页面使用内联 `onclick`，与同机既有站点保持一致）。是否需要登录或 IP 白名单，属产品决策。
 6. ~~两份证书的续期一直失败~~ **已于 2026-12-08 经你确认后处置完毕，见 §9.8**：`shopify.aibobod.com` 证书已 `certbot delete` 了结退役（11 → 10 份）；`auth.staging.sagegogo.com` 补上只放 ACME + 301 的 `listen 80` 块后，单证书 dry-run `Congratulations, all simulated renewals succeeded`。
