@@ -59,13 +59,13 @@ server {
 
     location /.well-known/acme-challenge/ { root /var/www/html; }
 
+    # 严禁在 location 内写 add_header，否则 nginx 会丢弃下方 server 级全部安全响应头。
     location ~* \\.(js|css|png|jpg|jpeg|gif|svg|webp|woff2?)$ {
         expires 7d;
-        add_header Cache-Control "public, max-age=604800";
         try_files $uri =404;
     }
-    location = /index.html { add_header Cache-Control "no-cache, must-revalidate"; }
-    location = /kb_data.js { add_header Cache-Control "no-cache, must-revalidate"; }
+    location = /index.html { expires -1; }
+    location = /kb_data.js { expires -1; }
     location / { try_files $uri $uri/ /index.html; }
 
     add_header Strict-Transport-Security "max-age=31536000" always;
