@@ -17,6 +17,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from kb._build.build_rag import should_index_md
+
 OUT = ROOT / "tmp" / "audit" / "baseline.json"
 
 # 结构性计数：变化即代表结构被改动，值得告警
@@ -49,8 +53,8 @@ def kg_counts() -> tuple[int, int]:
 def chunk_stats() -> dict[str, int]:
     p = ROOT / "kb/_rag/chunks.jsonl"
     if not p.exists():
-        return {"chunks": 0, "docs": 0, "empty_stage": 0, "copy_sourced": 0, "site_sourced": 0}
-    chunks = docs = empty = copy = site = 0
+        return {"chunks": 0, "docs": 0, "empty_stage": 0, "copy_sourced": 0, "out_of_scope": 0}
+    chunks = docs = empty = copy = out_of_scope = 0
     seen: set[str] = set()
     for line in p.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -58,15 +62,20 @@ def chunk_stats() -> dict[str, int]:
         c = json.loads(line)
         chunks += 1
         sf = c.get("source_file", "")
+        if not isinstance(sf, str):
+            sf = ""
         seen.add(sf)
         if not c.get("stage"):
             empty += 1
         if "(1)" in sf:
             copy += 1
-        if sf.startswith("site/"):
-            site += 1
+        if not should_index_md(sf, root=ROOT / "kb"):
+            out_of_scope += 1
     docs = len(seen)
-    return {"chunks": chunks, "docs": docs, "empty_stage": empty, "copy_sourced": copy, "site_sourced": site}
+    return {
+        "chunks": chunks, "docs": docs, "empty_stage": empty,
+        "copy_sourced": copy, "out_of_scope": out_of_scope,
+    }
 
 
 def rule_stats() -> dict[str, int]:
@@ -145,10 +154,8 @@ def check(snap: dict[str, object]) -> None:
         problems.append(f"规则数变化: {rules['hard']}/{rules['soft']}")  # type: ignore[index]
     if rag["copy_sourced"] != 0:  # type: ignore[index]
         problems.append(f"RAG 已混入副本: {rag['copy_sourced']} 块")  # type: ignore[index]
-    # 站点展示层严禁进语料。存量 22 块（site/README.md 8 + site/部署SOP.md 14）
-    # 是已声明债务，等这两篇迁到业务节点后应收敛为 0；数量一变即说明有人新增了 site/ 文档。
-    if rag["site_sourced"] != 22:  # type: ignore[index]
-        problems.append(f"RAG 站点展示层块数变化: {rag['site_sourced']}（存量债务 22）")  # type: ignore[index]
+    if rag["out_of_scope"] != 0:  # type: ignore[index]
+        problems.append(f"RAG 来源越界: {rag['out_of_scope']} 块")  # type: ignore[index]
 
     if problems:
         fail("; ".join(problems))

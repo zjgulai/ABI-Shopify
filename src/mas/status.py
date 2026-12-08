@@ -114,7 +114,7 @@ def compute(
     window = [d for d in decisions if _in_window(d.get("ts", ""), cutoff, upper=anchor)]
     real = [d for d in window if d.get("run_kind", "real") == "real"]
     first_by_pid: dict[str, dict[str, Any]] = {}
-    for d in sorted(real, key=lambda x: x.get("ts") or ""):
+    for d in sorted(real, key=lambda x: parse_ts(x["ts"])):
         pid = d.get("product_id")
         if pid and pid not in first_by_pid:
             first_by_pid[pid] = d

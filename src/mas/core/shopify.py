@@ -93,6 +93,7 @@ def paginate_products(
     """
     out: list[dict[str, Any]] = []
     cursor: str | None = None
+    seen_cursors: set[str] = set()
     for _ in range(max_pages):
         batch_size = step if limit is None else max(1, min(step, limit - len(out)))
         data = graphql(gql, {"first": batch_size, "after": cursor, "query": query or None})
@@ -102,10 +103,19 @@ def paginate_products(
         if limit is not None and len(out) >= limit:
             return out[:limit]
         page_info = conn.get("pageInfo") or {}
-        if not page_info.get("hasNextPage") or not page_info.get("endCursor") or not nodes:
-            break
+        if page_info.get("hasNextPage") is False:
+            return out
+        if page_info.get("hasNextPage") is not True:
+            raise RuntimeError("Shopify product pagination incomplete: missing or invalid hasNextPage")
+        if not nodes:
+            raise RuntimeError("Shopify product pagination incomplete: empty page with hasNextPage")
+        if not page_info.get("endCursor"):
+            raise RuntimeError("Shopify product pagination incomplete: missing endCursor with hasNextPage")
         cursor = page_info["endCursor"]
-    return out
+        if cursor in seen_cursors:
+            raise RuntimeError("Shopify product pagination incomplete: repeated endCursor (no progress)")
+        seen_cursors.add(cursor)
+    raise RuntimeError(f"Shopify product pagination incomplete: max_pages={max_pages} exhausted")
 
 
 def report_path(env_key: str, filename: str) -> Path:

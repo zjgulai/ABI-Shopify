@@ -1,91 +1,82 @@
 # Graph Report - shopify  (2026-12-09)
 
 ## Corpus Check
-- 226 files · ~150,470 words
+- 266 files · ~163,826 words
 - Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 23 file(s) not represented in the graph (top: (none) 8, .example 4, .conf 4)
 
 ## Summary
-- 1383 nodes · 2754 edges · 88 communities (67 shown, 21 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 95 edges (avg confidence: 0.88)
+- 1449 nodes · 2850 edges · 79 communities (53 shown, 26 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 90 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- Draft Write Control Gate
 - Site App Rendering
 - Ops Snapshot Validation
 - Knowledge Base Index Docs
 - RAG Retriever Core
+- Agent Status Attribution
 - Handoff Routing Dedup
-- Retrieval Eval CLI
+- KB Site Server API
 - T6 Multisource Intake
+- Retrieval Eval CLI
+- Draft Write Control Gate
+- Fulfillment VOC SOPs
+- Static Site Compiler
+- Resource Roadmap Renderer
 - Keyword Asset Export
+- UCP T7 Runbooks
+- Dual-Plane Kernel Entry
 - Lark Daily Report
+- KB Baseline Gate
+- Draft Write Control Gate
 - KB Compose Manifest
 - MAS Compose Manifest
-- KB Baseline Gate
 - Caddy Standalone Compose
-- Resource Roadmap Renderer
 - MAS Env Reporting
-- KB Site Server API
-- Agent Status Attribution
-- MAS Ledger Kernel Core
 - MAS Ledger Kernel Core
 - Architecture Diagram Diagnostics
-- Compliance Gate Knowledge
 - Dual-Plane Kernel Entry
-- Agent Status Attribution
 - Site Build Checks
-- Static Site Compiler
-- Dual-Plane Kernel Entry
+- Draft Write Control Gate
 - CI Governance Workflow
-- UCP T7 Runbooks
-- Fulfillment VOC SOPs
 - KB Runtime Env Vars
-- Action Approval Packet
-- Owner Stakeholder Rendering
-- Owner Stakeholder Rendering
 - KB Deploy Script
-- Rules Migration Script
 - Behind-Proxy Compose
-- Command Palette Shell
-- Architecture Panorama Docs
+- KB Governance Tests
+- Offline Safety Regression Tests
 - Sagegogo Production Entry
-- Governance Contract Root
-- Stage Node Map
-- T7 Preflight Script
-- Stage Overview Nodes
+- MAS Ledger Kernel Core
+- Offline Safety Regression Tests
 - Asset Table Rendering
 - Lapis Design System
 - Operational Script Boundaries
-- T6 Multisource Intake
-- RAG Chunk Builder
-- SEO Audit Checks
+- Storefront Infrastructure SOPs
+- Offline Safety Regression Tests
 - Vector Stack Compose
 - Control Plane Hardening Tests
-- Dual-Plane Kernel Entry
+- Stage Node Map
 - Growth Marketing SOPs
 - Install Boundary View
 - KB Convergence Inventory
-- KB Governance Tests
+- Offline Safety Regression Tests
 - Listing Agent Pilot Plan
 - Approval UI Audit Findings
 - Content Production SOPs
-- Attribution Ad Diagnostics
 - Neo4j Tuning Env
 - Neo4j Service Block
 - Workbench Shell Views
-- Storefront Infrastructure SOPs
+- MAS Env Reporting
 - Listing SOPs
 - Vector Service Dependencies
 - Vector Install Args
 - Credential Hygiene Tests
-- Agent Status Attribution
+- Offline Safety Regression Tests
 - Container Healthcheck
-- MAS Module Boundary Tests
 - Deploy Artifact Tests
-- Architecture Panorama Docs
 - P0 Leak Fix Chain
 - Bot Event Listener
+- Governance Contract Root
 - Sagegogo Cert Script
 - Preview Tunnel Script
 - Container Entrypoint
@@ -95,26 +86,26 @@
 - Asset Snapshot View
 
 ## God Nodes (most connected - your core abstractions)
-1. `log()` - 23 edges
-2. `esc()` - 22 edges
-3. `create_draft()` - 21 edges
-4. `compute()` - 20 edges
-5. `graphql()` - 18 edges
-6. `log_failure()` - 17 edges
+1. `esc()` - 22 edges
+2. `compute()` - 22 edges
+3. `create_draft()` - 20 edges
+4. `log()` - 18 edges
+5. `graphql()` - 17 edges
+6. `main()` - 16 edges
 7. `mas` - 16 edges
-8. `main()` - 16 edges
-9. `app` - 15 edges
-10. `append()` - 14 edges
+8. `app` - 15 edges
+9. `_setup()` - 15 edges
+10. `log_failure()` - 14 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `UCP Gate: Separate Human Approval for Shop Pay/AP2 Mandate, Identity Linking, Orders & Live Writes` --rationale_for--> `load_env()`  [INFERRED]
   kb/marketplace/plugins/shopify-ai-kb/skills/shopify-ucp-onboarding/SKILL.md → src/mas/core/config.py
+- `Canonical Skill: shopify-bulk-listing (Node 03 Bulk Listing, Multi-Lang Copy & Metafields)` --references--> `Metafield`  [INFERRED]
+  kb/marketplace/plugins/shopify-ai-kb/skills/shopify-bulk-listing/SKILL.md → src/mas/core/models.py
 - `Canonical Skill: shopify-store-scaffold (Node 02 Liquid Theme & Custom-Data Store Initialization)` --references--> `Metafield`  [INFERRED]
   kb/marketplace/plugins/shopify-ai-kb/skills/shopify-store-scaffold/SKILL.md → src/mas/core/models.py
-- `MAS 第一岗位 Listing Agent v0 契约` --conceptually_related_to--> `create_draft()`  [INFERRED]
-  drafts/analysis/mas-listing-agent-contract-draft-20261029.md → src/mas/core/draft.py
-- `_rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据)` --shares_data_with--> `chunk_stats()`  [INFERRED]
-  kb/_rag/README.md → scripts/kb_baseline.py
+- `Canonical Skill: shopify-bulk-listing (Node 03 Bulk Listing, Multi-Lang Copy & Metafields)` --implements--> `create_draft_product()`  [INFERRED]
+  kb/marketplace/plugins/shopify-ai-kb/skills/shopify-bulk-listing/SKILL.md → src/mas/listing_mcp/server.py
 - `Fail-Closed Security Redlines (Out-of-Repo Secrets, Pre-Write _intake_gate, Cursor Pagination & RAG/Static Allowlists)` --rationale_for--> `load_env()`  [INFERRED]
   AGENTS.md → src/mas/core/config.py
 
@@ -148,295 +139,239 @@
 - **青金石设计系统从规范到 index.html 的落地链** — kb_site_design_青金石精密设计系统, kb_site_design_lapis矿物蓝阶, kb_site_design_落地映射, kb_site_design_暗色主题, kb_site_index_资源加载顺序, kb_site_index_主题内联脚本, kb_site_index_命令面板dom [INFERRED 0.95]
 - **MAS DRAFT-Only Product Creation, T0 Read-Only Inspection & Human Review Loop** — src_mas_listing_mcp_readme_narrow_mcp_boundary, src_mas_listing_mcp_server_create_draft_product, src_mas_review_index_approval_queue_panel, src_mas_review_index_t0_inspection_panels, src_mas_review_index_decide_action [INFERRED 0.95]
 
-## Communities (88 total, 21 thin omitted)
+## Communities (79 total, 26 thin omitted)
 
-### Community 0 - "Draft Write Control Gate"
-Cohesion: 0.05
-Nodes (35): Canonical Skill: shopify-bulk-listing (Node 03 Bulk Listing, Multi-Lang Copy & Metafields), Dual-Plane Repository Topology (src/mas First-Class Control Plane + kb SOP/RAG/Read-Only Portal), access_scopes(), store_domain(), _assert_draft(), create_draft(), _default_variant_id(), _discard_orphan() (+27 more)
-
-### Community 1 - "Site App Rendering"
+### Community 0 - "Site App Rendering"
 Cohesion: 0.07
 Nodes (55): authorizationPacket(), bubble(), commandBlock(), computeAuthState(), CONFIG_COPY, coreSnapLabels, coreSnaps, coverClass() (+47 more)
 
-### Community 2 - "Ops Snapshot Validation"
-Cohesion: 0.06
-Nodes (46): 独立站全自动运营蓝图(端到端), 三层AI编排架构(编排层Claude/Skill + 能力层MCP/Flow/Autopilot + 数据层GA4/VOC), 逐条动作审批包契约(owner/evidence/risk/rollback/post_check, 默认blocked_manual_approval), 运营 Agent 动作审批包执行包, 运营 Agent 只读巡检报告执行包, 只读巡检五类风险任务模型(ad_roi/activity_stock/listing_localization/voc_service/compliance_claim), 脱敏经营快照契约 abi_ops_agent_snapshot_v0.2 与敏感PII/Token禁入边界, 运营 Agent 真实/脱敏数据接入执行包 (+38 more)
+### Community 1 - "Ops Snapshot Validation"
+Cohesion: 0.05
+Nodes (47): 独立站全自动运营蓝图(端到端), 三层AI编排架构(编排层Claude/Skill + 能力层MCP/Flow/Autopilot + 数据层GA4/VOC), 逐条动作审批包契约(owner/evidence/risk/rollback/post_check, 默认blocked_manual_approval), 运营 Agent 动作审批包执行包, 运营 Agent 只读巡检报告执行包, 只读巡检五类风险任务模型(ad_roi/activity_stock/listing_localization/voc_service/compliance_claim), 脱敏经营快照契约 abi_ops_agent_snapshot_v0.2 与敏感PII/Token禁入边界, 运营 Agent 真实/脱敏数据接入执行包 (+39 more)
 
-### Community 3 - "Knowledge Base Index Docs"
+### Community 2 - "Knowledge Base Index Docs"
 Cohesion: 0.05
 Nodes (48): 平台运营 Wiki · 社区营销与素材授权风控, KOL/UGC 素材复用授权 11 必填字段规范, 站外渠道风控 SOP (Facebook/Slickdeals/Reddit/KOL), 站外引流 8 项共通预检闸 (go/no-go), 渠道风控预检 Agent JSON 契约 (仅做预检禁自动外发), GitHub P0 官方仓库工程结构 SOP, Shopify 四类工程结构分型 (Theme/Hydrogen/App Template/UI Extension), Agent 工程三件套 (CLAUDE.md/AGENTS.md + 持久记忆 + 人审) (+40 more)
 
-### Community 4 - "RAG Retriever Core"
-Cohesion: 0.08
+### Community 3 - "RAG Retriever Core"
+Cohesion: 0.07
 Nodes (20): build_index(), canonical_embedder(), canonical_store(), ChromaVectorStore, dependency_doctor(), index_text(), JsonGraphStore, load_chunks() (+12 more)
+
+### Community 4 - "Agent Status Attribution"
+Cohesion: 0.07
+Nodes (29): Hydrogen Agent-First 脚手架与 Oxygen 部署 SOP, Hydrogen /api/mcp 内置 Storefront MCP 代理, Canonical Skill: shopify-hydrogen-scaffold (Node 02 Agent-First Headless Storefront, /api/mcp & Oxygen), Canonical Skill: shopify-store-scaffold (Node 02 Liquid Theme & Custom-Data Store Initialization), agents_payload(), resolve_producing_agent(), compute(), _day() (+21 more)
 
 ### Community 5 - "Handoff Routing Dedup"
 Cohesion: 0.07
 Nodes (33): Loop Engineering Route-specific 交接包模板 (Loop L), Loop Engineering Stakeholder 回复 Fixture 路由 Smoke 包 (Loop K), Loop Engineering Stakeholder 回复接收与路由包 (Loop J), Loop Engineering 外部输入等待台账 (Loop M), build_ledger_items(), build_payload(), load_json(), main() (+25 more)
 
-### Community 6 - "Retrieval Eval CLI"
-Cohesion: 0.08
-Nodes (29): main(), print_hit(), build_and_eval(), main(), evaluate(), hit_ok(), jsonable(), main() (+21 more)
+### Community 6 - "KB Site Server API"
+Cohesion: 0.05
+Nodes (34): ABI Operating Workbench (kb/site 19 Views), Tencent Cloud Config Center Deployment Verification (20260630T1148), Production shopify-kb Runtime Stack (Chroma + Neo4j Behind Proxy), DEPLOY_MANIFEST & /api/deploy-status Hash Parity Contract, Shopify KB One-Click Deploy Automation & Six-Layer Gate, Forest Emerald Light/Dark Token System & Card-in-Card Ban, Hash-Router P0 Interactive Fixes (go() Routing, #modal/#lightbox, #queue Top), Impeccable 24-View UI Refactor & Forest Emerald Design System PRD (+26 more)
 
 ### Community 7 - "T6 Multisource Intake"
-Cohesion: 0.07
-Nodes (36): Shopify AI-Toolkit 技能 × 每节点可执行 SOP, Shopify AI-Toolkit 技能组(Admin/Storefront/Dev查询、Liquid/Hydrogen、Functions、Polaris扩展), GitHub 开源仓库萃取(Shopify 工程仓库 · AI · Agent 工具), Shopify官方工程仓库矩阵(AI-Toolkit / Hydrogen / Dawn / CLI / UI-Extensions / App Templates), Universal Commerce Protocol (UCP: Google+Shopify代理式商务与AP2支付协议), T6 多源深挖执行队列, 外部教程萃取 · Ac Hampton YouTube(近2年47条唯一视频编目与核验), 围绕真实社区痛点与复购场景的耐卖品AI选品法(结合AutoDS数据校验) (+28 more)
+Cohesion: 0.06
+Nodes (41): Shopify ABI Loop Engineering 五组件执行计划, Loop A: T5 DeepSeek Provider RAG 问答验收闭环, Loop C: T7 Shopify 测试店只读与受控写闭环, App Bridge 四层测试金字塔 (mock-bridge -> smoke -> 测试店E2E -> 生产只读), GitHub Checkout UI Extensions 与 Polaris 工程边界, Shopify AI-Toolkit 技能 × 每节点可执行 SOP, Shopify AI-Toolkit 技能组(Admin/Storefront/Dev查询、Liquid/Hydrogen、Functions、Polaris扩展), GitHub 开源仓库萃取(Shopify 工程仓库 · AI · Agent 工具) (+33 more)
 
-### Community 8 - "Keyword Asset Export"
+### Community 8 - "Retrieval Eval CLI"
+Cohesion: 0.07
+Nodes (31): main(), print_hit(), build_and_eval(), main(), evaluate(), hit_ok(), jsonable(), main() (+23 more)
+
+### Community 9 - "Draft Write Control Gate"
+Cohesion: 0.05
+Nodes (27): Nginx Reverse Proxy & ICP Filing Host-Header Gate (social.sagegogo.com), Listing Agent v1.1 Pre-Create Intake Gate Architecture, 14-Day Real-Run Rework Rate Measurement Contract, MAS Production Append-Only JSONL Ledgers (/data/runs.jsonl & review_decisions.jsonl), MAS Control Plane Production Runbook (81.68.192.59), Precheck ALLOWLIST_CONTEXT Swallow & Soft-P0 Misclassification Defects, Four-Agency Regulatory Thread Matrix (FDA / FTC / CPSC / EPA), US Maternal Listing Claims Compliance Precheck Knowledge Base (+19 more)
+
+### Community 10 - "Fulfillment VOC SOPs"
+Cohesion: 0.07
+Nodes (34): Sidekick Pulse + Shopify Functions CRO 实验闭环, 06-转化优化CRO (Stage Overview), HOME 页 SEO 与落地页承接 SOP, 独立站 HOME 页 7 模块 SEO 与 3 秒视觉 CRO, 渠道流量意图分层承接接口 (traffic_intent + content_asset_id), GA4/GTM + UTM + BigQuery 数据归因底座, 07-数据与归因 (Stage Overview), 全域统一归因字段契约 (UTM / creator_id / coupon_code) (+26 more)
+
+### Community 11 - "Static Site Compiler"
+Cohesion: 0.07
+Nodes (25): clean_no_emoji(), clip(), load_json(), _load_live_agents(), parse(), table_rows(), apply_neo4j(), build_cypher() (+17 more)
+
+### Community 12 - "Resource Roadmap Renderer"
+Cohesion: 0.08
+Nodes (29): Loop Engineering Owner Review 会议包 (Loop H), Loop Engineering Stakeholder 请求包 (Loop I), Loop Engineering 总控状态面板 (Loop F), Loop A-E 状态汇总与外部输入门禁路由矩阵, Loop Engineering 资源投入路线图 (Loop G), P0/P1 五类外部真实输入与每周 Owner Review 投入清单, build_payload(), enrich_loop() (+21 more)
+
+### Community 13 - "Keyword Asset Export"
 Cohesion: 0.17
 Nodes (28): convert(), get(), handle(), load(), main(), best_ppc_bid(), build_keyword_record(), cell() (+20 more)
 
-### Community 9 - "Lark Daily Report"
-Cohesion: 0.16
-Nodes (20): get(), main(), api(), block_text(), build_section(), check_secrets(), delete_range(), fetch_blocks() (+12 more)
+### Community 14 - "UCP T7 Runbooks"
+Cohesion: 0.11
+Nodes (25): T7 测试店 7 步受控写验收与审批回滚台账, AI-Toolkit / UCP 测试店受控写验收 Runbook, Catalog 只读发现执行包 (Loop D), Loop D Catalog 只读发现 6 类查询矩阵与 pass_catalog_readonly 门禁, #config T7 授权作战台 6 步状态阶梯与本地证据台账, T7 授权作战台 PRD 与执行 TODO (#config), T7 测试店授权前置包 (Loop C Preflight), 测试店创建 (abi-t7-smoke) 与 A-F 现场授权前置清单 (+17 more)
 
-### Community 10 - "KB Compose Manifest"
+### Community 15 - "Dual-Plane Kernel Entry"
+Cohesion: 0.11
+Nodes (13): _access_log(), H, load_queue(), Production Agent Roster & Rework Ledger Panel (#roster -> GET /api/agents), MAS Append-Only Review Decision Handler (decide -> POST /api/decide), Review Console Data Orchestrator (loadAll: /api/queue, /api/agents, /api/audit, /api/seo, /api/dedup, /api/site), T0 Read-Only Inspection Panels (#audit, #seo, #dedup, #site -> GET /api/audit, /api/seo, /api/dedup, /api/site), _load_rules() (+5 more)
+
+### Community 16 - "Lark Daily Report"
+Cohesion: 0.15
+Nodes (21): Static Site Compiler & Sanitized MAS Snapshot Bridge (kb/_build/), get(), main(), api(), block_text(), build_section(), check_secrets(), delete_range() (+13 more)
+
+### Community 17 - "KB Baseline Gate"
+Cohesion: 0.12
+Nodes (24): AGENTS.md — 架构契约与智能体协作规范, Mandatory Pre-Commit Verification Gates (unittest Governance Suite + kb_baseline --check), chunks_from(), main(), parse_fm(), should_index_md(), strip_emoji(), _rag/chunks.jsonl 切块数据层 (611 块 / 77 文档, 含 stage/tags/sources 元数据) (+16 more)
+
+### Community 18 - "Draft Write Control Gate"
+Cohesion: 0.14
+Nodes (14): access_scopes(), _assert_draft(), create_draft(), _default_variant_id(), _discard_orphan(), _finish(), _intake_gate(), precheck_view() (+6 more)
+
+### Community 19 - "KB Compose Manifest"
 Cohesion: 0.07
 Nodes (29): build, cap_drop, container_name, cpus, environment, image, logging, mem_limit (+21 more)
 
-### Community 11 - "MAS Compose Manifest"
+### Community 20 - "MAS Compose Manifest"
 Cohesion: 0.07
 Nodes (29): context, dockerfile, MAS_ENV_FILE, build, cap_drop, container_name, name, env_file (+21 more)
 
-### Community 12 - "KB Baseline Gate"
-Cohesion: 0.12
-Nodes (22): AGENTS.md — 架构契约与智能体协作规范, Mandatory Pre-Commit Verification Gates (unittest Governance Suite + kb_baseline --check), Shopify ABI & MAS 控制面仓库总览 (README.md), Offline Preview and Explicit Write Gates, Three-Command Offline Verification Gates (unittest, kb_baseline --check, lark_daily_report --selftest), build(), check(), chunk_stats() (+14 more)
-
-### Community 13 - "Caddy Standalone Compose"
+### Community 21 - "Caddy Standalone Compose"
 Cohesion: 0.07
 Nodes (28): build, container_name, env_file, expose, image, networks, restart, context (+20 more)
 
-### Community 14 - "Resource Roadmap Renderer"
-Cohesion: 0.12
-Nodes (18): Loop Engineering Owner Review 会议包 (Loop H), Loop Engineering Stakeholder 请求包 (Loop I), Loop Engineering 总控状态面板 (Loop F), Loop Engineering 资源投入路线图 (Loop G), P0/P1 五类外部真实输入与每周 Owner Review 投入清单, build_payload(), load_json(), main() (+10 more)
-
-### Community 15 - "MAS Env Reporting"
-Cohesion: 0.13
-Nodes (16): MAS 5-Agent Production Cluster (1 T2 Write + 4 T0 Read-Only), load_env(), log(), log_failure(), report_path(), main(), run(), fetch() (+8 more)
-
-### Community 16 - "KB Site Server API"
-Cohesion: 0.11
-Nodes (14): Canonical Skill: kb-rag-query (Cross-Cutting RAG + KG CLI Retrieval), kb_ask(), kb_search(), kb_status(), r(), KB Site Flask Key-Forwarding & Shared kb_index Runtime Dependencies, chat(), deploy_status() (+6 more)
-
-### Community 17 - "Agent Status Attribution"
+### Community 22 - "MAS Env Reporting"
 Cohesion: 0.14
-Nodes (13): agents_payload(), compute(), _day(), _in_window(), load_manifest(), parse_ts(), _read_jsonl(), snapshot() (+5 more)
+Nodes (13): main(), agent_id(), log(), log_failure(), read_runs(), report_path(), main(), main() (+5 more)
 
-### Community 18 - "MAS Ledger Kernel Core"
-Cohesion: 0.21
-Nodes (3): config(), token(), main()
-
-### Community 19 - "MAS Ledger Kernel Core"
-Cohesion: 0.14
-Nodes (9): Deterministic FDA/FTC Compliance Precheck & Append-Only Status Ledger Kernel, MAS Ledger Misattribution & Silent Failure Omission Pitfalls (P1/P2/P6), agent_id(), read_runs(), append(), history(), latest(), resolve_producing_agent() (+1 more)
-
-### Community 20 - "Architecture Diagram Diagnostics"
+### Community 24 - "Architecture Diagram Diagnostics"
 Cohesion: 0.24
 Nodes (9): band(), chip(), arrow(), box(), txt(), band(), chip(), chip() (+1 more)
 
-### Community 21 - "Compliance Gate Knowledge"
+### Community 26 - "Dual-Plane Kernel Entry"
 Cohesion: 0.12
-Nodes (12): Nginx Reverse Proxy & ICP Filing Host-Header Gate (social.sagegogo.com), Listing Agent v1.1 Pre-Create Intake Gate Architecture, MAS Production Append-Only JSONL Ledgers (/data/runs.jsonl & review_decisions.jsonl), MAS Control Plane Production Runbook (81.68.192.59), Four-Agency Regulatory Thread Matrix (FDA / FTC / CPSC / EPA), US Maternal Listing Claims Compliance Precheck Knowledge Base, Nginx Location add_header Security Header Drop Trap (P3), Shopify Weekly Retrospective & 82-Item Backlog (2026-11-02) (+4 more)
+Nodes (9): ABI & MAS Three-Layer Nine-Module Architecture Panorama, Deterministic FDA/FTC Compliance Precheck & Append-Only Status Ledger Kernel, MAS Listing Approval Queue & Inspection Console (:8099 Loopback-Only + SSH Tunnel), Loop A-N & T7 Preflight Gate Toolchain, Dual-Plane Repository Topology (src/mas First-Class Control Plane + kb SOP/RAG/Read-Only Portal), paginate_products(), fetch(), run() (+1 more)
 
-### Community 22 - "Dual-Plane Kernel Entry"
-Cohesion: 0.16
-Nodes (8): Precheck ALLOWLIST_CONTEXT Swallow & Soft-P0 Misclassification Defects, load_queue(), _load_rules(), RuleLoadError, rules_sha256(), run(), _scan(), _strip_html()
-
-### Community 23 - "Agent Status Attribution"
-Cohesion: 0.16
-Nodes (8): _setup(), test_append_writes_producing_agent(), test_decision_is_attributed_to_producing_agent(), test_failure_is_recorded_not_swallowed(), test_rework_rate_is_per_agent_not_global(), test_store_level_fields_not_copied_to_each_agent(), test_unknown_product_is_unattributed_not_guessed(), test_unrecorded_runs_are_visible()
-
-### Community 24 - "Site Build Checks"
+### Community 27 - "Site Build Checks"
 Cohesion: 0.15
 Nodes (7): build_checks(), _r(), score(), load_settings(), probe_optional(), run(), settings_path()
 
-### Community 25 - "Static Site Compiler"
-Cohesion: 0.19
-Nodes (9): clean_no_emoji(), clip(), load_json(), _load_live_agents(), parse(), table_rows(), audit(), _strip_html() (+1 more)
+### Community 28 - "Draft Write Control Gate"
+Cohesion: 0.18
+Nodes (8): MAS 5-Agent Production Cluster (1 T2 Write + 4 T0 Read-Only), run(), Listing MCP 6 Offline Contract Assertions, Out-of-Repo Env & Post-Write DRAFT Readback, shopify-listing MCP Dependencies (mcp==1.26.0, requests>=2.32.0, pydantic>=2.0), create_draft_product(), get_product(), list_products(), MAS DRAFT Approval Queue Panel (#queue, GET /api/queue, Precheck Blocker Gate)
 
-### Community 26 - "Dual-Plane Kernel Entry"
-Cohesion: 0.24
-Nodes (6): _access_log(), H, Production Agent Roster & Rework Ledger Panel (#roster -> GET /api/agents), MAS Append-Only Review Decision Handler (decide -> POST /api/decide), Review Console Data Orchestrator (loadAll: /api/queue, /api/agents, /api/audit, /api/seo, /api/dedup, /api/site), T0 Read-Only Inspection Panels (#audit, #seo, #dedup, #site -> GET /api/audit, /api/seo, /api/dedup, /api/site)
-
-### Community 27 - "CI Governance Workflow"
+### Community 29 - "CI Governance Workflow"
 Cohesion: 0.13
 Nodes (14): runs-on, steps, jobs, governance, name, on, pull_request, push (+6 more)
-
-### Community 28 - "UCP T7 Runbooks"
-Cohesion: 0.22
-Nodes (13): T7 测试店 7 步受控写验收与审批回滚台账, AI-Toolkit / UCP 测试店受控写验收 Runbook, Catalog 只读发现执行包 (Loop D), Loop D Catalog 只读发现 6 类查询矩阵与 pass_catalog_readonly 门禁, Loop A-E 状态汇总与外部输入门禁路由矩阵, #config T7 授权作战台 6 步状态阶梯与本地证据台账, T7 授权作战台 PRD 与执行 TODO (#config), T7 测试店授权前置包 (Loop C Preflight) (+5 more)
-
-### Community 29 - "Fulfillment VOC SOPs"
-Cohesion: 0.18
-Nodes (10): 全域增长数据归因 SOP, OMS/CIS/WMS + 海外仓 (菜鸟/FBA/WFS) + Shopify Flow 履约底座, 08-订单履约与供应链 (Stage Overview), 订单履约与库存同步 SOP, 四层库存同步模型与 activity_stock_guard 活动水位闸, 09-客户与会员运营 (Stage Overview), Store AI + Storefront MCP + 全球会员中心与 AI 舆情体系, 客户会员与 VOC 闭环 SOP (+2 more)
 
 ### Community 30 - "KB Runtime Env Vars"
 Cohesion: 0.14
 Nodes (14): environment, HF_ENDPOINT, HF_HOME, KB_EMBEDDER, KB_GRAPH_BACKEND, KB_GRAPH_IMPORT_ON_START, KB_RUNTIME_BUILD_ON_START, KB_RUNTIME_BUILD_REQUIRED (+6 more)
 
-### Community 31 - "Action Approval Packet"
-Cohesion: 0.27
-Nodes (9): build_packet(), build_packets(), expected_value(), load_json(), main(), md_escape(), parse_args(), render_markdown() (+1 more)
-
-### Community 32 - "Owner Stakeholder Rendering"
-Cohesion: 0.30
-Nodes (9): assignments(), build_payload(), decision_rows(), evidence_ledger(), load_json(), main(), md_bool(), parse_args() (+1 more)
-
-### Community 33 - "Owner Stakeholder Rendering"
-Cohesion: 0.29
-Nodes (9): build_intake_slots(), build_payload(), load_json(), main(), md_bool(), parse_args(), render_markdown(), render_template() (+1 more)
-
-### Community 34 - "KB Deploy Script"
+### Community 31 - "KB Deploy Script"
 Cohesion: 0.27
 Nodes (9): ABI Intelligent Store Product Value & Charter Report, Three-Tier DTC AI Operating OS Value Pyramid (Execution / Management / Strategy), check_tracked_clean(), die(), log(), run_local_rebuild(), deploy_shopify_kb.sh script, sha256_file() (+1 more)
 
-### Community 35 - "Rules Migration Script"
-Cohesion: 0.24
-Nodes (7): main(), build(), _find_line(), fingerprint(), load_statements(), main(), _pick_cell()
-
-### Community 36 - "Behind-Proxy Compose"
+### Community 32 - "Behind-Proxy Compose"
 Cohesion: 0.15
 Nodes (12): networks, ports, deploy, profiles, replicas, networks, shared_proxy, services (+4 more)
 
-### Community 37 - "Command Palette Shell"
-Cohesion: 0.24
-Nodes (9): addCopyButtons(), animateNumbers(), buildItems(), copyText(), currentView(), exec(), render(), schedule() (+1 more)
-
-### Community 38 - "Architecture Panorama Docs"
+### Community 33 - "KB Governance Tests"
 Cohesion: 0.18
-Nodes (10): ABI Operating Workbench (kb/site 19 Views), ABI & MAS Three-Layer Nine-Module Architecture Panorama, MAS Listing Approval Queue & Inspection Console (:8099 Loopback-Only + SSH Tunnel), Static Site Compiler & Sanitized MAS Snapshot Bridge (kb/_build/), Loop A-N & T7 Preflight Gate Toolchain, Forest Emerald Light/Dark Token System & Card-in-Card Ban, Hash-Router P0 Interactive Fixes (go() Routing, #modal/#lightbox, #queue Top), Impeccable 24-View UI Refactor & Forest Emerald Design System PRD (+2 more)
+Nodes (4): _load_module_from_path(), TestKbAndRepoGovernance, TestLegacySuites, TestMasModuleBoundary
 
-### Community 39 - "Sagegogo Production Entry"
+### Community 35 - "Sagegogo Production Entry"
 Cohesion: 0.18
 Nodes (12): 443 default_server 兜底（ssl_reject_handshake）, certbot webroot 证书续期, 图谱增量同步（graphify --update）, is_safe_static_path 静态白名单, Loopback Preview Proxies Production Container, MAS 审批台（shopifymas 容器，127.0.0.1:8099）, MAS 只读快照数据链（8099 容器→挂载快照→公网资产视图）, 回滚演练（ln -sfn + nginx reload） (+4 more)
 
-### Community 41 - "Stage Node Map"
-Cohesion: 0.20
-Nodes (10): Accio Work x Shopify 上下游协作 SOP, Accio 选品实操 SOP 与母婴需求 Brief 模板, 选品数据层三件套 (星图竞品价格带 + Sorftime/Semrush市占 + Reddit VOC声量), 01-选品与市场调研, Shopify 2026 代理式商务技术栈 (Spring '26), Shopify MCP 家族 (Storefront/Dev/Catalog/AI Toolkit) 与 Sidekick Extensions, UCP (Universal Commerce Protocol) 与 Catalog API 发现层, 独立站 0 到 1 建站 7 阶段检查 SOP (+2 more)
+### Community 36 - "MAS Ledger Kernel Core"
+Cohesion: 0.24
+Nodes (5): MAS Ledger Misattribution & Silent Failure Omission Pitfalls (P1/P2/P6), append(), history(), latest(), _review_agent_id()
 
-### Community 42 - "T7 Preflight Script"
-Cohesion: 0.35
-Nodes (8): build_report(), command_check(), parse_semver(), path_check(), print_text(), run_version(), validate_store_domain(), version_ok()
-
-### Community 43 - "Stage Overview Nodes"
-Cohesion: 0.25
-Nodes (9): Sidekick Pulse + Shopify Functions CRO 实验闭环, 06-转化优化CRO (Stage Overview), GA4/GTM + UTM + BigQuery 数据归因底座, 07-数据与归因 (Stage Overview), GitHub Shopify App 与 MCP 工程实践, Shopify App 四层自动化架构 (Shell / API Adapter / Domain Service / Agent Facade), 00-09 节点 Skill 化与运营 Agent 编排流水线 (draft->review->approve->execute->audit), 10-自动化编排 (Stage Overview) (+1 more)
-
-### Community 44 - "Asset Table Rendering"
+### Community 38 - "Asset Table Rendering"
 Cohesion: 0.49
 Nodes (10): esc(), money(), passes(), pill(), render(), renderDecisions(), renderFilters(), renderReports() (+2 more)
 
-### Community 45 - "Lapis Design System"
+### Community 39 - "Lapis Design System"
 Cohesion: 0.20
 Nodes (7): Lapis 矿物蓝阶（基色 600 = #586B9F）, 命令面板规范（⌘K/Ctrl+K 模糊搜索 19 视图 + 动作）, 暗色主题（html data-theme + localStorage abi-theme）, 青金石精密（Mineral Precision）设计系统, 首屏内联主题脚本（localStorage abi-theme → data-theme）, 命令面板 DOM 实现（#cmdkScrim / #cmdkInput / #cmdkList）, 资源加载顺序（tokens→app→shell→assets→ui.css；kb_data→app→assets→install→shell.js）
 
-### Community 47 - "T6 Multisource Intake"
+### Community 41 - "Storefront Infrastructure SOPs"
 Cohesion: 0.22
-Nodes (9): Shopify ABI Loop Engineering 五组件执行计划, Loop A: T5 DeepSeek Provider RAG 问答验收闭环, Loop C: T7 Shopify 测试店只读与受控写闭环, Hydrogen Agent-First 脚手架与 Oxygen 部署 SOP, Hydrogen /api/mcp 内置 Storefront MCP 代理, App Bridge 四层测试金字塔 (mock-bridge -> smoke -> 测试店E2E -> 生产只读), GitHub Checkout UI Extensions 与 Polaris 工程边界, Canonical Skill: shopify-hydrogen-scaffold (Node 02 Agent-First Headless Storefront, /api/mcp & Oxygen) (+1 more)
+Nodes (9): Momcozy 多区域站群与多渠道 DTC 协同矩阵, 00-战略与定位 (宪法层节点), GitHub Hydrogen 与 Liquid Theme 工程选型实践, 多区域 Shopify 站群架构与自动化发布流水线 (Functions/CMS/K8s), 02-建站与基础设施, Shopify 2026 代理式商务技术栈 (Spring '26), Shopify MCP 家族 (Storefront/Dev/Catalog/AI Toolkit) 与 Sidekick Extensions, UCP (Universal Commerce Protocol) 与 Catalog API 发现层 (+1 more)
 
-### Community 48 - "RAG Chunk Builder"
-Cohesion: 0.31
-Nodes (6): chunks_from(), parse_fm(), should_index_md(), strip_emoji(), _rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据), _rag 切块层说明
-
-### Community 49 - "SEO Audit Checks"
-Cohesion: 0.27
-Nodes (4): audit(), _is_placeholder(), score(), _strip_html()
-
-### Community 50 - "Vector Stack Compose"
+### Community 43 - "Vector Stack Compose"
 Cohesion: 0.22
 Nodes (8): name, name, name, services, volumes, kb_hf_cache, kb_neo4j_data, kb_neo4j_logs
 
-### Community 53 - "Growth Marketing SOPs"
+### Community 45 - "Stage Node Map"
+Cohesion: 0.29
+Nodes (6): Accio Work x Shopify 上下游协作 SOP, Accio 选品实操 SOP 与母婴需求 Brief 模板, 选品数据层三件套 (星图竞品价格带 + Sorftime/Semrush市占 + Reddit VOC声量), 01-选品与市场调研, 独立站 0 到 1 建站 7 阶段检查 SOP, 03-商品上架与Listing
+
+### Community 46 - "Growth Marketing SOPs"
 Cohesion: 0.29
 Nodes (6): AI 素材生产与授权 SOP (Brief->脚本->分镜->生成->标注->入库), Creator Store Front 联盟红人分销模型, 独立站全域流量增长 SOP (Platform Operations Wiki), Reddit GEO 问答资产与 Meta Andromeda 语义多样性素材策略, 站外增长 Agent 编排契约 (只出草案与追踪计划、禁自动发布), 站外全域增长组合 SOP (冷启动/内容复用/旺季T-90)
 
-### Community 54 - "Install Boundary View"
+### Community 47 - "Install Boundary View"
 Cohesion: 0.50
 Nodes (7): card(), esc(), installBlock(), isMcp(), render(), scopesText(), tier()
 
-### Community 55 - "KB Convergence Inventory"
+### Community 48 - "KB Convergence Inventory"
 Cohesion: 0.25
 Nodes (5): Deployment Modes A/B/C (Standalone Caddy, Host Nginx 127.0.0.1:8088, Vector bge+Chroma+Neo4j), Isolated Docker Deployment Topology (shopify-kb on 101.34.52.232 / platform.shopify.lute-tlz-dddd.top), Claude Code 7-Skill Domain Catalog (Nodes 02, 03, 06, 08, 10 & Cross-Cutting RAG), Shopify AI KB Convergence Inventory (128 Docs, 688 Chunks, 260 Entities, 785 Relations), KB Maintenance Pipeline (Source Intake -> Node Docs -> _kg -> _rag + kb_data.js -> Self-Check)
 
-### Community 56 - "KB Governance Tests"
-Cohesion: 0.29
-Nodes (3): _load_module_from_path(), TestKbAndRepoGovernance, TestLegacySuites
-
-### Community 57 - "Listing Agent Pilot Plan"
+### Community 50 - "Listing Agent Pilot Plan"
 Cohesion: 0.33
 Nodes (5): 飞书接入交付分级与降级规则 (L1通知链接 vs L2双向回调), Momcozy Shopify 单店试点方案 (PMO Pilot Plan), Listing 两周质量闸门 (<20% Agent返工率 & >=5真实提案/周), Listing 确定性机器预检 8 项清单, MAS 第一岗位 Listing Agent v0 契约
 
-### Community 58 - "Approval UI Audit Findings"
+### Community 51 - "Approval UI Audit Findings"
 Cohesion: 0.29
 Nodes (5): 经营台知识块计数动态对齐修复 (795 vs 1590 修正), Shopify MAS 三块 UI 走查审计 (经营台/审批台/汇报层), kbChunkCount dynamic counter (kb/site/app.js), decide (src/mas/review/index.html), markPanelFailed (src/mas/review/index.html)
 
-### Community 59 - "Content Production SOPs"
+### Community 52 - "Content Production SOPs"
 Cohesion: 0.29
 Nodes (7): DTC 品牌战略与全域内容营销闭环模型, 00节点结构化战略字段 (target_market/core_audience/pain_itch_gain/manual_review_gate), 内部广告素材库与 AIGC 图生视频情绪公式流水线, 04-内容与素材生产, Shopify Campaign Autopilot 与自建广告中台协同, 05-营销与引流, 中文社媒 (小红书/抖音) 独立站案例入库 SOP
 
-### Community 60 - "Attribution Ad Diagnostics"
-Cohesion: 0.33
-Nodes (6): HOME 页 SEO 与落地页承接 SOP, 独立站 HOME 页 7 模块 SEO 与 3 秒视觉 CRO, 渠道流量意图分层承接接口 (traffic_intent + content_asset_id), 全域统一归因字段契约 (UTM / creator_id / coupon_code), 广告诊断 SOP, Placement / Search Term / Impression Share 三维广告诊断规则
-
-### Community 61 - "Neo4j Tuning Env"
+### Community 53 - "Neo4j Tuning Env"
 Cohesion: 0.29
 Nodes (7): NEO4J_AUTH, NEO4J_dbms_security_procedures_unrestricted, NEO4J_PLUGINS, NEO4J_server_memory_heap_initial__size, NEO4J_server_memory_heap_max__size, NEO4J_server_memory_pagecache_size, environment
 
-### Community 62 - "Neo4j Service Block"
+### Community 54 - "Neo4j Service Block"
 Cohesion: 0.29
 Nodes (7): container_name, expose, image, networks, restart, volumes, neo4j
 
-### Community 63 - "Workbench Shell Views"
+### Community 55 - "Workbench Shell Views"
 Cohesion: 0.29
 Nodes (5): 19 视图 SPA（四大导航组：经营与增长/流程与知识/技术与风控/智能体与资产）, DeepSeek 知识问答助手（API Key 仅存浏览器不写服务器）, T7 测试店授权作战台（本地授权包 + localStorage 证据台账）, 架构图资产（panorama-all-products / architecture / panorama.png）, kb/site index.html 单页外壳
 
-### Community 64 - "Storefront Infrastructure SOPs"
+### Community 56 - "MAS Env Reporting"
 Cohesion: 0.33
-Nodes (5): Momcozy 多区域站群与多渠道 DTC 协同矩阵, 00-战略与定位 (宪法层节点), GitHub Hydrogen 与 Liquid Theme 工程选型实践, 多区域 Shopify 站群架构与自动化发布流水线 (Functions/CMS/K8s), 02-建站与基础设施
+Nodes (5): config(), load_env(), store_domain(), main(), main()
 
-### Community 65 - "Listing SOPs"
+### Community 57 - "Listing SOPs"
 Cohesion: 0.33
 Nodes (4): Listing 关键词资产库全量导出 (801行 x 42列结构化资产), Listing Agent 结构化输入输出契约 (禁编造事实/显式输出fact_gaps), Listing 内容工厂 SOP, export_listing_keyword_assets.py (3种 row_layout 关键词导出脚本)
 
-### Community 66 - "Vector Service Dependencies"
+### Community 58 - "Vector Service Dependencies"
 Cohesion: 0.33
 Nodes (6): build, depends_on, volumes, neo4j, condition, app
 
-### Community 67 - "Vector Install Args"
+### Community 59 - "Vector Install Args"
 Cohesion: 0.33
 Nodes (6): HF_ENDPOINT, INSTALL_VECTOR_EXTRAS, KB_EMBEDDER, KB_ST_MODEL, KB_VECTOR_STORE, args
 
-### Community 69 - "Agent Status Attribution"
-Cohesion: 0.40
-Nodes (4): 14-Day Real-Run Rework Rate Measurement Contract, Momcozy 411-Product Feishu Base Master Data & Audit, Feishu Select 50-Option Silent Truncation Trap, Catalog Offline Preview and Reconciliation
-
-### Community 70 - "Container Healthcheck"
+### Community 62 - "Container Healthcheck"
 Cohesion: 0.40
 Nodes (5): interval, retries, test, timeout, healthcheck
 
-### Community 73 - "Architecture Panorama Docs"
-Cohesion: 0.50
-Nodes (4): Tencent Cloud Config Center Deployment Verification (20260630T1148), Production shopify-kb Runtime Stack (Chroma + Neo4j Behind Proxy), DEPLOY_MANIFEST & /api/deploy-status Hash Parity Contract, Shopify KB One-Click Deploy Automation & Six-Layer Gate
-
 ## Knowledge Gaps
 - **77 isolated node(s):** `人+AI 双用 YAML Frontmatter 与来源标注规范`, `平台运营 Wiki · 社区营销与素材授权风控`, `平台运营 Wiki · DTC 增长团队协作 SOP`, `GitHub P0 官方仓库工程结构 SOP`, `kb/_build/build_rag.py (RAG 切块构建脚本)` (+72 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 458 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 488 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `_rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据)` connect `RAG Chunk Builder` to `KB Site Server API`, `Knowledge Base Index Docs`, `RAG Retriever Core`, `KB Baseline Gate`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Why does `Dual-Plane Repository Topology (src/mas First-Class Control Plane + kb SOP/RAG/Read-Only Portal)` connect `Dual-Plane Kernel Entry` to `Agent Status Attribution`, `Dual-Plane Kernel Entry`, `Lark Daily Report`, `KB Baseline Gate`, `Draft Write Control Gate`, `MAS Compose Manifest`, `Draft Write Control Gate`?**
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **What connects `人+AI 双用 YAML Frontmatter 与来源标注规范`, `平台运营 Wiki · 社区营销与素材授权风控`, `平台运营 Wiki · DTC 增长团队协作 SOP` to the rest of the system?**
   _77 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Draft Write Control Gate` be split into smaller, more focused modules?**
-  _Cohesion score 0.0517503805175038 - nodes in this community are weakly interconnected._
-- **Why does `Dual-Plane Repository Topology (src/mas First-Class Control Plane + kb SOP/RAG/Read-Only Portal)` connect `Draft Write Control Gate` to `Architecture Panorama Docs`, `Lark Daily Report`, `MAS Compose Manifest`, `KB Baseline Gate`, `Agent Status Attribution`, `Dual-Plane Kernel Entry`, `Dual-Plane Kernel Entry`?**
-  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **Should `Site App Rendering` be split into smaller, more focused modules?**
   _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
-- **Why does `main()` connect `T6 Multisource Intake` to `Content Production SOPs`, `T6 Multisource Intake`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Why does `_rag/chunks.jsonl 切块数据层 (611 块 / 77 文档, 含 stage/tags/sources 元数据)` connect `KB Baseline Gate` to `Knowledge Base Index Docs`, `RAG Retriever Core`, `KB Site Server API`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Should `Ops Snapshot Validation` be split into smaller, more focused modules?**
-  _Cohesion score 0.056107539450613676 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.053551912568306013 - nodes in this community are weakly interconnected._
+- **Should `Knowledge Base Index Docs` be split into smaller, more focused modules?**
+  _Cohesion score 0.05064935064935065 - nodes in this community are weakly interconnected._
+- **Should `RAG Retriever Core` be split into smaller, more focused modules?**
+  _Cohesion score 0.07337662337662337 - nodes in this community are weakly interconnected._

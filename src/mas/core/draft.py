@@ -258,13 +258,13 @@ def _write_variants(product_id: str, payload: DraftProductInput) -> int:
 
 
 def _discard_orphan(product_id: str) -> None:
-    """删除本次创建失败留下的孤儿商品。
-
-    只有三种特征同时成立才删：单个变体、价格 0.00、无 SKU —— 即 productCreate
-    的隐式默认变体从未被写入过。任何一项不符就保留并记录，交由人处理。
-    """
+    """人工可能已接管失败商品；仅清理仍为 DRAFT 的原始默认变体残留。"""
     try:
         cur = get_product(product_id)
+        if cur.get("status") != "DRAFT":
+            log({"tool": "_discard_orphan", "ok": False, "reason": "not_draft",
+                 "product_id": product_id, "status_readback": cur.get("status")})
+            return
         vs = (cur.get("variants") or {}).get("nodes") or []
         is_orphan = (
             len(vs) == 1
@@ -275,7 +275,8 @@ def _discard_orphan(product_id: str) -> None:
             log({"tool": "_discard_orphan", "ok": False, "reason": "not_orphan",
                  "product_id": product_id, "variant_count": len(vs)})
             return
-        graphql(Q_DELETE, {"input": {"id": product_id}})
+        data = graphql(Q_DELETE, {"input": {"id": product_id}})
+        raise_user_errors(data["productDelete"], "productDelete")
         log({"tool": "_discard_orphan", "ok": True, "product_id": product_id})
     except Exception as exc:  # 清理失败不能掩盖原始错误
         log({"tool": "_discard_orphan", "ok": False,

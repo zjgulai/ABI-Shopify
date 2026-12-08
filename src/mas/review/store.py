@@ -28,9 +28,13 @@ def resolve_producing_agent(product_id: str, task_id: str = "") -> str:
     优先用 task_id（精确），回退 product_id；查不到返回 unattributed，
     由调用方决定如何展示，绝不猜。
     """
-    runs = ledger.read_runs()
+    runs = [
+        r for r in ledger.read_runs()
+        if product_id and r.get("product_id") == product_id
+        and r.get("tool") == "create_draft_product" and r.get("ok") is True
+    ]
     for r in runs:
-        if task_id and r.get("task_id") and r.get("task_id") == task_id:
+        if task_id and r.get("task_id") == task_id:
             return r.get("agent") or "unattributed"
     for r in runs:
         if product_id and r.get("product_id") == product_id:

@@ -59,6 +59,56 @@ def test_unknown_product_is_unattributed_not_guessed() -> None:
     assert got == "unattributed", f"未知商品应 unattributed，实为 {got}"
 
 
+def test_task_attribution_is_bound_to_the_created_product() -> None:
+    _setup([
+        {"agent": "inspector", "tool": "inspect_products", "ok": True,
+         "product_id": "gid://shopify/Product/1", "task_id": "audit-1"},
+        {"agent": "failed-writer", "tool": "create_draft_product", "ok": False,
+         "product_id": "gid://shopify/Product/1", "task_id": "failed-1"},
+        {"agent": "listing", "tool": "create_draft_product", "ok": True,
+         "product_id": "gid://shopify/Product/1", "task_id": "create-1"},
+        {"agent": "other-writer", "tool": "create_draft_product", "ok": True,
+         "product_id": "gid://shopify/Product/2", "task_id": "create-2"},
+    ])
+    pid = "gid://shopify/Product/1"
+    for task_id in ("", "create-1", "create-2", "audit-1", "failed-1"):
+        assert store.resolve_producing_agent(pid, task_id) == "listing", task_id
+    assert store.resolve_producing_agent("gid://shopify/Product/404", "create-2") == "unattributed"
+
+
+def test_failed_or_read_only_runs_are_not_product_producers() -> None:
+    _setup([
+        {"agent": "inspector", "tool": "inspect_products", "ok": True,
+         "product_id": "gid://shopify/Product/1", "task_id": "audit-1"},
+        {"agent": "listing", "tool": "create_draft_product", "ok": False,
+         "product_id": "gid://shopify/Product/1", "task_id": "failed-1"},
+    ])
+    assert store.resolve_producing_agent("gid://shopify/Product/1") == "unattributed"
+    assert store.resolve_producing_agent("gid://shopify/Product/1", "audit-1") == "unattributed"
+
+
+def test_first_review_uses_chronological_order_across_timezones() -> None:
+    decisions = [
+        {"product_id": str(i), "producing_agent": "listing", "run_kind": "real",
+         "ts": "2026-12-05T00:00:00Z" if i < 5 else "2026-11-28T00:00:00+0000",
+         "decision": "reject" if i == 0 else "approve",
+         "reject_reason_code": "agent" if i == 0 else None, "review_seconds": 30}
+        for i in range(10)
+    ]
+    decisions.append({
+        "product_id": "0", "producing_agent": "listing", "run_kind": "real",
+        "ts": "2026-12-04T23:00:00-08:00", "decision": "approve", "review_seconds": 30,
+    })
+    _setup([], decisions)
+    anchor = status.parse_ts("2026-12-07T12:00:00Z")
+    result = status.compute("listing", now=anchor)
+    assert result["week_proposals"] == [5, 5]
+    assert result["proposals_in_window"] == 10
+    assert result["rework_blockers"] == []
+    assert result["agent_rejects_in_window"] == 1
+    assert result["rework_rate"] == 0.1
+
+
 def test_append_writes_producing_agent() -> None:
     _setup(
         [{"agent": "listing", "tool": "create_draft_product", "ok": True,
