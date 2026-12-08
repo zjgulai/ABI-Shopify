@@ -36,7 +36,7 @@ source: human+ai
    - **构成**：7 个领域 Skill（`shopify-listing-studio`、`shopify-hydrogen-scaffold`、`shopify-cro-functions`、`shopify-fulfillment-ops`、`shopify-ucp-onboarding`、`shopify-admin-execution`、`shopify-kb`）。
    - **职责**：将 14 节点 SOP 转化为研发与运营会话中的可执行工作流，向下调用 `Listing Agent` MCP 工具或触发只读巡检。
 3. **产品 3 · MAS 上架审批队列与巡检控制台（`src/mas/review/`）**
-   - **构成**：FastAPI 应用 `app.py` + 单页控制台 `index.html`，容器内仅绑定 `127.0.0.1:8099`，通过 SSH 隧道供审批人访问。
+   - **构成**：标准库多线程 HTTP 服务 `app.py`（`ThreadingHTTPServer`，零额外 Web 框架依赖）+ 单页控制台 `index.html`，容器内仅绑定 `127.0.0.1:8099`，通过 SSH 隧道供审批人访问。
    - **职责**：展示待审 DRAFT 商品、机器预检阻断项、4 个 T0 只读 Agent 的最新巡检报告，以及各 Agent 今日运行次数与返工率（验收红线 `< 20%`）。
 
 ### L2 编排编译与 MAS 智能体内核（`kb/_build/` & `src/mas/`）
