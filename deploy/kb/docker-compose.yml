@@ -18,6 +18,10 @@ services:
     container_name: shopifykb
     ports:
       - "127.0.0.1:${KB_HOST_PORT:-8095}:8000"
+    volumes:
+      # 运行数据快照由服务器侧 kb/_build/build_mas_snapshot.py 从 127.0.0.1:8099 生成。
+      # 挂载而不是烤进镜像：日更数据不该触发重建，也不能把无鉴权的审批台端口暴露出去。
+      - "${KB_SHARED_DIR:-/opt/shopify-kb-app/shared}/mas_snapshot.json:/app/site/data/mas_snapshot.json:ro"
     networks: [kbnet]
     environment:
       KB_EMBEDDER: lsa
