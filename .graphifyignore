@@ -1,0 +1,20 @@
+# Graphify exclusion baseline — focus knowledge graph on active code, architecture, and canonical SOPs
+archive/
+inbox/
+ref/
+reports/
+tmp/
+.claude/
+.codex/
+.kiro/
+.lody/
+.codegraph/
+.playwright-mcp/
+kb/_sources/
+kb/_diagrams/
+kb/site/assets/
+kb/site/kb_data.js
+kb/site/data/
+kb/skills/*/
+docs/architecture/*.png
+docs/architecture/*.html
