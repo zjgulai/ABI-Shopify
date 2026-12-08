@@ -15,6 +15,13 @@
 | `graphify-out/` | `/graphify` 生成的代码-文档联合架构图谱（`GRAPH_REPORT.md`、`graph.html`、`graph.json`） | 架构探查与跨模块依赖追踪优先入口 |
 | `drafts/` · `reports/` · `archive/` | 活跃方案草稿、有效里程碑/日报记录、冷归档快照与退役脚本 | 严禁混入 `*(1)*` 副本、工具缓存或裸密钥 |
 
+## 运维脚本边界
+
+- `scripts/lark_daily_report.py` 配合 `--file report.json` 仅离线预览，不读取凭据；`--list` 会只读联网，`--apply` 才写入并回读。
+- `scripts/momcozy-catalog-push-feishu.py --snapshot-dir /path/to/approved-snapshot` 默认离线统计；写入需 `--apply`、目标 Base 和所选数据的目标表。工具不去重，失败后先对账。
+- `scripts/shopify-bot-event-listener.sh` 默认不连接；授权后通过环境提供订阅事件名 `EVENT_KEY` 并显式 `--apply`，才监听并自动回复私聊。
+- 商品快照、历史报告和原始语料不随脚本发布；`archive/scripts/` 内脚本与调度清单仅作历史留档，不安装或重新启用。
+
 ## 快速验证门禁
 
 ```bash

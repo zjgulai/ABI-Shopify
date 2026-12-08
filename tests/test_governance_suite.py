@@ -409,6 +409,107 @@ class TestMasModuleBoundary(unittest.TestCase):
         )
 
 
+class TestOperationalScriptBoundaries(unittest.TestCase):
+    def setUp(self) -> None:
+        self.daily = _load_module_from_path("lark_daily_report", REPO_ROOT / "scripts/lark_daily_report.py")
+        self.catalog = _load_module_from_path("catalog_push", REPO_ROOT / "scripts/momcozy-catalog-push-feishu.py")
+
+    def test_daily_preview_is_offline(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            report = Path(td) / "report.json"
+            report.write_text(json.dumps({"日期": "2026-12-09", "今日进展": "a", "验证结果": "b", "没做完的": "c"}))
+            with mock.patch.object(self.daily, "load_cred", side_effect=AssertionError("读取了凭据")), \
+                    mock.patch.object(self.daily, "api", side_effect=AssertionError("发生网络请求")):
+                self.assertEqual(self.daily.main(["--file", str(report)]), 0)
+                self.assertEqual(self.daily.main([]), 2)
+
+    def test_daily_selftest_is_offline(self) -> None:
+        with mock.patch.object(self.daily, "api", side_effect=AssertionError("发生网络请求")), \
+                mock.patch.object(self.daily, "load_cred", side_effect=AssertionError("读取了凭据")):
+            self.assertEqual(self.daily.main(["--selftest"]), 0)
+
+    def test_daily_http_failure_does_not_echo_response_body(self) -> None:
+        error = self.daily.urllib.error.HTTPError("https://example.test", 403, "denied", {}, None)
+        with mock.patch.object(error, "read", return_value=b"private-response") as body, \
+                mock.patch.object(self.daily.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(self.daily.UserError) as failure:
+                self.daily.api("/test")
+        self.assertNotIn("private-response", str(failure.exception))
+        body.assert_not_called()
+
+    def test_daily_verification_rejects_extra_blocks(self) -> None:
+        fields = {name: "line" for name in self.daily.SECTIONS}
+        blocks = self.daily.build_section("D", fields) + [{"block_type": 3}]
+        for i, block in enumerate(blocks):
+            block["block_id"] = str(i)
+        page = {"block_id": "p", "block_type": 1, "children": [b["block_id"] for b in blocks]}
+        with mock.patch.object(self.daily, "fetch_blocks", return_value=[page, *blocks]):
+            self.assertIn("日期节包含未核对的额外块", self.daily.verify_day("test-token", "D", fields))
+
+    def test_daily_delete_uses_delete_method(self) -> None:
+        with mock.patch.object(self.daily.urllib.request, "urlopen") as network:
+            network.return_value.__enter__.return_value.read.return_value = b'{"code":0}'
+            self.daily.delete_range("test-token", "page", 2, 4)
+        req = network.call_args.args[0]
+        self.assertEqual(req.get_method(), "DELETE")
+        self.assertEqual(json.loads(req.data), {"start_index": 2, "end_index": 4})
+
+    def test_daily_indices_follow_root_children_not_nested_blocks(self) -> None:
+        page = {"block_id": "p", "block_type": 1, "children": ["a", "b"]}
+        a = {"block_id": "a", "parent_id": "p", "block_type": 4}
+        b = {"block_id": "b", "parent_id": "p", "block_type": 2}
+        nested = {"block_id": "n", "parent_id": "a", "block_type": 2}
+        self.assertEqual(self.daily.split_page([page, b, nested, a]), (page, [a, b]))
+        with self.assertRaises(self.daily.UserError):
+            self.daily.split_page([page, a])
+
+    def test_daily_secret_guard_blocks_shopify_and_private_keys(self) -> None:
+        for value in ("shpat_" + "x" * 32, "-----BEGIN " + "RSA PRIVATE KEY-----", "Bearer test"):
+            with self.subTest(value=value[:6]), self.assertRaises(self.daily.UserError):
+                self.daily.check_secrets(value)
+
+    def test_catalog_default_preview_never_calls_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "products-stable.json").write_text(json.dumps([{
+                "商品ID": 1, "标签": ["cotton"], "描述正文": "text",
+                "发布时间": "2026-11-05T00:00:00Z", "记录更新时间": "2026-11-05T00:00:00Z",
+            }]))
+            (Path(td) / "variants-stable.json").write_text('[{"商品ID":1,"变体ID":2}]')
+            with mock.patch.object(self.catalog.subprocess, "run", side_effect=AssertionError("发生外部调用")):
+                self.assertEqual(self.catalog.main(["--snapshot-dir", td]), 0)
+                with self.assertRaises(SystemExit):
+                    self.catalog.main(["--snapshot-dir", td, "--skip-products", "-1"])
+                with self.assertRaises(SystemExit):
+                    self.catalog.main(["--snapshot-dir", td, "--apply"])
+
+    def test_catalog_apply_requires_explicit_target_and_batches(self) -> None:
+        rows = [{"商品ID": str(i)} for i in range(201)]
+        with mock.patch.object(self.catalog, "load_products", return_value=rows), \
+                mock.patch.object(self.catalog, "load_variants", side_effect=AssertionError("不应读取SKU")), \
+                mock.patch.object(self.catalog, "call", return_value={"ok": True}) as cli:
+            result = self.catalog.main([
+                "--apply", "--products-only", "--base-token", "test-base", "--product-table", "test-table",
+            ])
+        self.assertEqual(result, 0)
+        self.assertEqual(cli.call_count, 2)
+        for size, call in zip((200, 1), cli.call_args_list):
+            args = call.args[0]
+            self.assertIn("test-base", args)
+            self.assertIn("test-table", args)
+            self.assertEqual(len(json.loads(args[-1])["create_records"]), size)
+
+    def test_bot_default_never_connects_and_apply_requires_event_key(self) -> None:
+        env = {"PATH": "/usr/bin:/bin"}
+        script = str(REPO_ROOT / "scripts/shopify-bot-event-listener.sh")
+        preview = subprocess.run(["/bin/bash", script], env=env, capture_output=True, text=True)
+        self.assertEqual(preview.returncode, 0)
+        self.assertIn("DRY-RUN", preview.stdout)
+        apply = subprocess.run(["/bin/bash", script, "--apply"], env=env, capture_output=True, text=True)
+        self.assertNotEqual(apply.returncode, 0)
+        self.assertIn("EVENT_KEY", apply.stderr)
+        self.assertNotIn("command not found", apply.stderr)
+
+
 class TestGovernanceDocIntegrity(unittest.TestCase):
     """治理根文档指向的仓库路径必须存在，防止规则长期指向已删除的实现。"""
 
