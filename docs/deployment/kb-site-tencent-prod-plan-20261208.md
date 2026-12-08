@@ -113,10 +113,65 @@
 | 编号 | 动作 | 影响面 | 状态 |
 |---|---|---|---|
 | E0 | 39 项门禁补齐入库 + push + CI 转绿 | 仓库 | 已完成（`dccc3be`/`6f5c15a`，CI success） |
-| E1 | 本地容器化适配（compose/Dockerfile/vhost/cert 脚本/部署脚本改目标） | 仓库 | 待做 |
-| E2 | 本机 docker 实测静态白名单与健康检查 | 本机容器 | 待做 |
-| E3 | 新增 P0 回归测试 + 两道门禁 + 提交 push | 仓库 | 待做 |
-| E4 | 证书签发 + vhost 安装 + reload nginx | 服务器（影响 1 个新域名） | 等 D1/D2/D3 |
-| E5 | 新容器上线 | 服务器（新增 1 容器/1 网络/1 卷） | 等 D4 |
-| E6 | 公网验收 + 旧入口处置 + 回滚演练 | 服务器 | 等 D2 |
-| E7 | 文档与图谱同步（`/graphify . --update`） | 仓库 | E6 后 |
+| E1 | 本地容器化适配（compose/Dockerfile/vhost/cert 脚本改目标） | 仓库 | 已完成（`3f9c545`；快照改挂载 `27b4595`；证书脚本账号复用 `c98ae09`） |
+| E2 | 本机 docker 实测静态白名单与健康检查 | 本机容器 | 已完成（`shopify-kb:local-verify`，泄露面全 404） |
+| E3 | 新增 P0 回归测试 + 两道门禁 + 提交 push | 仓库 | 已完成（`TestProductionDeployArtifacts`，17 tests OK） |
+| E4 | 现网 P0 泄露热修（vhost deny + web root 隔离） | 服务器（旧域名） | 已完成，见 §9.1 |
+| E5 | 镜像构建 + 容器上线 + 证书签发 + vhost 安装 | 服务器（+1 容器/+1 网络） | 已完成，见 §9.2、§9.3 |
+| E6 | 公网验收 + 旧入口下线 + 回滚演练 | 服务器 | 已完成，见 §9.4、§9.5 |
+| E7 | 文档与图谱同步（`/graphify . --update`） | 仓库 | 待做（E6 已完成） |
+
+## 9. 实测执行结果（2026-12-08，全部为命令输出而非推断）
+
+### 9.1 E4 现网泄露热修
+
+- 备份：`/opt/shopify-kb-app/backups/shopify.aibobod.com.conf.bak-20261208T064542Z`（sha 前缀 `fbf5d13f78b47d31`，与当时仓内副本逐字节相同）。
+- 打补丁后 conf sha 前缀 `afa88736c0c8f7fa`：在静态缓存正则块**之前**插入 `~* \(1\)`、扩展名黑名单、`^~ /deploy/` 三条拒绝。
+- 未采用 `location ~ /\.`：plain prefix 的 ACME location 竞争不过正则，会把 `/.well-known/acme-challenge/` 一起拦掉，导致续期静默失败。隐藏凭据改由扩展名黑名单覆盖。
+- web root 移出（非删除，落在 `quarantine-20261208/` 与 `quarantine-20261208/nested/`）：`server.py`、`deploy/`、`index(1).html`、`kb_data(1).js`、`README.md`、`requirements.txt`、`server(1).py`、`README(1).md`、`requirements(1).txt`、`部署SOP.md`、`部署SOP(1).md`、2 个 `tmp-audit-*.png`。
+- 复测：`/server.py` `/server(1).py` `/deploy/Dockerfile` `/README.md` `/部署SOP.md` `/kb_data(1).js` 全部 404；`/` `/kb_data.js` `/app.js` `/app.css` `/tokens.css` `/data/mas_snapshot.json` 全部 200。
+- 过程性事实：首轮复测曾出现 200，原因是 reload 尚未生效的竞态；`mv` 后这些路径命中的是 `try_files … /index.html` 兜底（22503 B 的 index.html，非源码）。第二轮按 `size + content_type` 区分后确认为 404。
+
+### 9.2 E5 镜像与容器
+
+- 构建输入用 `git archive 27b45952`（62 条目，4.24 MB，sha 前缀 `cb8dcb189d569158`），不含任何未入库文件；落位 `/opt/shopify-kb-app/releases/20261208T1450-27b4595/{kb,deploy}`，`current` 符号链接指向该目录。
+- 镜像 `shopify-kb:27b4595-20261208`（id `4e18fb11eb01`，314 MB），服务器侧 build，16 核空闲，约 4 分钟。
+- 实测约束：`mem=536870912 cpus=1e9 pids=256 capDrop=[ALL] secOpt=[no-new-privileges:true] privileged=false net=shopify-kb-net restart=unless-stopped`；运行占用 93.37 MiB / 0.01% CPU。
+- 绑定仅 `127.0.0.1:8095`（`ss -ltnp` 证实，公网不可直连）。
+- 隔离增量：容器 +1（`shopifykb`）、网络 +1（`shopify-kb-net`）、卷 +0；部署前 22 个容器全部仍为 Up，含 `shopifymas`。
+- 语料实证：`/api/deploy-status` 返回 `chunks_loaded=676`、`embedder=lsa`、`graph_backend=JsonGraphStore`，与仓内 `kb/_rag/chunks.jsonl` 的 676 行一致。
+- 越权探测：`/server.py` `/deploy/*` `/site/server.py` `/DESIGN.md` `/部署SOP.md` `/requirements.txt` `/_sources/x` `/kb_data.js.bak` 全 404；`..%2f` 编码穿越 3 例全 404。
+
+### 9.3 E5 证书
+
+- `shopify.sagegogo.com`：ECDSA，签发成功，到期 `2027-03-08`（89 天），已进入 `certbot certificates` 与 `certbot-renew.timer`（active，下次约 20h 后）。
+- 服务器 `/etc/letsencrypt/renewal/*.conf` 内不保存 email，因此脚本改为「有 `CERTBOT_EMAIL` 才传 `--email`，否则复用已注册账号；`/etc/letsencrypt/accounts` 为空则 fail-closed 退出 3」（`c98ae09`）。
+
+### 9.4 E6 公网验收
+
+| 判据 | 结果 |
+|---|---|
+| `https://shopify.sagegogo.com/` | 200，29758 B |
+| 证书 CN | `CN=shopify.sagegogo.com`（不再是 ad 的兜底证书） |
+| `http://` | 301 → https |
+| 安全头 | HSTS 31536000 / nosniff / SAMEORIGIN / strict-origin 全部存在 |
+| 源码泄露 | `/server.py`、`/deploy/Dockerfile`、`/部署SOP.md`、`/DESIGN.md` 全 404 |
+| 三方一致 | 仓 HEAD `index.html` 与公网字节 sha 前缀同为 `0314f9ae7fbe9b7e`；容器 chunks=676 = 仓内 676 行 |
+| 视口 | 1440/1200/390 均无横向溢出（`scrollWidth == clientWidth`） |
+| 控制台 | 0 error |
+| 视图切换 | 「增长作战/知识检索/证据台账/Skill 工具包」均渲染，hash 与 `<title>` 随视图变化 |
+
+### 9.5 E6 回滚演练与旧域名下线
+
+- 演练：同域名切到「旧静态 release 兜底」vhost → 200/22503 B/带 `X-Rollback-Drill` 标记，耗时 **1228 ms**；切回生产 → 200/29758 B 且 `/api/health` 200，耗时 **1233 ms**；合计 **2471 ms**，红线 60 s。
+- 演练产物：`backups/shopify.sagegogo.com.conf.pre-rollback-drill-20261208T071118Z`、`backups/rollback-static.conf`。
+- 旧域名：`shopify.aibobod.com.conf` 移入 `backups/shopify.aibobod.com.conf.retired-20261208T071118Z`（未删除）。稳定态复测 80/443 与 `/server.py` 均为连接直接关闭（`000`），旧入口彻底不可读。
+- 快照挂载：`shared/mas_snapshot.json`（sha 前缀 `fc89625b5b36bdcf`）与容器内文件一致，证明数据未烤进镜像。
+
+## 10. 本次执行中新发现（需你处置，我未代改）
+
+1. **P0：`shopifymas` 的 Shopify Admin 凭据已失效。** `127.0.0.1:8099/api/queue`、`/api/agents` 返回 500，报文为 `Shopify HTTP 401: Invalid API key or access token`；`/api/history` 正常。因此 `build_mas_snapshot.py` 抓出的快照只有 307 B、计数全 0（留证于 `shared/mas_snapshot.empty-20261208T1452.json`）。我没有挂载空快照，而是挂载仓内 `2026-10-31T04:51:01Z` 那份（54 DRAFT 商品 / 5 Agent / 3 已决定 / 2 被阻断），页面底部自述该时间戳，不会把旧数据伪装成新数据。恢复实时数据需要你轮换 `/opt/shopify-mas/deploy/mas/secrets/mas_env` 里的 `shpat_` Token——凭据不经我手，也不入库。
+2. **MAS 账本自 10-31 起未再写入**（`/data/runs.jsonl` 73 行、`review_decisions.jsonl` 3 行，最后修改 10-31 04:35），与凭据失效时间一致。
+3. **443 仍无 `default_server`（D5 第二步，未执行）。** 伪造 Host 会落到 `ad.sagegogo.com` 的证书上，靠 TLS 名称不符才断开，属于「碰巧安全」。建议给 `00-default-deny.conf` 增加 `listen 443 ssl default_server;` + `ssl_reject_handshake on;`（nginx ≥1.19.4 支持，兜底块无需证书）。这会改变全站未知 Host 的行为，按约定留给你确认。
+4. **`99-kb-local-preview.conf` 仍把 `127.0.0.1:8090` 指向旧静态 release**（其文件注释原写「启用后可直接删除」）。D2 要求保留隧道预览，故我没动；若要让预览与线上一致，应改为反代 `127.0.0.1:8095`。
+5. **站点已公网可达且无应用层鉴权**，`/data/mas_snapshot.json` 含经营数据（54 商品 / 5 Agent 等级别）。当前只靠安全头，未加 CSP（页面使用内联 `onclick`，与同机既有站点保持一致）。是否需要登录或 IP 白名单，属产品决策。

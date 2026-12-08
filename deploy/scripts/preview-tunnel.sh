@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 备案未通过期间，用 SSH 隧道看新站点。
-# 用法：KEY=~/.ssh/<key>.pem bash deploy/scripts/preview-tunnel.sh
-# 然后浏览器打开 http://127.0.0.1:8090
+# 直连服务器回环端口排障用（公网入口已是 https://shopify.sagegogo.com）。
+# 用法：KEY=~/.ssh/<key>.pem [PORT=8095] bash deploy/scripts/preview-tunnel.sh
+#   PORT=8095 → 新容器（与线上同源）；PORT=8090 → 旧静态 release 兜底预览
 set -euo pipefail
 
 KEY="${KEY:-}"

@@ -240,15 +240,8 @@ class TestKbAndRepoGovernance(unittest.TestCase):
             self.assertTrue(link.is_symlink(), f"{link} 应为指向 marketplace 单一源的软链")
             self.assertTrue((link / "SKILL.md").is_file(), f"{link}/SKILL.md 软链目标不可读")
 
-        # 4. Nginx 安全头回归：location 块内不得出现 add_header；limit_req_zone 不得在 server 块内
-        for target in (
-            REPO_ROOT / "deploy/nginx/shopify.aibobod.com.conf",
-            REPO_ROOT / "deploy/scripts/issue-cert-shopify-aibobod.sh",
-        ):
-            txt = target.read_text(encoding="utf-8")
-            for m in re.finditer(r"location\b[^{]*\{([^}]*)\}", txt, flags=re.S):
-                self.assertNotIn("add_header", m.group(1), f"{target.name} 的 location 块内含 add_header，会吞掉安全头")
-
+        # 4. Nginx 安全头回归已由 TestProductionDeployArtifacts 按 deploy/nginx/*.conf 全量覆盖，
+        #    这里只保留 aibobod 下线后仍独立的 social 站点断言。
         sage_conf = (REPO_ROOT / "deploy/nginx/social.sagegogo.com.conf").read_text(encoding="utf-8")
         server_blocks = sage_conf.split("server {", 1)[1] if "server {" in sage_conf else ""
         self.assertNotIn("limit_req_zone", server_blocks, "social.sagegogo.com.conf 的 server 块内含非法 limit_req_zone")
@@ -257,7 +250,7 @@ class TestKbAndRepoGovernance(unittest.TestCase):
 class TestProductionDeployArtifacts(unittest.TestCase):
     """新生产目标 shopify.sagegogo.com 的部署资产不变量。
 
-    同机已有 24 个运行中的容器，「不干扰其他应用」必须写成断言而不是口头承诺。
+    同机部署前实测 22 个运行中的容器，「不干扰其他应用」必须写成断言而不是口头承诺。
     """
 
     NGINX_DIR = REPO_ROOT / "deploy" / "nginx"
@@ -279,6 +272,12 @@ class TestProductionDeployArtifacts(unittest.TestCase):
                     m.group(1),
                     f"{conf.name} 的 location 块内含 add_header，会静默丢弃 server 级安全头",
                 )
+            self.assertNotIn(
+                "root /opt/shopify-kb/current",
+                txt,
+                f"{conf.name} 把 kb/site 源码目录当 web root —— 这正是 2026-12-08 现网"
+                "可公网下载 server.py 与 deploy 配置的成因，静态兜底入口不得再入仓",
+            )
 
     def test_kb_container_is_loopback_only_and_self_isolated(self) -> None:
         txt = self.KB_COMPOSE.read_text(encoding="utf-8")
@@ -290,7 +289,7 @@ class TestProductionDeployArtifacts(unittest.TestCase):
         self.assertNotIn("caddy", body.lower(), "主机 80/443 已被 nginx 占用，编排不得再引入反代")
         exposed = re.findall(r'-\s*"(?!127\.0\.0\.1:)([^"]*?:\d+)"', txt)
         self.assertEqual(
-            exposed, [], f"容器映射了非回环端口，会与同机 24 个应用争抢入口: {exposed}"
+            exposed, [], f"容器映射了非回环端口，会与同机其余应用争抢入口: {exposed}"
         )
         self.assertRegex(
             txt,
