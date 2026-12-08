@@ -1,0 +1,42 @@
+# 经营知识库站点 · 生产编排（81.68.192.59）
+#
+# 隔离约定：专属 project / 网络 / 容器名 / 镜像前缀，全部带 shopify-kb 标识；
+# 不占主机 80/443（主机 nginx 已在上面服务 10+ 站点），不起内置 Caddy，
+# 只把应用绑在回环高端口由主机 nginx 反代。同机其它容器一律不碰。
+#
+# 服务器上用法：
+#   cd /opt/shopify-kb-app/current && docker compose up -d --build
+name: shopify-kb-app
+
+services:
+  app:
+    build:
+      # 构建上下文 = kb/ 目录：Dockerfile 需要 site/、_rag/、_kg/ 的相对结构
+      context: ../../kb
+      dockerfile: site/deploy/Dockerfile
+    image: shopify-kb:${KB_RELEASE:-local}
+    container_name: shopifykb
+    ports:
+      - "127.0.0.1:${KB_HOST_PORT:-8095}:8000"
+    networks: [kbnet]
+    environment:
+      KB_EMBEDDER: lsa
+      KB_VECTOR_STORE: numpy
+      TZ: Asia/Shanghai
+    # 无 env_file：DeepSeek Key 由页面手动录入并只落服务端内存，不写镜像也不写仓。
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  kbnet:
+    name: shopify-kb-net

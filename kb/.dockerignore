@@ -1,0 +1,18 @@
+# 构建上下文 = kb/。Dockerfile 只需要 site/、_rag/、_kg/ 三样，
+# 其余（尤其 kb/_sources 原始语料 294MB 与 marketplace 实体 Skill）严禁进镜像，
+# 既把上下文压到 ~15MB，也让 *(1)* 副本在结构上不可能出现在生产镜像里。
+_sources/
+marketplace/
+_build/
+_diagrams/
+tools/
+skills/
+rag_eval/
+**/index_store/
+**/__pycache__/
+**/*.pyc
+**/.DS_Store
+**/node_modules/
+**/*(1)*
+**/*(1)*.html
+**/*(1)*.js

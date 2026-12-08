@@ -11,6 +11,7 @@
 8. 凭据入仓门禁（受管目录零真实 token/私钥体、脚本零写死身份私钥）
 9. MAS 控制平面模块边界（mas.core 与 mas.review 严禁反向导入 MCP 层）
 10. 治理根文档引用完整性（AGENTS.md/README.md 指向的仓库路径必须存在）
+11. 生产部署资产：Nginx 作用域不变量、新容器回环与资源隔离、镜像防语料污染
 """
 
 from __future__ import annotations
@@ -251,6 +252,62 @@ class TestKbAndRepoGovernance(unittest.TestCase):
         sage_conf = (REPO_ROOT / "deploy/nginx/social.sagegogo.com.conf").read_text(encoding="utf-8")
         server_blocks = sage_conf.split("server {", 1)[1] if "server {" in sage_conf else ""
         self.assertNotIn("limit_req_zone", server_blocks, "social.sagegogo.com.conf 的 server 块内含非法 limit_req_zone")
+
+
+class TestProductionDeployArtifacts(unittest.TestCase):
+    """新生产目标 shopify.sagegogo.com 的部署资产不变量。
+
+    同机已有 24 个运行中的容器，「不干扰其他应用」必须写成断言而不是口头承诺。
+    """
+
+    NGINX_DIR = REPO_ROOT / "deploy" / "nginx"
+    KB_COMPOSE = REPO_ROOT / "deploy" / "kb" / "docker-compose.yml"
+    KB_DOCKERIGNORE = REPO_ROOT / "kb" / ".dockerignore"
+
+    def test_all_vhosts_keep_zone_at_http_layer_and_headers_effective(self) -> None:
+        for conf in sorted(self.NGINX_DIR.glob("*.conf")):
+            txt = conf.read_text(encoding="utf-8")
+            first_server = re.search(r"^\s*server\s*\{", txt, flags=re.M)
+            for m in re.finditer(r"^\s*limit_req_zone\b", txt, flags=re.M):
+                self.assertTrue(
+                    first_server is None or m.start() < first_server.start(),
+                    f"{conf.name} 把 limit_req_zone 写进了 server 块，nginx -t 会失败",
+                )
+            for m in re.finditer(r"location\b[^{]*\{([^}]*)\}", txt, flags=re.S):
+                self.assertNotIn(
+                    "add_header",
+                    m.group(1),
+                    f"{conf.name} 的 location 块内含 add_header，会静默丢弃 server 级安全头",
+                )
+
+    def test_kb_container_is_loopback_only_and_self_isolated(self) -> None:
+        txt = self.KB_COMPOSE.read_text(encoding="utf-8")
+        self.assertIn("name: shopify-kb-app", txt, "编排必须使用专属 project 名，避免接管同机其它栈")
+        self.assertIn("name: shopify-kb-net", txt, "编排必须使用专属网络")
+        body = "\n".join(
+            ln for ln in txt.splitlines() if not ln.lstrip().startswith("#")
+        )
+        self.assertNotIn("caddy", body.lower(), "主机 80/443 已被 nginx 占用，编排不得再引入反代")
+        exposed = re.findall(r'-\s*"(?!127\.0\.0\.1:)([^"]*?:\d+)"', txt)
+        self.assertEqual(
+            exposed, [], f"容器映射了非回环端口，会与同机 24 个应用争抢入口: {exposed}"
+        )
+        self.assertRegex(
+            txt,
+            r'127\.0\.0\.1:\$\{KB_HOST_PORT:-\d+\}:8000',
+            "应用必须只绑回环，由主机 nginx 反代",
+        )
+        for cap in ("mem_limit", "cpus", "pids_limit", "no-new-privileges"):
+            self.assertIn(cap, txt, f"缺少 {cap}，新容器可能拖垮同机 24 个既有应用")
+
+    def test_dockerignore_keeps_raw_corpus_and_duplicates_out_of_image(self) -> None:
+        lines = {
+            ln.strip()
+            for ln in self.KB_DOCKERIGNORE.read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.startswith("#")
+        }
+        for forbidden in ("_sources/", "marketplace/", "**/*(1)*"):
+            self.assertIn(forbidden, lines, f"kb/.dockerignore 未排除 {forbidden}")
 
 
 class TestCredentialHygiene(unittest.TestCase):
