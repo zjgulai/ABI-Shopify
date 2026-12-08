@@ -49,8 +49,8 @@ def kg_counts() -> tuple[int, int]:
 def chunk_stats() -> dict[str, int]:
     p = ROOT / "kb/_rag/chunks.jsonl"
     if not p.exists():
-        return {"chunks": 0, "docs": 0, "empty_stage": 0, "copy_sourced": 0}
-    chunks = docs = empty = copy = 0
+        return {"chunks": 0, "docs": 0, "empty_stage": 0, "copy_sourced": 0, "site_sourced": 0}
+    chunks = docs = empty = copy = site = 0
     seen: set[str] = set()
     for line in p.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -63,8 +63,10 @@ def chunk_stats() -> dict[str, int]:
             empty += 1
         if "(1)" in sf:
             copy += 1
+        if sf.startswith("site/"):
+            site += 1
     docs = len(seen)
-    return {"chunks": chunks, "docs": docs, "empty_stage": empty, "copy_sourced": copy}
+    return {"chunks": chunks, "docs": docs, "empty_stage": empty, "copy_sourced": copy, "site_sourced": site}
 
 
 def rule_stats() -> dict[str, int]:
@@ -134,8 +136,8 @@ def check(snap: dict[str, object]) -> None:
     rules = snap["rules"]  # type: ignore[index]
     problems: list[str] = []
 
-    # P0 执行期间副本尚未清理，允许 330；P1-05 后应为 2。
-    if kb["copy_files"] not in (2, 330):  # type: ignore[index]
+    # 副本已清零；出现任何 *(1)* 副本即告警。
+    if kb["copy_files"] != 0:  # type: ignore[index]
         problems.append(f"kb 副本数异常: {kb['copy_files']}")  # type: ignore[index]
     if kg["entities"] != 260 or kg["relations"] != 785:  # type: ignore[index]
         problems.append(f"图谱结构变化: {kg['entities']}/{kg['relations']}")  # type: ignore[index]
@@ -143,6 +145,10 @@ def check(snap: dict[str, object]) -> None:
         problems.append(f"规则数变化: {rules['hard']}/{rules['soft']}")  # type: ignore[index]
     if rag["copy_sourced"] != 0:  # type: ignore[index]
         problems.append(f"RAG 已混入副本: {rag['copy_sourced']} 块")  # type: ignore[index]
+    # 站点展示层严禁进语料。存量 22 块（site/README.md 8 + site/部署SOP.md 14）
+    # 是已声明债务，等这两篇迁到业务节点后应收敛为 0；数量一变即说明有人新增了 site/ 文档。
+    if rag["site_sourced"] != 22:  # type: ignore[index]
+        problems.append(f"RAG 站点展示层块数变化: {rag['site_sourced']}（存量债务 22）")  # type: ignore[index]
 
     if problems:
         fail("; ".join(problems))

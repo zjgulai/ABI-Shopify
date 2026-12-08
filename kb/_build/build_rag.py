@@ -53,9 +53,31 @@ def chunks_from(path):
         })
     return out
 
+EXCLUDED_TOP_DIRS = {"_rag", "_sources", "_diagrams", "_build", "tools"}
+EXCLUDED_REL_PREFIXES = (
+    "site/deploy/",
+    "site/DESIGN.md",  # 设计系统规范属工程文档，站点只读展示层不得进业务语料
+    "skills/",  # kb/skills/* 为指向 marketplace 单一源的软链，仅索引实体源一次
+)
+
+
+def should_index_md(path: str) -> bool:
+    rel = os.path.relpath(path, ROOT).replace("\\", "/")
+    if "(1)" in rel:
+        return False
+    parts = [seg for seg in rel.split("/") if seg]
+    if not parts or any(seg.startswith(".") for seg in parts):
+        return False
+    if parts[0] in EXCLUDED_TOP_DIRS:
+        return False
+    if rel.startswith(EXCLUDED_REL_PREFIXES):
+        return False
+    return True
+
+
 allc=[]
 for p in sorted(glob.glob(ROOT+"/**/*.md",recursive=True)):
-    if "/_rag/" in p: continue
+    if not should_index_md(p): continue
     allc.extend(chunks_from(p))
 
 with open(os.path.join(OUT,"chunks.jsonl"),"w",encoding="utf-8") as f:
