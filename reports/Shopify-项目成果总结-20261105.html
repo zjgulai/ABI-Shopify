@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopify 项目成果总结 · 2026-11-05</title>
+<style>
+:root{--ink:#142218;--sub:#526356;--line:#c6d1bf;--bg:#fafbf8;--card:#ffffff;--ok:#0f3d28;--ok-bg:#e2f1e8;--warn:#452d0b;--warn-bg:#f7eed8;--accent:#1b6b47;--accent-bg:#e7ede3;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;padding:32px 20px;font-variant-numeric:tabular-nums}
+.wrap{max-width:960px;margin:0 auto}
+.hero{background:#124d33;color:#ffffff;border-radius:10px;padding:32px 36px;margin-bottom:24px}
+.hero h1{font-size:26px;font-weight:600}
+.hero .meta{color:#d2e7dc;font-size:13px;margin-top:8px;font-family:var(--mono)}
+.hero .one-liner{margin-top:16px;font-size:15px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);padding:12px 16px;border-radius:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px 28px;margin-bottom:20px}
+h2{font-size:20px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h2 .num{color:var(--accent);font-family:var(--mono);margin-right:8px}
+h3{font-size:16px;margin:18px 0 8px;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #dce3d7;vertical-align:top}
+th{background:#f2f5ef;font-weight:600;font-size:12px;color:var(--sub);white-space:nowrap}
+tr:hover td{background:var(--bg)}
+.badge{display:inline-block;padding:2px 9px;border-radius:5px;font-size:12px;font-weight:600}
+.b-ok{background:var(--ok-bg);color:var(--ok)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-tier{background:var(--accent-bg);color:var(--ink);font-family:var(--mono)}
+ul,ol{padding-left:20px;font-size:14px}
+li{margin-bottom:6px}
+code{font-family:var(--mono);background:#f2f5ef;border:1px solid #dce3d7;padding:1px 6px;border-radius:4px;font-size:12.5px;color:var(--accent)}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{background:#f2f5ef;border:1px solid var(--line);border-radius:8px;padding:14px}
+.kpi .v{font-size:26px;font-weight:600;color:var(--accent);font-family:var(--mono)}
+.kpi .l{font-size:12px;color:var(--sub);margin-top:4px}
+.risk li{padding:4px 0;list-style:disc}
+.footer{text-align:center;color:var(--sub);font-size:12px;margin-top:24px;font-family:var(--mono)}
+.tag{display:inline-block;background:var(--accent-bg);color:var(--ink);border-radius:4px;padding:2px 8px;font-size:12px;margin:2px 4px 2px 0;font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="hero">
+  <h1>Shopify 项目成果总结</h1>
+  <div class="meta">报告日期 2026-11-05 · 项目代号 Shopify（ABI 智能化独立站 / Sage_hub 子项目）</div>
+  <div class="one-liner">把一个「Shopify 从 0 到 1 自动化运营」的导航知识体系，演进为可运行的多智能体控制台（MAS）。首个落地岗位是 Listing 上架，交付边界「Agent 只能造 DRAFT，人点发布」。</div>
+</div>
+
+<div class="card">
+<h2><span class="num">01</span>当日交付面（0 提交）</h2>
+<div class="kpi-row">
+  <div class="kpi"><div class="v">0</div><div class="l">当日提交</div></div>
+  <div class="kpi"><div class="v">a7e11b2</div><div class="l">HEAD（11-04 03:18）</div></div>
+  <div class="kpi"><div class="v">41</div><div class="l">全仓提交总数</div></div>
+  <div class="kpi"><div class="v">0/0</div><div class="l">ahead / behind</div></div>
+  <div class="kpi"><div class="v">2</div><div class="l">工作区未跟踪文件</div></div>
+</div>
+<p style="font-size:14px;color:var(--sub)">2026-11-05 无新提交，被 git 跟踪的文件改动为 0 个。当日工作是现状复检与报告重生成，不含代码变更。工作区的 2 行全部是未跟踪的 11-04 报告文件。</p>
+<h3>当前最新交付（2026-11-04 四个提交）</h3>
+<table>
+<thead><tr><th>提交</th><th>主题</th><th>文件</th><th>增 / 删行</th></tr></thead>
+<tbody>
+<tr><td><code>a7e11b2</code></td><td>chore(deploy)：固定生产发布目标并保留隔离接入路径</td><td>15</td><td>+1434 / -9</td></tr>
+<tr><td><code>a61a754</code></td><td>refactor(site)：降低经营台的视觉噪声与跨视图操作成本</td><td>34</td><td>+8126 / -972</td></tr>
+<tr><td><code>e03f4ec</code></td><td>feat(kb)：固化经营闭环的输入、证据与授权边界</td><td>106</td><td>+8293 / -462</td></tr>
+<tr><td><code>9b365c0</code></td><td>feat(mas)：为岗位巡检与人工审批建立可追溯账本</td><td>28</td><td>+4347 / -582</td></tr>
+</tbody>
+</table>
+<p style="font-size:14px;color:var(--sub)">四提交合计 183 个文件条目，+22200 行，-2025 行，其中 11 个为二进制条目。聚合 diff <code>4fd3863..a7e11b2</code> 与逐提交求和一致。四提交 author 与 committer 时间完全相同（03:18:32），不能用于推断实际工作时刻。</p>
+</div>
+
+<div class="card">
+<h2><span class="num">02</span>总体进展总览</h2>
+<table>
+<thead><tr><th>维度</th><th>状态</th><th>关键数字</th></tr></thead>
+<tbody>
+<tr><td>知识库（kb/）</td><td><span class="badge b-warn">部分完成</span></td><td>14 个领域目录 / 73 篇领域正文 / 140 篇全量 / 795 chunk / 137 源文档</td></tr>
+<tr><td>MAS 控制面</td><td><span class="badge b-ok">已完成</span></td><td>5 个 Agent（1 T2 + 4 T0）/ 2431 行 Python / 84 条合规规则</td></tr>
+<tr><td>经营台前端</td><td><span class="badge b-ok">已完成</span></td><td><code>index.html</code> 551 行 / 9 个外链资源 / 真实 emoji 0</td></tr>
+<tr><td>生产发布</td><td><span class="badge b-warn">部分完成</span></td><td>脚本目标 <code>43.163.92.244:22222</code>；仓库缺该域 vhost</td></tr>
+<tr><td>隔离接入路径</td><td><span class="badge b-ok">已完成</span></td><td><code>shopify.aibobod.com</code> 静态站 + <code>social.sagegogo.com</code> 反代 8099</td></tr>
+<tr><td>14 天验收窗口</td><td><span class="badge b-warn">未开始</span></td><td>无 git tag / 无 <code>tests/</code> / 无 <code>scripts/state-proof.sh</code></td></tr>
+<tr><td>当日交付</td><td><span class="badge b-warn">无变更</span></td><td>0 提交 / 0 跟踪文件改动</td></tr>
+<tr><td>日报链路</td><td><span class="badge b-warn">失败</span></td><td>11-05 07:43 运行停在 <code>unrecognized_model</code>，无产物、无 <code>.stale</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="card">
+<h2><span class="num">03</span>核心成果明细</h2>
+
+<h3>3.1 MAS 多智能体控制台（src/mas/）</h3>
+<p style="font-size:14px;color:var(--sub);margin-bottom:8px">规模：非测试 Python 文件 25 个，2431 行。分模块 <code>review</code> 732、<code>core</code> 495、<code>site</code> 266、<code>seo</code> 261、<code>inspector</code> 257、<code>dedup</code> 235、<code>listing_mcp</code> 62、顶层 123。加两个 <code>test_*.py</code> 后为 27 个文件。</p>
+<table>
+<thead><tr><th>Agent</th><th>职责</th><th>风险级</th><th>入口</th></tr></thead>
+<tbody>
+<tr><td><code>listing</code></td><td>商品资料包 → Shopify DRAFT 商品</td><td><span class="badge b-tier">T2</span></td><td>MCP server</td></tr>
+<tr><td><code>inspector</code></td><td>已建商品结构审计</td><td><span class="badge b-tier">T0</span></td><td>CLI runner</td></tr>
+<tr><td><code>seo</code></td><td>可发现性审计（meta、handle、关键词布局）</td><td><span class="badge b-tier">T0</span></td><td>CLI runner</td></tr>
+<tr><td><code>dedup</code></td><td>重复商品识别，按证据强度分级</td><td><span class="badge b-tier">T0</span></td><td>CLI runner</td></tr>
+<tr><td><code>site_ready</code></td><td>建站就绪度缺口审计</td><td><span class="badge b-tier">T0</span></td><td>CLI runner</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>写入边界：</strong>MCP 工具面固定 3 个，<code>create_draft_product</code>（server.py:29-30）、<code>get_product</code>（:39-40）、<code>list_products</code>（:45-46）。只有 <code>listing</code> 是 MCP server，其余 4 个是 CLI runner。</li>
+<li><strong>DRAFT 硬编码：</strong><code>core/draft.py:69</code>。<code>DraftProductInput</code>（<code>core/models.py:32-45</code>）10 个字段，无 <code>status</code>。写后读回由 <code>_assert_draft</code> 校验（<code>draft.py:228-244</code>），状态不符抛错。</li>
+<li><strong>账本与归因：</strong><code>ledger.py:42-45</code> 有 <code>log_failure()</code>；<code>store.py:22-36</code> 的 <code>resolve_producing_agent</code> 先按 <code>task_id</code>、再按 <code>product_id</code> 反查，查不到写 <code>unattributed</code>。</li>
+<li><strong>合规规则：</strong><code>rules.json</code> 84 条，hard 39（H01-H39）、soft 45（S01-S45），id 全唯一，两桶无交集。lock 校验 84/84 一致。</li>
+<li><strong>容器硬化：</strong>非 root（Dockerfile:28/31）、<code>read_only</code>（compose:26）、<code>cap_drop ALL</code>（:29-30）、<code>no-new-privileges</code>（:31-32）、仅绑 <code>127.0.0.1:8099</code>（:34-35）、独立网络（:37-39）。compose 未显式写 <code>user:</code>，运行身份依赖镜像。</li>
+</ul>
+<p style="font-size:13px;color:var(--sub)">审批台 <code>review/app.py</code> 是手写 if 链路由，共 9 个 GET 与 1 个 POST：<code>/</code> 210、<code>/api/queue</code> 217、<code>/api/history</code> 223、<code>/api/agents</code> 227、<code>/api/audit</code> 233、<code>/api/seo</code> 247、<code>/api/dedup</code> 261、<code>/api/site</code> 274、<code>/api/health</code> 285、<code>POST /api/decide</code> 292。</p>
+
+<h3>3.2 知识库体系（kb/）</h3>
+<table>
+<thead><tr><th>位置</th><th>篇数</th><th>位置</th><th>篇数</th></tr></thead>
+<tbody>
+<tr><td><code>kb</code> 根目录</td><td>6</td><td><code>_meta</code></td><td>4</td></tr>
+<tr><td>14 个编号领域目录</td><td>73</td><td><code>_rag</code></td><td>3</td></tr>
+<tr><td><code>_sources</code></td><td>32</td><td><code>site</code></td><td>2</td></tr>
+<tr><td><code>marketplace</code></td><td>10</td><td><code>_diagrams</code></td><td>1</td></tr>
+<tr><td><code>skills</code></td><td>8</td><td><code>_kg</code></td><td>1</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>领域分布：</strong>00 战略 2、01 选品 3、02 建站 5、03 上架 3、04 内容 2、05 营销 4、06 CRO 3、07 归因 3、08 履约 2、09 客户 2、10 自动化 19、90 AI 能力地图 18、91 合规 4、92 组织 3。</li>
+<li><strong>RAG 索引：</strong><code>chunks.jsonl</code> 795 行，137 个不同 <code>source_file</code>。137 等于 140 减 <code>_rag</code> 下 3 篇，覆盖全部非 <code>_rag</code> 文档，无 0-chunk 文档。<code>manifest.json</code> 声明 <code>index_version=2</code>、<code>embedder=lsa</code>、<code>store=numpy</code>、<code>chunks=795</code>，与切块文件一致。</li>
+<li><strong>切块质量：</strong>262 条 <code>sources</code> 为空数组，198 条 <code>stage</code> 为空串，字段本身不缺失。<code>_sources</code> 下 32 篇贡献 107 个 chunk。</li>
+<li><strong>构建防护（仍缺）：</strong><code>build_rag.py:57-59</code> 只跳过 <code>/_rag/</code>，不排除 <code>archive/</code> 与 <code>(1)</code> 副本。当前两者都不存在，重跑仍是 137 docs / 795 chunks，逐条相等，尚未产生脏数据。</li>
+<li><strong>页面数字不符：</strong><code>index.html:404</code> 写「检索 1590 个知识块」，实际 795，虚报 2 倍，全文件无 795。</li>
+<li><strong>技能资产 7 个：</strong>
+<span class="tag">shopify-store-scaffold</span><span class="tag">shopify-hydrogen-scaffold</span><span class="tag">shopify-bulk-listing</span><span class="tag">shopify-cro-function</span><span class="tag">shopify-fulfillment-ops</span><span class="tag">shopify-ucp-onboarding</span><span class="tag">kb-rag-query</span>
+两处各 7 个 <code>SKILL.md</code>，同名 7 组 <code>shasum</code> 全部相同。</li>
+</ul>
+
+<h3>3.3 经营台前端（kb/site/）</h3>
+<table>
+<thead><tr><th>资源</th><th>行数</th><th>资源</th><th>行数</th></tr></thead>
+<tbody>
+<tr><td><code>index.html</code></td><td>551 行 / 27,886 字节</td><td><code>app.js</code></td><td>1026</td></tr>
+<tr><td><code>tokens.css</code></td><td>123</td><td><code>assets.js</code></td><td>195</td></tr>
+<tr><td><code>app.css</code></td><td>595</td><td><code>install.js</code></td><td>93</td></tr>
+<tr><td><code>shell.css</code></td><td>108</td><td><code>shell.js</code></td><td>98</td></tr>
+<tr><td><code>assets.css</code></td><td>108</td><td><code>kb_data.js</code></td><td>1 行 / 1,271,734 字节</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>侧栏与视图：</strong>19 个 <code>.sb-item</code>，4 个分组，19 个 <code>.view[data-view]</code>。视图与导航项的 <code>data-view</code> 集合相同、顺序不同，全部静态写在 <code>index.html</code>。</li>
+<li><strong>设计体系：</strong><code>--accent #1b6b47</code>（tokens.css:25），<code>--shadow-sm: none</code>（:93），六阶绿色节点从 <code>#14593b</code> 到 <code>#2b4233</code>。三个 CSS 文件真实 HEX 字面量均为 0，颜色全部来自 <code>tokens.css</code>（63 个 HEX）。</li>
+<li><strong>阴影：</strong><code>box-shadow</code> 6 处，<code>drop-shadow</code> 0 处。3 处控件内嵌色条，1 处分段按钮微投影，2 处浮层。静态卡片零外阴影。</li>
+<li><strong>零 Emoji：</strong>真实 emoji 计数 0。宽口径命中 724 个，全部是箭头（722 个 U+2192 RIGHTWARDS ARROW、2 个 U+2194 LEFT RIGHT ARROW）。严格口径 7 个（3 个 U+25B6 BLACK RIGHT-POINTING TRIANGLE、2 个 U+2194、2 个 U+2122 TRADE MARK SIGN），全在数据文件中，UI 为 0。正控 6 个已知符号全命中。</li>
+<li><strong>响应式：</strong><code>shell.css:98-108</code> 为唯一媒体查询，≤900px 侧栏抽屉化并启遮罩。</li>
+<li><strong>数据链路：</strong><code>kb_data.js</code> 为构建时静态快照。<code>mas_snapshot.json</code> 的 <code>generated_at</code> 为 <code>2026-10-31T04:51:01Z</code>，<code>counts</code> 为 <code>{products:54, agents:5, decisions:3, blocked:2}</code>，是 5 天前的数据。</li>
+</ul>
+
+<h3>3.4 生产发布与隔离接入（deploy/）</h3>
+<table>
+<thead><tr><th>变量</th><th>运行时默认值</th><th>行号</th><th>help 文案</th></tr></thead>
+<tbody>
+<tr><td><code>HOST</code></td><td><code>43.163.92.244</code></td><td>4</td><td>仍写 <code>101.34.52.232</code>（:29）</td></tr>
+<tr><td><code>PORT</code></td><td><code>22222</code></td><td>5</td><td>未列入 usage，仅 :65 解析</td></tr>
+<tr><td><code>DOMAIN</code></td><td><code>https://platform-shopify.luteos.com</code></td><td>7</td><td>仍写 <code>platform.shopify.lute-tlz-dddd.top</code>（:31）</td></tr>
+<tr><td><code>REMOTE_ROOT</code></td><td><code>/opt/shopify-kb</code></td><td>8</td><td>一致</td></tr>
+<tr><td><code>SSH_KEY</code></td><td><code>zhoujian_pachong.pem</code></td><td>10</td><td>仍写 <code>ai_video.pem</code>（:33）</td></tr>
+<tr><td><code>MIN_PASS_RATE</code></td><td><code>1.0</code></td><td>11</td><td>一致</td></tr>
+</tbody>
+</table>
+<p style="font-size:14px;color:var(--sub);margin-bottom:8px">照 help 抄参数会拿到旧目标。<code>--help</code> 未实际执行，命令被权限分类器拒绝，改为静态读取 usage 段。</p>
+<ul>
+<li><strong>发布流程：</strong>生成 <code>RELEASE</code>（:96）→ <code>release_dir</code>（:168-169）→ 共享 <code>.env</code> 软链（:170-171）→ 写 manifest 与状态（:174-200）→ 校验 compose（:202-207）→ 切 <code>current</code>（:209）→ <code>up -d --build</code>（:211-215）→ 健康轮询 24×5 秒（:217-228）。</li>
+<li><strong>顺序风险：</strong>先切软链后起服务。新容器 healthy 之前，新静态内容已对外可见；容器若启动失败，静态是新版、API 仍旧进程。</li>
+<li><strong>门禁：</strong><code>MIN_PASS_RATE=1.0</code>，<code>build_rag</code> 与 <code>build_site_data</code>（:105），索引构建与 eval（:107），5 个 JS 的 <code>node --check</code>（:109-110），工作区干净断言（:118-127）。</li>
+<li><strong>发布后校验：</strong>远端 3 文件 SHA（:262-265）、<code>/api/health</code> 四字段（:275-278）、<code>/api/deploy-status</code> 九字段（:286-295）、公网两文件 SHA（:297-300）、Playwright 检查 <code>/#/config</code> 与 390×844 无横向溢出（:304-312）。</li>
+<li><strong>隔离接入：</strong><code>shopify.aibobod.com.conf</code>（76 行）静态站，<code>root /opt/shopify-kb/current</code>（:43），4 个安全头（:72-75）。<code>social.sagegogo.com.conf</code>（79 行）反代 <code>127.0.0.1:8099</code>（:60），basic auth（:51-52）、10r/s 限速（:55、:58）、1 MB 上限（:42）、<code>/api/health</code> 免认证（:75-77）。</li>
+<li><strong>本轮新发现的配置错误：</strong><code>social.sagegogo.com.conf:55</code> 把 <code>limit_req_zone</code> 写在 <code>server</code> 块内，该指令只允许 <code>http</code> 上下文，<code>nginx -t</code> 会报错。证书脚本 <code>:64/67/68</code> 在 <code>location</code> 内用 <code>add_header</code>，会丢弃 server 级安全头继承。</li>
+<li><strong>vhost 缺口：</strong><code>platform-shopify.luteos.com</code> 在仓库 0 个 <code>.conf</code>；<code>00-default-deny.conf</code> 全仓库不存在。</li>
+</ul>
+<table>
+<thead><tr><th>旧值</th><th>命中</th><th>新值</th><th>命中</th></tr></thead>
+<tbody>
+<tr><td><code>platform.shopify.lute-tlz-dddd.top</code></td><td>93 行 / 34 文件</td><td><code>platform-shopify.luteos.com</code></td><td>10 行 / 4 文件</td></tr>
+<tr><td><code>101.34.52.232</code></td><td>37 行 / 14 文件</td><td><code>43.163.92.244</code></td><td>8 行 / 4 文件</td></tr>
+<tr><td><code>ai_video.pem</code></td><td>10 行 / 7 文件</td><td>新密钥文件实测存在</td><td>—</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--sub)">新值在代码资产中只有部署脚本一处，其余命中在 <code>reports/</code>。<code>chunks.jsonl</code>、<code>index_store/meta.json</code>、<code>kb_data.js</code>、<code>部署SOP.md</code> 仍含旧域名，这些文件会被 rsync 发布到线上，即线上文档仍在教用户连旧主机。</p>
+
+<h3>3.5 文档资产（docs/ / drafts/ / archive/）</h3>
+<ul>
+<li><strong>docs/ 规模：</strong>9 篇 Markdown。<code>architecture</code> 2、<code>deployment</code> 3、<code>knowledge</code> 2、<code>product</code> 1、<code>superpowers</code> 1。元信息 <code>stable</code> 5、<code>review</code> 1、<code>implemented</code> 2、缺失 1，其中 3 篇不合规。</li>
+<li><strong>周复盘：</strong><code>weekly-retro-20261102.md</code>（296 行）从 92 个候选中经对抗验证保留 6 个坑点：P1 归因全同、P2 失败不落账、P3 安全头静默丢失、P4 本地当生产、P5 P0 只在文档、P6 口径未编码。</li>
+<li><strong>Listing v1.1 准入闸门：</strong><code>next-agent-listing-v11-intake-gate-stable.md</code>（288 行），<code>:279</code> 声明阶段 0/1/2 均未执行。</li>
+<li><strong>架构全景五件套：</strong>spec 10,762 / html 46,775 / mmd 4,893 / png 934,647 / md 8,914 字节。</li>
+<li><strong>页面重构方案：</strong><code>product-plan-impeccable-page-refactor-stable.md</code>（492 行），4 个 Phase。</li>
+<li><strong>drafts/：</strong>41 文件（28 md、12 png、1 py），全部已跟踪。仍被引用的是 <code>mas-listing-agent-contract-draft-20261029.md</code> 与 <code>claim-rewrite-20261031.py</code>；<code>loop-a</code> 至 <code>loop-m</code> 属历史产物。</li>
+<li><strong>archive/：</strong>325 文件。其中 <code>20261103_dups/</code> 322 个，文件名全含 <code>(1)</code>，349 MB。有效归档条目只有 2 个。</li>
+<li><strong>根目录：</strong>13 个一级条目，含成对的 RSA 私钥；缺 <code>README.md</code>、<code>CLAUDE.md</code>、<code>sql/</code>、<code>configs/</code>、<code>tests/</code>、<code>assets/</code>。</li>
+</ul>
+</div>
+
+<div class="card">
+<h2><span class="num">04</span>质量与验证证据</h2>
+<table>
+<thead><tr><th>验证项</th><th>方法</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>账本归因</td><td><code>test_attribution.py</code></td><td><span class="badge b-ok">8/8 PASS</span>3.9.6 与 3.12 均可跑</td></tr>
+<tr><td>Listing MCP 契约</td><td><code>test_contract.py</code>（3.12）</td><td><span class="badge b-ok">8/8 PASS</span></td></tr>
+<tr><td>规则与 lock</td><td><code>rules_migrate.py --check</code></td><td><span class="badge b-ok">84/84 一致</span>指纹全等</td></tr>
+<tr><td>工具面恰好 3 个</td><td>装饰器计数加运行时 <code>list_tools()</code></td><td><span class="badge b-ok">3 个</span>集合一致</td></tr>
+<tr><td>DRAFT 边界</td><td><code>pydantic.model_fields</code></td><td><span class="badge b-ok">10 字段</span>无 <code>status</code></td></tr>
+<tr><td>站点真实 emoji</td><td>宽口径正则加正控</td><td><span class="badge b-ok">0</span>724 命中全为箭头</td></tr>
+<tr><td>森林绿 token 收敛</td><td>三文件 HEX 计数</td><td><span class="badge b-ok">0 / 0 / 0</span></td></tr>
+<tr><td>静态卡片零外阴影</td><td><code>grep box-shadow</code></td><td><span class="badge b-ok">仅控件与浮层</span><code>drop-shadow</code> 0</td></tr>
+<tr><td>视图完整性</td><td>视图与导航项计数</td><td><span class="badge b-ok">19 / 19</span>4 组，集合一致</td></tr>
+<tr><td>chunk 数一致</td><td><code>wc -l</code> 加 manifest</td><td><span class="badge b-ok">795 / 795</span></td></tr>
+<tr><td>切分可复现</td><td>只读复刻构建逻辑</td><td><span class="badge b-ok">逐条 JSON 相等</span></td></tr>
+<tr><td>私钥未入库</td><td><code>git ls-files</code> 加 <code>check-ignore</code></td><td><span class="badge b-ok">未被跟踪</span>均被忽略</td></tr>
+<tr><td><code>kb_baseline.py --check</code></td><td>实际运行</td><td><span class="badge b-warn">FAIL</span>退出码 1，副本数 0 不在白名单</td></tr>
+</tbody>
+</table>
+<h3>未验证 / 失败 / 未确认</h3>
+<ul>
+<li><strong>未验证：</strong>生产服务器未连接（软链、健康、TLS、DNS）；容器未实际 build；浏览器运行时未实测；<code>--help</code> 未执行；luteos 域的服务器端 vhost 未验证；Shopify 真实数据未请求；计划中的页面高度与 warn 数未复跑。</li>
+<li><strong>失败：</strong><code>kb_baseline.py</code> 白名单只允许副本数 2 或 330（:138），实际 0，门禁被自己的清理动作打破；<code>STRUCTURAL</code>（:23-28）是死配置；默认 <code>python3</code> 3.9.6 无 <code>pydantic</code>/<code>mcp</code>，<code>test_contract.py</code> 在此解释器下报 <code>ModuleNotFoundError</code>；11-05 07:43 日报运行未完成，无产物、无 <code>.stale</code>。</li>
+<li><strong>未确认：</strong><code>mas_snapshot.json</code> 线上时点；历史「178 篇」口径来源；<code>20261103_dups/</code> 是否完整覆盖被清理的 345 个副本；根目录两把私钥是否仍在使用。</li>
+</ul>
+</div>
+
+<div class="card">
+<h2><span class="num">05</span>风险复检（11-04 报告 12 项）</h2>
+<table>
+<thead><tr><th>编号</th><th>风险项</th><th>现状</th><th>证据</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>14 天验收窗口载体</td><td><span class="badge b-warn">仍在</span></td><td><code>git tag</code> 0 个；<code>tests/</code> 与 <code>state-proof.sh</code> 均 NOT_FOUND</td></tr>
+<tr><td>2</td><td>返工率口径未编码</td><td><span class="badge b-warn">仍在</span></td><td><code>status.py:65-66</code> 仍为 <code>rejected/decided_total</code></td></tr>
+<tr><td>3</td><td>审批 attestation 未强制</td><td><span class="badge b-warn">仍在</span></td><td><code>app.py:379</code> 缺字段返回 200</td></tr>
+<tr><td>4</td><td>KB 构建防护未加</td><td><span class="badge b-warn">仍在</span></td><td><code>build_rag.py:57-59</code> 只排除 <code>/_rag/</code>；当前无脏数据</td></tr>
+<tr><td>5</td><td>页面 chunk 数与索引不符</td><td><span class="badge b-warn">仍在</span></td><td><code>index.html:404</code> 写 1590，实际 795</td></tr>
+<tr><td>6</td><td>部署目标漂移</td><td><span class="badge b-warn">部分</span></td><td>运行时默认值已改；help 与 3 份文档仍旧</td></tr>
+<tr><td>7</td><td>注册表与代码口径不一致</td><td><span class="badge b-warn">仍在</span></td><td>24 vs 17；8 vs 11/14；4 vs 2；83 vs 84</td></tr>
+<tr><td>8</td><td>ICP 备案未过</td><td><span class="badge b-warn">仍在</span></td><td>三处文本仍写未过</td></tr>
+<tr><td>9</td><td>审批台三 Tab 合并</td><td><span class="badge b-warn">仍在</span></td><td>无 <code>role="tab"</code>，三块纵向堆叠</td></tr>
+<tr><td>10</td><td><code>.kiro/plan</code> 三文件滞后</td><td><span class="badge b-warn">仍在</span></td><td>正文止于 2026-07-01 至 07-09</td></tr>
+<tr><td>11</td><td><code>docs/</code> 元信息不合规</td><td><span class="badge b-warn">仍在</span></td><td>9 篇中 3 篇</td></tr>
+<tr><td>12</td><td>根目录私钥重复</td><td><span class="badge b-warn">仍在</span></td><td>两文件 SHA-256 相同</td></tr>
+</tbody>
+</table>
+<p style="font-size:14px;color:var(--sub)">11 项仍在，1 项部分修复，0 项已修。两处口径修正：其一，11-04 报告称重跑会得 274 docs / 1590 chunks，今日实测 <code>(1)</code> 与 <code>archive/</code> 均已不存在，重跑仍是 137 docs / 795 chunks 且逐条相等，防护仍缺但不会产出脏数据。其二，契约测试是 8 个不是 3 个，Python 3.12 下 8/8 PASS。</p>
+</div>
+
+<div class="card">
+<h2><span class="num">06</span>尚未完成与风险敞口</h2>
+<ul class="risk">
+<li><strong>14 天验收窗口未启动</strong>：无 tag、无 <code>tests/</code>、无 <code>state-proof.sh</code>、<code>rules.json</code> 未冻结，开窗前提不具备。</li>
+<li><strong>返工率口径仍未编码</strong>：同一账本仍可得 33.3% 或 1.4% 两个结论。</li>
+<li><strong>审批 attestation 未强制</strong>：缺字段返回 200，任意 truthy 值原样落账。</li>
+<li><strong>页面虚报 2 倍</strong>：<code>index.html:404</code> 的 1590 直接对外可见。</li>
+<li><strong><code>kb_baseline.py --check</code> 恒失败</strong>：门禁被清理动作打破，不能接入检查链路。</li>
+<li><strong>部署 help 与文档误导</strong>：照 help 抄参数会拿到旧主机。</li>
+<li><strong>目标域无 vhost</strong>：luteos 域在仓库无配置，发布后校验依赖未验证的服务器状态。</li>
+<li><strong>默认拒绝规则缺失</strong>：<code>00-default-deny.conf</code> 全仓库不存在。</li>
+<li><strong>发布顺序倒置</strong>：软链先切、容器后起，存在静态早于 API 生效的窗口。</li>
+<li><strong>两处 nginx 配置错误</strong>：<code>limit_req_zone</code> 上下文非法；证书脚本丢安全头。</li>
+<li><strong>生成物含旧域名</strong>：4 个会被发布的文件仍指旧主机。</li>
+<li><strong><code>STRUCTURAL</code> 死配置</strong>：基线脚本两套白名单，改错一套不报错。</li>
+<li><strong>日报链路今日再次中断</strong>：07:43 运行停在 <code>unrecognized_model</code>，无产物，<code>.stale</code> 无消费者。</li>
+<li><strong>根目录私钥</strong>：两把相同 RSA 私钥明文在仓库根，仅靠 <code>.gitignore</code> 拦提交。</li>
+<li><strong>ICP 备案未过</strong>：<code>80/443</code> 被边缘拦截，只能走 SSH 隧道或内网反代。</li>
+<li><strong>注册表口径漂移 4 处</strong>：前端、架构文档与快照复制了同一套失真数字。</li>
+</ul>
+</div>
+
+<div class="card">
+<h2><span class="num">07</span>下一阶段优先级（建议）</h2>
+<ol>
+<li>补 <strong><code>tests/</code> 与 <code>scripts/state-proof.sh</code></strong>，让必需检查可执行，再谈开窗。</li>
+<li>把<strong>返工率写成单一 <code>compute</code> 函数</strong>，带 14 天窗口、<code>run_kind</code>、按 <code>producing_agent</code> 归因，无样本返回 <code>None</code>。</li>
+<li>给审批加 <strong>attestation 强制</strong>，缺字段返回 400，决策记录写 <code>rules_sha256</code> 与 <code>queue_position</code>。</li>
+<li>修 <strong><code>index.html:404</code> 的 1590</strong>，改为从 <code>kb_data.js</code> 读实际值，不写死。</li>
+<li>修 <strong><code>kb_baseline.py</code> 白名单</strong>，改成区间断言，当前正确值是副本数 <code>== 0</code>，并删除死掉的 <code>STRUCTURAL</code>。</li>
+<li>加一行 <strong>KB 构建 guard</strong>，在 <code>build_rag.py</code> 与 <code>build_site_data.py</code> 排除 <code>(1)</code> 与 <code>archive/</code>。</li>
+<li><strong>统一部署目标真源</strong>：删 help 旧默认值，补 <code>--port</code> 说明，补 luteos 域 vhost 与 <code>00-default-deny.conf</code>，同步 3 份部署文档。</li>
+<li><strong>修两处 nginx 错误</strong>：<code>limit_req_zone</code> 提到 <code>http</code> 上下文，证书脚本改用 <code>expires</code>。</li>
+<li><strong>调换发布顺序</strong>：先健康检查新容器再切 <code>current</code>。</li>
+<li><strong>给日报加消费者</strong>：断言 <code>reports/*.stale</code> 不存在，并断言当日产物存在，失败非零退出。</li>
+<li><strong>移走根目录私钥</strong>：先确认是否仍在使用，再移出仓库。</li>
+<li><strong>落地 Listing v1.1 创建前准入闸门</strong>，把 precheck 前移到 <code>create_draft_product</code> 之前。</li>
+<li><strong>推进 ICP 备案</strong>，解锁 <code>80/443</code>。</li>
+</ol>
+</div>
+
+<div class="card">
+<h2><span class="num">08</span>待确认</h2>
+<ul>
+<li>未确认：线上 <code>mas_snapshot.json</code> 的数据时点 — 读服务器文件或重跑 <code>build_mas_snapshot.py</code>。</li>
+<li>未确认：<code>platform-shopify.luteos.com</code> 的 vhost 与证书是否已在服务器上 — 需读 <code>/etc/nginx/sites-enabled/</code>。</li>
+<li>未确认：<code>archive/snapshots/20261103_dups/</code> 是否完整覆盖被清理的副本 — 按 <code>sha256</code> 对账。</li>
+<li>未确认：根目录两把私钥是否仍在使用 — 问所有者，不读内容。</li>
+<li>未确认：11-05 日报进程（PID 16364）最终结果 — 待其退出后看 <code>reports/.daily-report.log</code>。</li>
+<li>待决定：先补测试与 <code>state-proof.sh</code> 后立即开窗，还是先做完 P0 修复再开窗。</li>
+</ul>
+</div>
+
+<div class="footer">Shopify 项目成果总结 · 2026-11-05 · 数字由当日实测命令生成，经 4 路独立复核 · 证据来源：git 记录 / src/mas / kb / docs / deploy</div>
+
+</div>
+</body>
+</html>
