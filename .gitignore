@@ -41,3 +41,4 @@ tmp/
 *(1)*
 inbox/
 reports/.*
+*.baiduyun.uploading.cfg

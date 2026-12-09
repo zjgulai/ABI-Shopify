@@ -9,6 +9,15 @@
 <link rel="stylesheet" href="app.css"/>
 <link rel="stylesheet" href="shell.css"/>
 <link rel="stylesheet" href="assets.css"/>
+<link rel="stylesheet" href="ui.css"/>
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('abi-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <div class="shell">
@@ -56,7 +65,13 @@
         <button class="menu-btn" type="button" aria-label="打开导航" onclick="toggleSidebar()">≡</button>
         <div class="crumb" id="crumb">经营与增长 / 总览</div>
       </div>
-      <div class="boundary-bar">安全边界：公网只读快照 · 不存密钥 · 写店铺必经人审</div>
+      <div class="topbar-right">
+        <div class="boundary-bar">安全边界：公网只读快照 · 不存密钥 · 写店铺必经人审</div>
+        <button class="cmdk-trigger" type="button" onclick="openCmdK()" aria-label="打开命令面板">
+          <span>搜索或跳转</span><kbd>⌘K</kbd>
+        </button>
+        <button class="theme-btn" type="button" id="themeBtn" onclick="toggleTheme()" aria-label="切换明暗主题" title="切换明暗主题">◐</button>
+      </div>
     </div>
     <div class="views">
       <!-- 01. 总览 -->
@@ -541,6 +556,25 @@ chmod 600 ~/.shopify-mas/env</pre>
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大预览" onclick="this.style.display='none'">
   <img id="lbimg" src="assets/panorama-all-products.png" alt="架构图放大预览"/>
 </div>
+
+<!-- 命令面板（⌘K）· Toast · 回到顶部 -->
+<div class="cmdk-scrim" id="cmdkScrim" hidden onclick="if(event.target.id==='cmdkScrim')closeCmdK()">
+  <div class="cmdk" role="dialog" aria-modal="true" aria-label="命令面板">
+    <div class="cmdk-input-row">
+      <svg class="cmdk-glyph" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 17 17" stroke-linecap="round"/></svg>
+      <input class="cmdk-input" id="cmdkInput" type="text" autocomplete="off" spellcheck="false" placeholder="跳转到视图、检索知识库、切换主题…" aria-label="命令面板输入"/>
+      <span class="cmdk-esc">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdkList" role="listbox" aria-label="命令结果"></div>
+    <div class="cmdk-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+      <span><kbd>↵</kbd>执行</span>
+      <span><kbd>ESC</kbd>关闭</span>
+    </div>
+  </div>
+</div>
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+<button class="to-top" id="toTop" type="button" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
 <script src="kb_data.js"></script>
 <script src="app.js"></script>
