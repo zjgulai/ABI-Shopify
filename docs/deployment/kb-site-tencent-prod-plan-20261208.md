@@ -196,6 +196,16 @@
 - `auth.staging.sagegogo.com` 续期修复：vhost 顶部补一个只做两件事的 `listen 80` 块——`location ^~ /.well-known/acme-challenge/ { root /var/www/html; }`（与其 renewal `webroot_map` 一致，未改 renewal 配置）与 `location / { return 301 https://... }`，明文端口不暴露应用。备份 `auth.staging.sagegogo.com.conf.pre-acme80-20261208T102636Z`。
 - 实测：ACME 路径返回 `404`（路径通、token 不存在，而非 444/403 被拦）；HTTP `301` → HTTPS；HTTPS `302` 正常；`certbot renew --dry-run --cert-name auth.staging.sagegogo.com` 输出 `Congratulations, all simulated renewals succeeded`。同机其余域名（shopify / ad / auth / workflow）与 80 端口 IP 兜底 `444` 均未受影响。
 
+### 9.9 图谱自环复核（2026-12-09，§9.6 告警的处置结论）
+
+- 背景：§9.6 登记的 4 条自环 `calls` 边本次逐一核对源码，结论为**全部属实**，非抽取误报，不改代码：
+  1. `kb/_build/build_site_data.py`（L4）`clean_no_emoji()`：对 list/dict 遍历清理的真递归。
+  2. `kb/tools/validate_ops_snapshot.py`（L104）`scan_sensitive()`：对 dict/list 递归扫描敏感键的真递归。
+  3. `kb/site/assets.js`（L39）`renderFilters()`：筛选按钮 `onclick` 回调内自引用重渲染（非无限递归，仅点击时触发）。
+  4. `kb/site/assets.js`（L65）`renderTable()`：「展开全部」按钮回调内自引用重渲染。
+- 处置：图谱健康检查对这些形态的自环提示属可预期现象；若后续想恢复告警信噪比，应在抽取/健康检查侧对「函数递归与事件回调自引用」做白名单，而非改业务代码。
+- 遗留建议不变：实体 ID 英文稳定性规范需在外部抽取工具侧固定英文实体名，本轮未实施。
+
 ## 10. 本次执行中新发现（需你处置，我未代改）
 
 1. **P0：`shopifymas` 的 Shopify Admin 凭据已失效。** `127.0.0.1:8099/api/queue`、`/api/agents` 返回 500，报文为 `Shopify HTTP 401: Invalid API key or access token`；`/api/history` 正常。因此 `build_mas_snapshot.py` 抓出的快照只有 307 B、计数全 0（留证于 `shared/mas_snapshot.empty-20261208T1452.json`）。我没有挂载空快照，而是挂载仓内 `2026-10-31T04:51:01Z` 那份（54 DRAFT 商品 / 5 Agent / 3 已决定 / 2 被阻断），页面底部自述该时间戳，不会把旧数据伪装成新数据。恢复实时数据需要你轮换 `/opt/shopify-mas/deploy/mas/secrets/mas_env` 里的 `shpat_` Token——凭据不经我手，也不入库。**2026-12-08 你已决策：不轮换**——快照继续用 2026-10-31 归档份，实时数据恢复搁置，待你自行处置凭据后再续。
