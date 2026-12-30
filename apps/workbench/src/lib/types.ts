@@ -1098,3 +1098,135 @@ export interface SopSearchResponse {
   featured_basis_cards?: Array<Record<string, unknown>>;
   basis_summary?: SopBasisSummary;
 }
+
+/* ---------- Screen 14: Strategy, Pricing & Media Factory ---------- */
+
+export interface StrategyMediaContext {
+  tenant_id: string;
+  store_id: string;
+  currency_code: string;
+  currency_symbol: string;
+  display_name: string;
+}
+
+export interface StrategyMediaHeroProduct {
+  sku: string;
+  product_name: string;
+  entity_gid: string;
+  target_status: "DRAFT";
+  core_selling_point: string;
+  selling_point_converged: boolean;
+}
+
+export interface StrategyMediaDecisionCards {
+  opportunity_band_display: string;
+  opportunity_band_note: string;
+  breakeven_and_target_display: string;
+  breakeven_price: number;
+  target_price: number;
+  cm3_floor_pct: number;
+  media_pack_display: string;
+  media_pack_note: string;
+}
+
+export interface StrategyMediaPriceBand {
+  band_label: string;
+  min_price: number;
+  max_price: number;
+  competitor_count: number;
+  share_pct: number;
+  is_valley: boolean;
+  is_profitable: boolean;
+}
+
+export interface StrategyMediaValleyAnalysis {
+  sample_count: number;
+  top_band_share_pct: number;
+  hhi_index: number;
+  opportunity_band_label: string;
+  opportunity_band_min: number;
+  opportunity_band_max: number;
+  recommended_price: number;
+  bands: StrategyMediaPriceBand[];
+  summary: string;
+}
+
+export type SkuPricingRole = "MAIN" | "BUNDLE" | "GIFT" | "ACCESSORY";
+
+export interface StrategyMediaPricingRow {
+  role: SkuPricingRole;
+  role_label: string;
+  sku: string;
+  title: string;
+  cost_and_fulfillment_display: string;
+  breakeven_display: string;
+  target_price_display: string;
+  coupon_label: string;
+  after_coupon_price_display: string;
+  net_margin_pct: number;
+  net_margin_display: string;
+  below_floor: boolean;
+  status_label: string;
+}
+
+export interface StrategyMediaImageSlot {
+  slot: number;
+  title: string;
+  scene_label: string;
+  resolution: string;
+  border_purity_label: string;
+  passed: boolean;
+  status_label: string;
+}
+
+export interface StrategyMediaVideoSegment {
+  window_label: string;
+  stage_label: string;
+  script: string;
+  duration_sec: number;
+}
+
+export interface StrategyMediaShortVideo {
+  video_id: string;
+  title: string;
+  aspect_ratio: string;
+  total_duration_sec: number;
+  duration_label: string;
+  segments: StrategyMediaVideoSegment[];
+  compliance_passed: boolean;
+  status_label: string;
+}
+
+export interface CatalogStrategyMediaPayload {
+  context: StrategyMediaContext;
+  hero_product: StrategyMediaHeroProduct;
+  decision_cards: StrategyMediaDecisionCards;
+  valley_analysis: StrategyMediaValleyAnalysis;
+  pricing_matrix: StrategyMediaPricingRow[];
+  main_images: StrategyMediaImageSlot[];
+  short_videos: StrategyMediaShortVideo[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface StrategyMediaPackageDraftRequest {
+  sku?: string;
+  core_selling_point?: string;
+  selling_points?: string[];
+  target_price?: number;
+  coupon_discount_pct?: number;
+  video_durations_sec?: number[];
+  video_scripts?: string[];
+  actor_id?: string;
+}
+
+export interface StrategyMediaPackageDraftResponse {
+  status: "DRAFT_PROPOSAL_CREATED";
+  proposal_id: string;
+  proposal: ProposalRecord;
+  draft_status: "DRAFT";
+  message: string;
+  pending_count: number;
+  pending_l2_count: number;
+  strategy_media: CatalogStrategyMediaPayload;
+}

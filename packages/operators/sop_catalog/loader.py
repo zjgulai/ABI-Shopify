@@ -72,7 +72,7 @@ _KB_NODE_META: dict[str, _NodeMeta] = {
     "00": _NodeMeta("品牌定位与市场规划", "建站与上架", "op.sop_catalog.inventory", "/launchpad", "毛利底线与目标市场校验", 12),
     "01": _NodeMeta("选品测算与市场调研", "建站与上架", "op.finance_ops.guardrail", "/launchpad", "贡献毛利底线测算", 24),
     "02": _NodeMeta("独立站搭建与主题检查", "建站与上架", "op.launchpad_ops.wizard", "/launchpad", "主题模板与政策页校验", 18),
-    "03": _NodeMeta("商品上架与规格核对", "建站与上架", "op.compliance_ops.rule_gate", "/catalog", "资质与宣称准入校验", 96),
+    "03": _NodeMeta("商品上架与规格核对", "建站与上架", "op.compliance_ops.rule_gate", "/catalog", "FDA/CE 资质与宣称准入校验", 96),
     "04": _NodeMeta("商品图片与文案审核", "建站与上架", "op.visual_theme_ops.audit", "/catalog", "主图规格与排版检查", 64),
     "05": _NodeMeta("广告投放与站外引流", "转化与广告", "op.growth_inv_ops.profit_guard", "/growth", "广告净利与断货止损", 82),
     "06": _NodeMeta("结账体验与转化优化", "转化与广告", "op.launchpad_ops.wizard", "/launchpad", "模拟下单与折扣校验", 41),
@@ -81,7 +81,7 @@ _KB_NODE_META: dict[str, _NodeMeta] = {
     "09": _NodeMeta("老客复购与退货分析", "复盘与闭环", "op.retention_sub_ops.lifecycle", "/growth", "耗材召回与退货分流", 49),
     "10": _NodeMeta("自动巡检与流程串联", "复盘与闭环", "op.sop_catalog.inventory", "/routines", "全自动巡检与人工审批", 37),
     "90": _NodeMeta("工具清单与操作手册", "应急与安全", "op.sop_catalog.inventory", "/governance", "工具安全边界与只读检查", 19),
-    "91": _NodeMeta("合规红线与风险防控", "应急与安全", "op.compliance_ops.rule_gate", "/governance", "硬规则拦截与授权时效", 88),
+    "91": _NodeMeta("合规红线与风险防控", "应急与安全", "op.compliance_ops.rule_gate", "/governance", "FDA/CE 硬规则拦截与授权时效", 88),
     "92": _NodeMeta("团队分工与操作规范", "应急与安全", "op.sop_catalog.inventory", "/governance", "双人复核与撤回留痕", 27),
 }
 
@@ -318,10 +318,10 @@ _FEATURED_BASIS_CARDS: tuple[ComplianceBasisCard, ...] = (
         category="PLATFORM_REGULATION",
         category_label="平台与法规红线",
         title="欧盟含税标价与 VAT/IOSS 规则",
-        summary="欧盟站点结账前必须展示含税欧元价格，并配置 VAT/IOSS 税务抬头，避免清关滞留与买家拒付。",
+        summary="欧盟站点结账前必须展示含税欧元价格，并配置 VAT/IOSS 税务抬头，同时核验 CE 电气安全标识，避免清关滞留与买家拒付。",
         rule_count_note="欧盟含税标价与税务核对",
         markets=("EU",),
-        keywords=("EU", "VAT", "IOSS", "含税", "欧盟", "欧元", "清关"),
+        keywords=("EU", "VAT", "IOSS", "含税", "欧盟", "欧元", "清关", "CE", "220V"),
         version="v2.2",
         target_operator_id="op.launchpad_ops.wizard",
     ),
@@ -492,6 +492,18 @@ def search_sop_and_compliance_basis(
     if not isinstance(query, str):
         raise ContractViolationError("query must be a string")
     needle = query.strip().casefold()
+    short_ascii_pattern = (
+        re.compile(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])")
+        if needle and re.fullmatch(r"[a-z]{1,3}", needle)
+        else None
+    )
+
+    def _matches(haystack: str) -> bool:
+        if not needle:
+            return True
+        if short_ascii_pattern is not None:
+            return short_ascii_pattern.search(haystack) is not None
+        return needle in haystack
 
     normalized_group: str | None = None
     if group is not None:
@@ -525,7 +537,7 @@ def search_sop_and_compliance_basis(
                     " ".join(item.markdown_files),
                 )
             ).casefold()
-            if needle not in haystack:
+            if not _matches(haystack):
                 continue
         filtered_items.append(item.model_dump(mode="json"))
 
@@ -544,7 +556,7 @@ def search_sop_and_compliance_basis(
                     " ".join(card.keywords),
                 )
             ).casefold()
-            if needle not in card_haystack:
+            if not _matches(card_haystack):
                 continue
         filtered_cards.append(card.model_dump(mode="json"))
 

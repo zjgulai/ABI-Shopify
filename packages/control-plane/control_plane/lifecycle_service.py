@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import re
 import sys
 import threading
 import uuid
@@ -12,6 +13,7 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote
 
 from schemas.contracts import (
     AutonomyLevel,
@@ -850,9 +852,10 @@ class LifecycleService:
             ]
         else:
             prefix = market
+            fraud_prefix = "MC" if market == "US" else market
             fraud_orders = [
                 {
-                    "order_id": f"#{prefix}-98421",
+                    "order_id": f"#{fraud_prefix}-98421",
                     "shipping_country": market,
                     "card_issuer_country": "NG",
                     "device_attempt_count": 4,
@@ -860,7 +863,7 @@ class LifecycleService:
                     "billing_avs_mismatch": True,
                 },
                 {
-                    "order_id": f"#{prefix}-98422",
+                    "order_id": f"#{fraud_prefix}-98422",
                     "shipping_country": market,
                     "card_issuer_country": market,
                     "device_attempt_count": 1,
@@ -995,22 +998,35 @@ class LifecycleService:
             raise ContractRejectedError(
                 f"action must be one of {sorted(_VALID_ORDER_ACTIONS)}, got {action!r}"
             )
+        normalized_oid = unquote(order_id).strip() if isinstance(order_id, str) else ""
+        if normalized_oid and not normalized_oid.startswith("#") and re.fullmatch(r"[A-Za-z]{2,4}-\d+", normalized_oid):
+            normalized_oid = f"#{normalized_oid}"
+        if ctx.store_id == MOMCOZY_STORE_ID:
+            us_aliases = {
+                "#US-98421": "#MC-98421",
+                "#US-98422": "#MC-98422",
+            }
+            upper_oid = normalized_oid.upper()
+            if upper_oid in us_aliases:
+                normalized_oid = us_aliases[upper_oid]
+            elif upper_oid in {"#MC-98421", "#MC-98422"}:
+                normalized_oid = upper_oid
         overview = self.get_fulfillment_overview(ctx)
         if overview.get("is_empty"):
-            raise NotFoundError(f"Order '{order_id}' not found in active store context")
+            raise NotFoundError(f"Order '{normalized_oid}' not found in active store context")
         valid_ids = {s["order_id"] for s in overview["fraud"]["scores"]} | {
             b["order_id"] for b in overview["sla_breaches"]["breaches"]
         }
-        if order_id not in valid_ids:
-            raise NotFoundError(f"Order '{order_id}' not found in active store context")
+        if normalized_oid not in valid_ids:
+            raise NotFoundError(f"Order '{normalized_oid}' not found in active store context")
         record = {
-            "order_id": order_id,
+            "order_id": normalized_oid,
             "action": cleaned_action,
             "note": note.strip(),
             "updated_at": _BASE_TIME.isoformat(),
         }
         with self._lock:
-            self._order_actions.setdefault(self._store_key(ctx), {})[order_id] = record
+            self._order_actions.setdefault(self._store_key(ctx), {})[normalized_oid] = record
         return record
 
     def propose_clearance(

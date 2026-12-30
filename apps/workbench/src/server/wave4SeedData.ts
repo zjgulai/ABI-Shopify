@@ -402,7 +402,7 @@ export function createSeedPostLaunchItems(): PostLaunchTrackItem[] {
 export function createSeedFulfillmentItems(symbol: string): AbnormalOrderItem[] {
   return [
     {
-      object_id: "MC-98421",
+      object_id: "#MC-98421",
       object_kind: "ORDER",
       title: `订单 #MC-98421 (${symbol}1,280)`,
       subtitle: "高危拦截待复核",
@@ -622,7 +622,7 @@ export function createSeedFreshnessSources(): DataSourceFreshnessItem[] {
 export const SEED_SOP_LIBRARY: SopLibraryItem[] = [
   // 14 个核心阶段节点（00..10, 90..92）
   { sop_id: "SOP-00", code: "00", group_key: "setup", group_label: "建站与上架 (00–04)", title: "00 · 品牌定位与选品利润底线 SOP", bound_summary: "绑定开站向导第 1 步 · 净利底线 28%", action_label: "查看规则", kind: "NODE" },
-  { sop_id: "SOP-01", code: "01", group_key: "setup", group_label: "建站与上架 (00–04)", title: "01 · 新品多市场合规建档 SOP", bound_summary: "已绑定商品体检检查 · 近 30 天执行 42 次", action_label: "启动流程", kind: "NODE" },
+  { sop_id: "SOP-01", code: "01", group_key: "setup", group_label: "建站与上架 (00–04)", title: "01 · 新品多市场合规建档 SOP", bound_summary: "已绑定 FDA/CE 商品体检准入校验 · 近 30 天执行 42 次", action_label: "启动流程", kind: "NODE" },
   { sop_id: "SOP-02", code: "02", group_key: "setup", group_label: "建站与上架 (00–04)", title: "02 · 主题速度、插件与安全页配置 SOP", bound_summary: "绑定开站向导第 2 步 · 插件上限 6 个", action_label: "查看规则", kind: "NODE" },
   { sop_id: "SOP-03", code: "03", group_key: "setup", group_label: "建站与上架 (00–04)", title: "03 · 支付通道、运费与多国税率对齐 SOP", bound_summary: "已绑定每日 09:30 回款对账", action_label: "查看规则", kind: "NODE" },
   { sop_id: "SOP-04", code: "04", group_key: "setup", group_label: "建站与上架 (00–04)", title: "04 · 重复属性合并与标准类目映射 SOP", bound_summary: "支持一键预览与撤销", action_label: "查看规则", kind: "NODE" },
@@ -634,7 +634,7 @@ export const SEED_SOP_LIBRARY: SopLibraryItem[] = [
   { sop_id: "SOP-10", code: "10", group_key: "review", group_label: "复盘与闭环 (09–10 · A–M)", title: "10 · 差评回流改详情页闭环 SOP", bound_summary: "已绑定 7 天上线后自动复查", action_label: "查看规则", kind: "NODE" },
   { sop_id: "SOP-90", code: "90", group_key: "emergency", group_label: "应急与安全 (90–92)", title: "90 · 多店铺隔离与权限最小化 SOP", bound_summary: "强制开启 · 四站数据互不串店", action_label: "查看规则", kind: "NODE" },
   { sop_id: "SOP-91", code: "91", group_key: "emergency", group_label: "应急与安全 (90–92)", title: "91 · 大促前全链路结账压测与回滚 SOP", bound_summary: "上线前强制运行 · 保障大促零故障", action_label: "试跑一次", kind: "NODE" },
-  { sop_id: "SOP-92", code: "92", group_key: "emergency", group_label: "应急与安全 (90–92)", title: "92 · 高危欺诈单与异常改价熔断 SOP", bound_summary: "实时预警已启用", action_label: "查看规则", kind: "NODE" },
+  { sop_id: "SOP-92", code: "92", group_key: "emergency", group_label: "应急与安全 (90–92)", title: "92 · 高危欺诈单与异常改价熔断 SOP", bound_summary: "实时预警已启用 · 联动 FDA/CE 合规红线熔断", action_label: "查看规则", kind: "NODE" },
   // A–M 13 条执行闭环模板
   { sop_id: "LOOP-A", code: "A", group_key: "review", group_label: "复盘与闭环 (09–10 · A–M)", title: "A · 知识库问答实测验收流程", bound_summary: "验证真实问答来源与准确度", action_label: "查看规则", kind: "LOOP" },
   { sop_id: "LOOP-B", code: "B", group_key: "review", group_label: "复盘与闭环 (09–10 · A–M)", title: "B · 多源经营材料合规入库流程", bound_summary: "去除重复与敏感凭据后归档", action_label: "查看规则", kind: "LOOP" },

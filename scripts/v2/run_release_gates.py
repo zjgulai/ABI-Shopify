@@ -1,0 +1,1357 @@
+#!/usr/bin/env python3
+"""ABI-Shopify OS Wave 5 unified 5-gate release verifier (honest engines, JSON output)."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import atexit
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BASE_COMMIT = "a290909"
+WORKBENCH_ROOT = REPO_ROOT / "apps" / "workbench"
+APPS_ROOT = REPO_ROOT / "apps"
+PUBLIC_PORTAL_INDEX = APPS_ROOT / "public-portal" / "index.html"
+CONTROL_PLANE_ROOT = REPO_ROOT / "packages" / "control-plane"
+DEPLOY_V2_ROOT = REPO_ROOT / "deploy" / "v2"
+CMS_SCRIPT = DEPLOY_V2_ROOT / "publish_public_portal_cms.sh"
+MIGRATION_0001 = REPO_ROOT / "migrations" / "pg16" / "0001_core_control_plane.sql"
+MIGRATION_0002 = REPO_ROOT / "migrations" / "pg16" / "0002_wave2_control_plane_proposals_and_wal.sql"
+
+FROZEN_PATHSPECS = (
+    "src/mas",
+    "kb",
+    "graphify-out",
+    ":(glob)tests/test_*.py",
+    "AGENTS.md",
+    "README.md",
+    "migrations/pg16/0001_core_control_plane.sql",
+    "migrations/pg16/0002_wave2_control_plane_proposals_and_wal.sql",
+    "deploy/scripts",
+    "deploy/kb",
+    "deploy/mas",
+    "deploy/nginx",
+    "scripts/deploy_shopify_kb.sh",
+    "docs/deployment",
+)
+
+DUAL_PYTHONPATH = os.pathsep.join(
+    str(REPO_ROOT / p)
+    for p in (
+        ".",
+        "src",
+        "packages/control-plane",
+        "packages/operators",
+        "packages/sandbox",
+        "packages/orchestrator",
+        "packages/connectors",
+        "packages/mcp-gateway",
+    )
+)
+
+REQUIRED_RLS_TABLES = (
+    "tenants",
+    "brands",
+    "stores",
+    "ledger_mutations",
+    "waitpoints",
+    "policy_field_exceptions",
+    "audit_denominator_ledger",
+    "proposals",
+    "proposal_review_notes",
+)
+
+SEVEN_ROUTES = (
+    "/cockpit",
+    "/approvals",
+    "/catalog",
+    "/growth",
+    "/routines",
+    "/governance",
+    "/launchpad",
+)
+
+FORBIDDEN_STYLE_AND_TYPE = (
+    ("hex-white-6", re.compile(r"#ffffff", re.IGNORECASE)),
+    ("hex-white-3", re.compile(r"#fff(?![0-9a-fA-F])", re.IGNORECASE)),
+    ("rgb-255", re.compile(r"rgb\(\s*255", re.IGNORECASE)),
+    ("rgba-255", re.compile(r"rgba\(\s*255", re.IGNORECASE)),
+    ("linear-gradient", re.compile(r"linear-gradient", re.IGNORECASE)),
+    ("radial-gradient", re.compile(r"radial-gradient", re.IGNORECASE)),
+    ("conic-gradient", re.compile(r"conic-gradient", re.IGNORECASE)),
+    ("as-any", re.compile(r"\bas\s+any\b")),
+)
+
+FORBIDDEN_JARGON = (
+    ("Waitpoint", re.compile(r"Waitpoint", re.IGNORECASE)),
+    ("SCQA", re.compile(r"SCQA", re.IGNORECASE)),
+    ("幂等写入", re.compile(r"幂等写入")),
+    ("OpenRefine", re.compile(r"OpenRefine")),
+    ("Key Collision", re.compile(r"Key Collision")),
+    ("Levenshtein", re.compile(r"Levenshtein")),
+    ("PG16 RLS", re.compile(r"PG16 RLS")),
+    ("policy_field_exceptions", re.compile(r"policy_field_exceptions")),
+    ("KEK+DEK", re.compile(r"KEK\+DEK")),
+    ("pgvector", re.compile(r"pgvector")),
+    ("Cron:", re.compile(r"Cron:")),
+)
+
+REAL_SECRET_PATTERNS = (
+    ("shopify-admin-token", re.compile(r"shpat_[A-Za-z0-9]{8,}")),
+    ("shopify-shared-secret", re.compile(r"shpss_[A-Za-z0-9]{8,}")),
+    ("api-sk-token", re.compile(r"\bsk-[A-Za-z0-9_-]{16,}")),
+    ("pem-private-key-block", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+    ("bearer-token", re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+)
+
+LITERAL_APP_SECRET_PATTERNS = (
+    ("pem-ref", re.compile(r"\.pem\b", re.IGNORECASE)),
+    ("shpat-prefix", re.compile(r"shpat_", re.IGNORECASE)),
+    ("shpss-prefix", re.compile(r"shpss_", re.IGNORECASE)),
+    ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
+)
+
+EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git"}
+TEXT_SUFFIXES = {
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".css",
+    ".html",
+    ".json",
+    ".md",
+    ".svg",
+    ".py",
+    ".sh",
+    ".sql",
+    ".yml",
+    ".yaml",
+    ".conf",
+    ".toml",
+    ".txt",
+}
+
+
+@dataclass
+class CheckResult:
+    name: str
+    passed: bool
+    detail: str
+    duration_ms: float = 0.0
+
+
+@dataclass
+class GateResult:
+    gate_id: str
+    title: str
+    passed: bool
+    duration_ms: float
+    checks: list[CheckResult] = field(default_factory=list)
+    metrics: dict[str, Any] = field(default_factory=dict)
+
+
+def _run(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    timeout: int = 300,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd or REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def _env_with_pythonpath(pp: str) -> dict[str, str]:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = pp
+    return env
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _find_openssl() -> str:
+    brew_ssl = Path("/opt/homebrew/opt/openssl@3/bin/openssl")
+    if brew_ssl.is_file() and os.access(brew_ssl, os.X_OK):
+        return str(brew_ssl)
+    found = shutil.which("openssl")
+    if found:
+        return found
+    raise FileNotFoundError("openssl binary not found")
+
+
+def _tree_sha256(root: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root).as_posix()
+        h.update(rel.encode("utf-8"))
+        h.update(b"\0")
+        h.update(hashlib.sha256(p.read_bytes()).digest())
+        h.update(b"\n")
+    return h.hexdigest()
+
+
+def _detect_engines() -> dict[str, str]:
+    for p in (
+        str(REPO_ROOT),
+        str(REPO_ROOT / "packages" / "sandbox"),
+        str(REPO_ROOT / "packages" / "connectors"),
+    ):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+    lake_engine = "unknown"
+    try:
+        from connectors.order_lakehouse import OrderLakehouse  # type: ignore[import-not-found]
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="abi_eng_") as td:
+            lake_engine = str(OrderLakehouse(Path(td)).lake_engine)
+    except Exception:
+        lake_engine = "duckdb_parquet" if importlib.util.find_spec("duckdb") else "stdlib_jsonl_archive"
+
+    liquid_engine = "python_fallback"
+    checkout_runner = "local_http_replay"
+    try:
+        from sandbox import detect_checkout_runner, detect_liquid_engine  # type: ignore[import-not-found]
+
+        liquid_engine = str(detect_liquid_engine())
+        checkout_runner = str(detect_checkout_runner())
+    except Exception:
+        pass
+
+    image_engine = "pillow" if importlib.util.find_spec("PIL") else "stdlib_png"
+    ui_verifier_engine = (
+        "playwright_headless" if importlib.util.find_spec("playwright") else "static_ssr_contract_verifier"
+    )
+    return {
+        "lake_engine": lake_engine,
+        "image_engine": image_engine,
+        "liquid_engine": liquid_engine,
+        "checkout_runner": checkout_runner,
+        "ui_verifier_engine": ui_verifier_engine,
+    }
+
+
+def _http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: dict[str, Any] | None = None,
+    timeout: float = 15.0,
+) -> tuple[int, str]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req_headers = dict(headers or {})
+    if body is not None:
+        req_headers.setdefault("content-type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return int(resp.status), resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        return int(exc.code), exc.read().decode("utf-8", errors="replace")
+
+
+def _wait_http(url: str, *, headers: dict[str, str] | None = None, timeout_sec: float = 25.0) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        try:
+            code, _ = _http_request(url, headers=headers, timeout=2.0)
+            if 200 <= code < 500:
+                return True
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return False
+
+
+def _stop_proc(proc: subprocess.Popen[str] | None) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        proc.wait(timeout=6)
+    except Exception:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            proc.wait(timeout=3)
+        except Exception:
+            pass
+
+
+def _parse_ran_count(output: str) -> int:
+    matches = re.findall(r"Ran\s+(\d+)\s+tests?\s+in\s+", output)
+    return sum(int(m) for m in matches)
+
+
+def _check_untracked_whitespace() -> CheckResult:
+    t0 = time.monotonic()
+    res = _run(["git", "ls-files", "--others", "--exclude-standard"])
+    if res.returncode != 0:
+        return CheckResult("untracked_whitespace", False, res.stderr.strip(), (time.monotonic() - t0) * 1000)
+    bad: list[str] = []
+    for rel in res.stdout.splitlines():
+        if not rel or rel.startswith(("kb/", "graphify-out/")):
+            continue
+        p = REPO_ROOT / rel
+        if not p.is_file() or p.name in {".DS_Store", "package-lock.json"}:
+            continue
+        if p.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        raw = p.read_bytes()
+        if b"\0" in raw:
+            continue
+        if b"\r\n" in raw:
+            bad.append(f"{rel}:CRLF")
+            continue
+        for idx, line in enumerate(raw.decode("utf-8", errors="replace").splitlines(), 1):
+            if line.endswith((" ", "\t")):
+                bad.append(f"{rel}:{idx}:trailing-ws")
+                break
+    ok = len(bad) == 0
+    detail = "0 issues" if ok else f"{len(bad)} issues: {bad[:5]}"
+    return CheckResult("untracked_whitespace", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _run_gate1() -> GateResult:
+    t_gate = time.monotonic()
+    checks: list[CheckResult] = []
+
+    # 1. git diff --check
+    t0 = time.monotonic()
+    r = _run(["git", "diff", "--check"])
+    checks.append(
+        CheckResult(
+            "git_diff_check",
+            r.returncode == 0,
+            "clean" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:300],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 2. untracked text whitespace / CRLF
+    checks.append(_check_untracked_whitespace())
+
+    # 3. frozen legacy paths 0-diff vs BASE_COMMIT
+    t0 = time.monotonic()
+    r = _run(["git", "diff", "--name-only", BASE_COMMIT, "--", *FROZEN_PATHSPECS])
+    changed_frozen = [line for line in r.stdout.splitlines() if line.strip()]
+    checks.append(
+        CheckResult(
+            "frozen_paths_0_diff",
+            r.returncode == 0 and len(changed_frozen) == 0,
+            "0 diffs" if not changed_frozen else f"modified: {changed_frozen[:10]}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 4. DS_STORE_LEFT=0
+    t0 = time.monotonic()
+    ds_files = [
+        str(p.relative_to(REPO_ROOT))
+        for p in REPO_ROOT.rglob(".DS_Store")
+        if ".git" not in p.parts
+    ]
+    checks.append(
+        CheckResult(
+            "ds_store_clean",
+            len(ds_files) == 0,
+            f"DS_STORE_LEFT={len(ds_files)}" + ("" if not ds_files else f" ({ds_files[:5]})"),
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 5. compileall
+    t0 = time.monotonic()
+    targets = [d for d in ("packages", "schemas", "scripts/v2", "tests/v2") if (REPO_ROOT / d).exists()]
+    r = _run([sys.executable, "-m", "compileall", "-q", *targets])
+    checks.append(
+        CheckResult(
+            "python_compileall",
+            r.returncode == 0,
+            f"compiled {targets}" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:300],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 6. npm run build (apps/workbench)
+    t0 = time.monotonic()
+    r = _run(["npm", "run", "build"], cwd=WORKBENCH_ROOT, timeout=240)
+    checks.append(
+        CheckResult(
+            "workbench_npm_build",
+            r.returncode == 0,
+            "next build rc=0" if r.returncode == 0 else (r.stdout + r.stderr)[-350:],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 7. offline GraphQL & Pydantic self-check
+    t0 = time.monotonic()
+    code = (
+        "from pydantic import ValidationError\n"
+        "from schemas.contracts.core import DenominatorAuditRecord\n"
+        "from sandbox.graphql_validator import validate_graphql_operation\n"
+        "ok_q = validate_graphql_operation('query { shop { name } }')\n"
+        "bad_m = validate_graphql_operation('mutation { productDelete(input: {id: \"gid://shopify/Product/1\"}) { deletedProductId } }')\n"
+        "assert ok_q.valid is True, ok_q\n"
+        "assert bad_m.valid is False, bad_m\n"
+        "rec = DenominatorAuditRecord(tenant_id='t', store_id='s', baseline_count=10, scope_excluded_count=1, true_remediated_count=2, newly_introduced_count=1, current_open_count=8)\n"
+        "assert rec.is_balanced is True\n"
+        "failed = False\n"
+        "try:\n"
+        "    DenominatorAuditRecord(tenant_id='t', store_id='s', baseline_count=10, scope_excluded_count=0, true_remediated_count=0, newly_introduced_count=0, current_open_count=9)\n"
+        "except ValidationError:\n"
+        "    failed = True\n"
+        "assert failed is True\n"
+        "print('GRAPHQL_PYDANTIC_SELFCHECK_OK')\n"
+    )
+    r = _run([sys.executable, "-c", code], env=_env_with_pythonpath(DUAL_PYTHONPATH))
+    checks.append(
+        CheckResult(
+            "graphql_pydantic_selfcheck",
+            r.returncode == 0 and "GRAPHQL_PYDANTIC_SELFCHECK_OK" in r.stdout,
+            "PASS" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:300],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    return GateResult(
+        gate_id="Gate 1",
+        title="Code & Static Contracts",
+        passed=all(c.passed for c in checks),
+        duration_ms=(time.monotonic() - t_gate) * 1000,
+        checks=checks,
+    )
+
+
+def _run_gate2(engines: dict[str, str]) -> GateResult:
+    t_gate = time.monotonic()
+    checks: list[CheckResult] = []
+    counts: dict[str, int] = {}
+
+    # Legacy tests/ (59) with PYTHONPATH=src
+    t0 = time.monotonic()
+    legacy_modules = [
+        f"tests.{p.stem}" for p in sorted((REPO_ROOT / "tests").glob("test_*.py"))
+    ]
+    r = _run(
+        [sys.executable, "-m", "unittest", *legacy_modules],
+        env=_env_with_pythonpath(str(REPO_ROOT / "src")),
+        timeout=180,
+    )
+    leg_n = _parse_ran_count(r.stdout + "\n" + r.stderr)
+    counts["legacy"] = leg_n
+    checks.append(
+        CheckResult(
+            "unittest_legacy",
+            r.returncode == 0 and leg_n > 0,
+            f"{leg_n} tests" if r.returncode == 0 else f"rc={r.returncode} ({leg_n}): {(r.stderr)[-250:]}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # tests/v2 grouped by wave
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5")
+    for wave in wave_groups:
+        t0 = time.monotonic()
+        mods = [
+            f"tests.v2.{p.stem}"
+            for p in sorted((REPO_ROOT / "tests" / "v2").glob(f"test_{wave}_*.py"))
+        ]
+        if not mods:
+            counts[wave] = 0
+            checks.append(CheckResult(f"unittest_{wave}", False, "no test files found", 0.0))
+            continue
+        r = _run(
+            [sys.executable, "-m", "unittest", *mods],
+            env=_env_with_pythonpath(DUAL_PYTHONPATH),
+            timeout=300,
+        )
+        n = _parse_ran_count(r.stdout + "\n" + r.stderr)
+        counts[wave] = n
+        checks.append(
+            CheckResult(
+                f"unittest_{wave}",
+                r.returncode == 0 and n > 0,
+                f"{n} tests ({len(mods)} files)" if r.returncode == 0 else f"rc={r.returncode} ({n}): {(r.stderr)[-300:]}",
+                (time.monotonic() - t0) * 1000,
+            )
+        )
+
+    counts["total"] = sum(counts.values())
+
+    # TMP_PG16_EMPTY check
+    t0 = time.monotonic()
+    left_pg = sorted(str(p) for p in Path("/tmp").glob("abi_pg16_*"))
+    checks.append(
+        CheckResult(
+            "tmp_pg16_empty",
+            len(left_pg) == 0,
+            "TMP_PG16_EMPTY" if not left_pg else f"leftover: {left_pg}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # kb_baseline.py --check
+    t0 = time.monotonic()
+    r = _run([sys.executable, "scripts/kb_baseline.py", "--check"])
+    checks.append(
+        CheckResult(
+            "kb_baseline_check",
+            r.returncode == 0,
+            r.stdout.strip()[:120] if r.returncode == 0 else (r.stdout + r.stderr).strip()[:250],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # lark_daily_report.py --selftest
+    t0 = time.monotonic()
+    r = _run(
+        [sys.executable, "scripts/lark_daily_report.py", "--selftest"],
+        env=_env_with_pythonpath(str(REPO_ROOT / "src")),
+    )
+    checks.append(
+        CheckResult(
+            "lark_daily_report_selftest",
+            r.returncode == 0,
+            f"{r.stdout.strip().splitlines()[-1] if r.stdout.strip() else 'ok'}" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:250],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    return GateResult(
+        gate_id="Gate 2",
+        title="Offline Operators & Multi-Tenant Isolation",
+        passed=all(c.passed for c in checks),
+        duration_ms=(time.monotonic() - t_gate) * 1000,
+        checks=checks,
+        metrics={"test_counts": counts, "engines": engines},
+    )
+
+
+def _run_gate3() -> GateResult:
+    t_gate = time.monotonic()
+    checks: list[CheckResult] = []
+
+    # 1. Wave 5 secret scan + zero .pem files
+    t0 = time.monotonic()
+    changed = set(_run(["git", "diff", "--name-only", BASE_COMMIT]).stdout.splitlines())
+    untracked = set(_run(["git", "ls-files", "--others", "--exclude-standard"]).stdout.splitlines())
+    wave5_files = sorted(f for f in (changed | untracked) if f.strip())
+    secret_hits: list[str] = []
+    pem_files = [
+        str(p.relative_to(REPO_ROOT))
+        for p in REPO_ROOT.rglob("*.pem")
+        if ".git" not in p.parts and "node_modules" not in p.parts
+    ]
+    if pem_files:
+        secret_hits.extend([f"PEM_FILE:{f}" for f in pem_files])
+    for rel in wave5_files:
+        p = REPO_ROOT / rel
+        if not p.is_file() or p.name in {".DS_Store", "package-lock.json"}:
+            continue
+        if p.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        if any(part in EXCLUDED_DIRS for part in p.parts):
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for label, pat in REAL_SECRET_PATTERNS:
+            if pat.search(text):
+                secret_hits.append(f"{rel} [{label}]")
+        if rel.startswith("apps/") or (rel.startswith("deploy/v2/") and not rel.endswith(".sh")):
+            for label, pat in LITERAL_APP_SECRET_PATTERNS:
+                if pat.search(text):
+                    secret_hits.append(f"{rel} [{label}]")
+    checks.append(
+        CheckResult(
+            "secret_scan_clean",
+            len(secret_hits) == 0,
+            f"SECRET_SCAN_CLEAN ({len(wave5_files)} files)" if not secret_hits else f"hits: {secret_hits[:8]}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 2. control-plane AST zero mcp imports
+    t0 = time.monotonic()
+    mcp_hits: list[str] = []
+    for py_file in sorted(CONTROL_PLANE_ROOT.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "mcp" or alias.name.startswith(("mcp.", "mcp_gateway")):
+                        mcp_hits.append(f"{py_file.name}:{node.lineno}:{alias.name}")
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod == "mcp" or mod.startswith(("mcp.", "mcp_gateway")):
+                    mcp_hits.append(f"{py_file.name}:{node.lineno}:{mod}")
+    checks.append(
+        CheckResult(
+            "control_plane_zero_mcp",
+            len(mcp_hits) == 0,
+            "0 mcp imports" if not mcp_hits else f"violations: {mcp_hits}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 3. public-portal tokens & noindex, nofollow
+    t0 = time.monotonic()
+    portal_ok = PUBLIC_PORTAL_INDEX.is_file()
+    portal_issues: list[str] = []
+    if not portal_ok:
+        portal_issues.append("missing index.html")
+    else:
+        html = PUBLIC_PORTAL_INDEX.read_text(encoding="utf-8")
+        if not re.search(r'name=["\']robots["\']\s+content=["\']noindex,\s*nofollow["\']', html, re.IGNORECASE):
+            portal_issues.append("missing noindex, nofollow")
+        for label, pat in LITERAL_APP_SECRET_PATTERNS:
+            if pat.search(html):
+                portal_issues.append(label)
+        if re.search(r"https?://", html, re.IGNORECASE):
+            portal_issues.append("external URL detected")
+    checks.append(
+        CheckResult(
+            "public_portal_baseline",
+            len(portal_issues) == 0,
+            "noindex,nofollow + 0 tokens + offline" if not portal_issues else str(portal_issues),
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 4. deploy/v2 container hardening
+    t0 = time.monotonic()
+    compose_path = DEPLOY_V2_ROOT / "docker-compose.v2.yml"
+    nginx_path = DEPLOY_V2_ROOT / "nginx-workbench-sse.conf"
+    egress_path = DEPLOY_V2_ROOT / "egress-allowlist.conf"
+    dep_issues: list[str] = []
+    if not (compose_path.is_file() and nginx_path.is_file() and egress_path.is_file()):
+        dep_issues.append("missing deploy/v2 config files")
+    else:
+        data = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
+        svcs = data.get("services") or {}
+        nets = data.get("networks") or {}
+        for svc in ("workbench", "control-plane", "orchestrator", "sandbox", "egress"):
+            cfg = svcs.get(svc) or {}
+            if not cfg.get("user") or str(cfg.get("user")).startswith(("0", "root")):
+                dep_issues.append(f"{svc}:root")
+            if cfg.get("read_only") is not True:
+                dep_issues.append(f"{svc}:rw")
+            if "ALL" not in [str(x).upper() for x in (cfg.get("cap_drop") or [])]:
+                dep_issues.append(f"{svc}:no-cap-drop")
+            if not any("no-new-privileges:true" in str(x) for x in (cfg.get("security_opt") or [])):
+                dep_issues.append(f"{svc}:no-nnp")
+        if (nets.get("internal_net") or {}).get("internal") is not True:
+            dep_issues.append("internal_net_not_internal")
+        egress_attached = [
+            name
+            for name, cfg in svcs.items()
+            if isinstance(cfg, dict) and "egress_net" in (cfg.get("networks") or [])
+        ]
+        if egress_attached != ["egress"]:
+            dep_issues.append(f"egress_net:{egress_attached}")
+        nt = nginx_path.read_text(encoding="utf-8")
+        if not re.search(r"proxy_buffering\s+off\s*;", nt) or not re.search(r"X-Accel-Buffering[\"']?\s+[\"']?no[\"']?", nt):
+            dep_issues.append("nginx_sse_headers")
+        et = egress_path.read_text(encoding="utf-8")
+        if ".myshopify.com" not in et or not re.search(r"(DEFAULT_POLICY\s*=\s*DENY|deny\s+all)", et, re.IGNORECASE):
+            dep_issues.append("egress_allowlist")
+    checks.append(
+        CheckResult(
+            "deploy_v2_hardening",
+            len(dep_issues) == 0,
+            "5 hardened services + 3 isolated nets + SSE + allowlist" if not dep_issues else str(dep_issues),
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 5. apps/ zero pure white / gradients / as any / jargon
+    t0 = time.monotonic()
+    style_hits: list[str] = []
+    jargon_hits: list[str] = []
+    for p in sorted(APPS_ROOT.rglob("*")):
+        if not p.is_file() or any(part in EXCLUDED_DIRS for part in p.parts):
+            continue
+        if p.name in {"package-lock.json", ".DS_Store"} or p.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        rel = p.relative_to(REPO_ROOT)
+        for label, pat in FORBIDDEN_STYLE_AND_TYPE:
+            if pat.search(text):
+                style_hits.append(f"{rel}[{label}]")
+        if "apps/workbench/src/components/" in rel.as_posix() or p == PUBLIC_PORTAL_INDEX:
+            for label, pat in FORBIDDEN_JARGON:
+                if pat.search(text):
+                    jargon_hits.append(f"{rel}[{label}]")
+    checks.append(
+        CheckResult(
+            "apps_visual_and_anti_jargon",
+            len(style_hits) == 0 and len(jargon_hits) == 0,
+            "0 white/gradient/as-any/jargon" if not (style_hits or jargon_hits) else f"style={style_hits[:5]} jargon={jargon_hits[:5]}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    return GateResult(
+        gate_id="Gate 3",
+        title="Security Baseline & Visual/Anti-Jargon",
+        passed=all(c.passed for c in checks),
+        duration_ms=(time.monotonic() - t_gate) * 1000,
+        checks=checks,
+        metrics={"wave5_files_scanned": len(wave5_files)},
+    )
+
+
+def _smoke_next_mode(base_url: str, mode_name: str) -> tuple[list[CheckResult], dict[str, Any]]:
+    checks: list[CheckResult] = []
+    evidence: dict[str, Any] = {}
+    hdrs = {"x-tenant-id": "tnt_momcozy", "x-store-id": "str_momcozy_us"}
+
+    # 7 page routes -> HTTP 200
+    t0 = time.monotonic()
+    bad_pages: list[str] = []
+    for route in SEVEN_ROUTES:
+        code, _ = _http_request(f"{base_url}{route}", timeout=15.0)
+        if code != 200:
+            bad_pages.append(f"{route}:{code}")
+    checks.append(
+        CheckResult(
+            f"{mode_name}_7_pages",
+            len(bad_pages) == 0,
+            "7/7 HTTP 200" if not bad_pages else str(bad_pages),
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # Screen 14 strategy-media GET + package-draft valid (200) & invalid (422)
+    t0 = time.monotonic()
+    code_get, body_get = _http_request(f"{base_url}/api/v2/catalog/strategy-media", headers=hdrs)
+    code_ok, body_ok = _http_request(
+        f"{base_url}/api/v2/catalog/strategy-media/package-draft",
+        method="POST",
+        headers=hdrs,
+        body={},
+    )
+    code_bad, _ = _http_request(
+        f"{base_url}/api/v2/catalog/strategy-media/package-draft",
+        method="POST",
+        headers=hdrs,
+        body={
+            "core_selling_point": "极速治愈; 全球第一; 100%防漏",
+            "video_durations_sec": [20.0],
+        },
+    )
+    s14_ok = False
+    s14_detail = f"get={code_get} draft_ok={code_ok} draft_bad={code_bad}"
+    if code_get == 200 and code_ok == 200 and code_bad == 422:
+        sm = json.loads(body_get)
+        dr = json.loads(body_ok)
+        evidence["strategy_media"] = {
+            "opportunity_band": (sm.get("decision_cards") or {}).get("opportunity_band_display"),
+            "breakeven_and_target": (sm.get("decision_cards") or {}).get("breakeven_and_target_display"),
+            "main_net_margin": ((sm.get("pricing_matrix") or [{}])[0]).get("net_margin_pct"),
+            "main_net_margin_display": ((sm.get("pricing_matrix") or [{}])[0]).get("net_margin_display"),
+            "draft_status": dr.get("draft_status"),
+            "pending_count_after": dr.get("pending_count"),
+        }
+        s14_ok = (
+            len(sm.get("pricing_matrix", [])) == 4
+            and len(sm.get("main_images", [])) == 9
+            and len(sm.get("short_videos", [])) == 3
+            and dr.get("draft_status") == "DRAFT"
+            and dr.get("status") == "DRAFT_PROPOSAL_CREATED"
+        )
+    checks.append(
+        CheckResult(
+            f"{mode_name}_screen14_api",
+            s14_ok,
+            f"{s14_detail} main_cm3={evidence.get('strategy_media', {}).get('main_net_margin_display')}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # sop-search?q=CE
+    t0 = time.monotonic()
+    code_ce, body_ce = _http_request(f"{base_url}/api/v2/governance/sop-search?q=CE", headers=hdrs)
+    ce_ok = False
+    if code_ce == 200:
+        ce_data = json.loads(body_ce)
+        sop_items = ce_data.get("sop_items")
+        comp_rules = ce_data.get("compliance_rules")
+        item_count = ce_data.get("item_count") if isinstance(ce_data.get("item_count"), int) else (
+            len(sop_items) if isinstance(sop_items, list) else 0
+        )
+        basis_count = ce_data.get("basis_card_count") if isinstance(ce_data.get("basis_card_count"), int) else (
+            len(comp_rules) if isinstance(comp_rules, list) else 0
+        )
+        total_matches = ce_data.get("total_matches") if isinstance(ce_data.get("total_matches"), int) else (
+            item_count + basis_count
+        )
+        evidence["sop_ce"] = {
+            "item_count": item_count,
+            "basis_card_count": basis_count,
+            "total_matches": total_matches,
+            "sop_ids": [i.get("sop_id") or i.get("id") for i in (sop_items or [])] if isinstance(sop_items, list) else [],
+            "rule_ids": [r.get("rule_id") or r.get("card_id") for r in (comp_rules or [])] if isinstance(comp_rules, list) else [],
+        }
+        ce_ok = item_count > 0 and basis_count > 0
+    checks.append(
+        CheckResult(
+            f"{mode_name}_sop_search_ce",
+            ce_ok,
+            f"code={code_ce} {evidence.get('sop_ce', {})}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # #MC-98421 in fulfillment/overview + order action
+    t0 = time.monotonic()
+    code_ff, body_ff = _http_request(f"{base_url}/api/v2/fulfillment/overview", headers=hdrs)
+    has_mc = code_ff == 200 and "#MC-98421" in body_ff
+    encoded_oid = urllib.parse.quote("#MC-98421", safe="")
+    code_act, body_act = _http_request(
+        f"{base_url}/api/v2/fulfillment/orders/{encoded_oid}/action",
+        method="POST",
+        headers=hdrs,
+        body={"action": "HOLD", "note": "wave5 gate4 smoke"},
+    )
+    act_oid = None
+    if code_act == 200:
+        act_oid = json.loads(body_act).get("order_id")
+    evidence["order_action"] = {"has_mc98421": has_mc, "status": code_act, "order_id": act_oid}
+    checks.append(
+        CheckResult(
+            f"{mode_name}_order_mc98421",
+            has_mc and code_act == 200 and act_oid == "#MC-98421",
+            f"overview_has={has_mc} act_code={code_act} order_id={act_oid!r}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+    return checks, evidence
+
+
+def _run_gate4(engines: dict[str, str]) -> GateResult:
+    t_gate = time.monotonic()
+    checks: list[CheckResult] = []
+    next_bin = WORKBENCH_ROOT / "node_modules" / ".bin" / "next"
+    if not next_bin.is_file():
+        return GateResult(
+            gate_id="Gate 4",
+            title="Dual-Endpoint 4-Mode & E2E",
+            passed=False,
+            duration_ms=(time.monotonic() - t_gate) * 1000,
+            checks=[CheckResult("next_bin", False, f"Missing {next_bin}")],
+        )
+
+    sa_ev: dict[str, Any] = {}
+    lp_ev: dict[str, Any] = {}
+    procs: list[subprocess.Popen[str]] = []
+
+    def _cleanup_all() -> None:
+        for p in procs:
+            _stop_proc(p)
+
+    atexit.register(_cleanup_all)
+
+    # 1. STANDALONE mode
+    try:
+        sa_port = _find_free_port()
+        sa_env = os.environ.copy()
+        sa_env.pop("CONTROL_PLANE_URL", None)
+        sa_proc = subprocess.Popen(
+            [str(next_bin), "start", "-H", "127.0.0.1", "-p", str(sa_port)],
+            cwd=str(WORKBENCH_ROOT),
+            env=sa_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        procs.append(sa_proc)
+        sa_url = f"http://127.0.0.1:{sa_port}"
+        if not _wait_http(f"{sa_url}/cockpit", timeout_sec=30.0):
+            checks.append(CheckResult("standalone_boot", False, "next start standalone failed to bind"))
+        else:
+            sa_checks, sa_ev = _smoke_next_mode(sa_url, "standalone")
+            checks.extend(sa_checks)
+    finally:
+        for p in procs:
+            _stop_proc(p)
+        procs.clear()
+
+    # 2. LIVE_PROXY mode with real FastAPI control-plane subprocess
+    try:
+        cp_port = _find_free_port()
+        lp_port = _find_free_port()
+        cp_env = _env_with_pythonpath(DUAL_PYTHONPATH)
+        cp_env.pop("DATABASE_URL", None)
+        cp_proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "control_plane.app:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(cp_port),
+            ],
+            cwd=str(REPO_ROOT),
+            env=cp_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        procs.append(cp_proc)
+        cp_url = f"http://127.0.0.1:{cp_port}"
+        if not _wait_http(f"{cp_url}/healthz", timeout_sec=20.0):
+            checks.append(CheckResult("live_proxy_cp_boot", False, "uvicorn control_plane.app:app failed to bind"))
+        else:
+            lp_env = os.environ.copy()
+            lp_env["CONTROL_PLANE_URL"] = cp_url
+            lp_proc = subprocess.Popen(
+                [str(next_bin), "start", "-H", "127.0.0.1", "-p", str(lp_port)],
+                cwd=str(WORKBENCH_ROOT),
+                env=lp_env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                start_new_session=True,
+            )
+            procs.append(lp_proc)
+            lp_url = f"http://127.0.0.1:{lp_port}"
+            if not _wait_http(f"{lp_url}/cockpit", timeout_sec=30.0):
+                checks.append(CheckResult("live_proxy_next_boot", False, "next start live_proxy failed to bind"))
+            else:
+                lp_checks, lp_ev = _smoke_next_mode(lp_url, "live_proxy")
+                checks.extend(lp_checks)
+    finally:
+        for p in procs:
+            _stop_proc(p)
+        procs.clear()
+
+    # 3. Cross-mode parity assertions
+    t0 = time.monotonic()
+    sa_ce = sa_ev.get("sop_ce", {})
+    lp_ce = lp_ev.get("sop_ce", {})
+    sa_ord = sa_ev.get("order_action", {})
+    lp_ord = lp_ev.get("order_action", {})
+    ce_parity = (
+        isinstance(sa_ce.get("item_count"), int)
+        and sa_ce.get("item_count", 0) > 0
+        and sa_ce.get("item_count") == lp_ce.get("item_count")
+    )
+    ord_parity = (
+        sa_ord.get("has_mc98421") is True
+        and lp_ord.get("has_mc98421") is True
+        and sa_ord.get("order_id") == "#MC-98421"
+        and lp_ord.get("order_id") == "#MC-98421"
+    )
+    checks.append(
+        CheckResult(
+            "dual_mode_parity",
+            ce_parity and ord_parity,
+            f"sop_ce standalone={sa_ce} live_proxy={lp_ce} | order={sa_ord.get('order_id')}/{lp_ord.get('order_id')}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 4. Checkout E2E delta <= 0.01
+    t0 = time.monotonic()
+    e2e_code = (
+        "import json\n"
+        "from sandbox import CheckoutE2EScenario, run_checkout_e2e_verification\n"
+        "rep = run_checkout_e2e_verification(CheckoutE2EScenario())\n"
+        "ps = rep.pricing_summary\n"
+        "delta = abs(float(ps.get('total_error', ps.get('delta', 0.0))))\n"
+        "print(json.dumps({'passed': rep.passed, 'runner': rep.runner, 'delta': delta, 'summary': ps}))\n"
+    )
+    r = _run([sys.executable, "-c", e2e_code], env=_env_with_pythonpath(DUAL_PYTHONPATH))
+    e2e_ok = False
+    e2e_detail = (r.stdout + r.stderr).strip()[:250]
+    if r.returncode == 0 and r.stdout.strip():
+        data = json.loads(r.stdout.strip().splitlines()[-1])
+        e2e_ok = bool(data.get("passed")) and float(data.get("delta", 99.0)) <= 0.01
+        e2e_detail = f"runner={data.get('runner')} passed={data.get('passed')} delta={data.get('delta')}"
+    checks.append(CheckResult("checkout_e2e_delta", e2e_ok, e2e_detail, (time.monotonic() - t0) * 1000))
+
+    # 5. 4-mode UI verifier engine (Light/Dark + 1440x900/390x844)
+    t0 = time.monotonic()
+    r = _run(
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "tests.v2.test_wave5_release_gates_and_containers.TestWave5DualEndpoint4ModeAndCompliance.test_four_mode_contract_verifier",
+        ],
+        env=_env_with_pythonpath(DUAL_PYTHONPATH),
+    )
+    checks.append(
+        CheckResult(
+            "four_mode_ui_check",
+            r.returncode == 0,
+            f"engine={engines['ui_verifier_engine']} rc={r.returncode}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    return GateResult(
+        gate_id="Gate 4",
+        title="Dual-Endpoint 4-Mode & E2E",
+        passed=all(c.passed for c in checks),
+        duration_ms=(time.monotonic() - t_gate) * 1000,
+        checks=checks,
+        metrics={"engines": engines, "standalone": sa_ev, "live_proxy": lp_ev},
+    )
+
+
+def _run_gate5() -> GateResult:
+    t_gate = time.monotonic()
+    checks: list[CheckResult] = []
+    pid = os.getpid()
+
+    # 1. PG16 Reversible WAL (L2 + L3 ORDER_RISK_TAG) + denominator conservation + dual idempotent migration
+    pg_dir = Path(f"/tmp/abi_pg16_w5_gate5_{pid}")
+    pg_data = pg_dir / "data"
+    pg_started = False
+    pg_ctl_bin = ""
+    t0 = time.monotonic()
+    try:
+        for p in (str(REPO_ROOT), str(CONTROL_PLANE_ROOT)):
+            if p not in sys.path:
+                sys.path.insert(0, p)
+        from control_plane.context import RequestTenantStoreContext  # type: ignore[import-not-found]
+        from control_plane.db import canonical_state_hash, connect_pg, find_pg16_binary  # type: ignore[import-not-found]
+        from control_plane.repository import PostgresControlPlaneRepository  # type: ignore[import-not-found]
+
+        initdb_bin = find_pg16_binary("initdb")
+        pg_ctl_bin = find_pg16_binary("pg_ctl")
+        psql_bin = find_pg16_binary("psql")
+
+        shutil.rmtree(pg_dir, ignore_errors=True)
+        pg_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(pg_dir, 0o700)
+        _run([initdb_bin, "-D", str(pg_data), "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--locale=C"])
+        with (pg_data / "postgresql.conf").open("a", encoding="utf-8") as fh:
+            fh.write(f"\nlisten_addresses = ''\nunix_socket_directories = '{pg_dir}'\nfsync = off\nfull_page_writes = off\nsynchronous_commit = off\n")
+        _run([pg_ctl_bin, "-D", str(pg_data), "-l", str(pg_dir / "pg.log"), "-w", "start"])
+        pg_started = True
+        db_name = "abi_w5_gate5"
+        _run([psql_bin, "-h", str(pg_dir), "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", f"CREATE DATABASE {db_name};"])
+        # Dual migration pass
+        for mig in (MIGRATION_0001, MIGRATION_0002, MIGRATION_0001, MIGRATION_0002):
+            res = _run([psql_bin, "-h", str(pg_dir), "-U", "postgres", "-d", db_name, "-v", "ON_ERROR_STOP=1", "-f", str(mig)])
+            if res.returncode != 0:
+                raise RuntimeError(f"Migration failed on {mig.name}: {res.stderr}")
+
+        admin_dsn = f"host={pg_dir} dbname={db_name} user=postgres"
+        rt_dsn = f"host={pg_dir} dbname={db_name} user=abi_app_runtime"
+        conn = connect_pg(admin_dsn)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE ROLE abi_app_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+                    GRANT USAGE ON SCHEMA public TO abi_app_runtime;
+                    GRANT SELECT, INSERT, UPDATE ON tenants, brands, stores, waitpoints, policy_field_exceptions, proposals TO abi_app_runtime;
+                    GRANT SELECT, INSERT ON ledger_mutations, proposal_review_notes, audit_denominator_ledger TO abi_app_runtime;
+                    """
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+        repo = PostgresControlPlaneRepository(rt_dsn)
+        repo.seed_benchmark_store()
+        ctx = RequestTenantStoreContext(
+            tenant_id="tnt_momcozy",
+            store_id="str_momcozy_us",
+            brand_id="brd_momcozy",
+            myshopify_domain="momcozy-us.myshopify.com",
+        )
+        gates = [
+            {"gate_code": gc, "passed": True, "detail": "gate5"}
+            for gc in ("INTAKE_COMPLIANCE", "FINANCE_BOUNDARY", "SANDBOX_DIFF", "E2E_READBACK")
+        ]
+        evidences = [{"evidence_id": "ev-g5-r", "grade": "R", "source": "gate5", "summary": "verified"}]
+        before_l2 = {"order_id": "#MC-98421", "risk_tag": "none"}
+        after_l2 = {"order_id": "#MC-98421", "risk_tag": "HIGH_RISK_HOLD"}
+        l2_prop = repo.create_proposal(
+            ctx,
+            {
+                "proposal_id": "PROP-G5-L2",
+                "entity_gid": "gid://shopify/Order/9842100",
+                "title": "Gate 5 L2 ORDER_RISK_TAG WAL test",
+                "autonomy_level": "L2",
+                "dry_run_diff_json": {"op": "replace", "field": "risk_tag", "before": "none", "after": "HIGH_RISK_HOLD"},
+                "gate_results_json": gates,
+                "evidences_json": evidences,
+                "before_snapshot_json": before_l2,
+                "after_snapshot_json": after_l2,
+            },
+        )
+        l2_res = repo.approve_proposal(ctx, l2_prop["proposal_id"], idempotency_key="g5-l2-approve", actor_id="gate5")
+        l2_mut = l2_res.get("mutation") or {}
+        l2_mut_id = str(l2_mut.get("mutation_id") or l2_res.get("readback_mutation_id") or l2_res.get("mutation_id"))
+        l2_rb = repo.rollback_mutation(ctx, l2_mut_id, idempotency_key="g5-l2-rollback", actor_id="gate5", reason="gate5 check")
+        l2_expected_hash = canonical_state_hash(before_l2)
+        l2_rb_hash = str((l2_rb.get("rollback_mutation") or {}).get("after_state_hash") or l2_rb.get("after_state_hash") or "")
+        l2_ok = bool(l2_rb.get("hash_verified")) and l2_rb_hash == l2_expected_hash
+
+        # L3 ORDER_RISK_TAG write -> readback -> rollback
+        before_l3 = {"order_id": "#MC-98422", "risk_tag": "none"}
+        after_l3 = {"order_id": "#MC-98422", "risk_tag": "ORDER_RISK_TAG_AUTO"}
+        l3_res = repo.l3_auto_execute(
+            ctx,
+            idempotency_key="g5-l3-exec",
+            action_type="ORDER_RISK_TAG",
+            proposal_id="PROP-G5-L3",
+            entity_gid="gid://shopify/Order/9842200",
+            title="Gate 5 L3 ORDER_RISK_TAG routine test",
+            dry_run_diff={"op": "add", "field": "risk_tag", "value": "ORDER_RISK_TAG_AUTO"},
+            gate_results=gates,
+            evidences=evidences,
+            before_snapshot=before_l3,
+            after_snapshot=after_l3,
+            cm3_impact={"after_cm3_pct": 31.5},
+            actor_id="routine_l3_gate5",
+        )
+        l3_mut = l3_res.get("mutation") or {}
+        l3_mut_id = str(l3_mut.get("mutation_id") or l3_res.get("readback_mutation_id") or l3_res.get("mutation_id"))
+        l3_rb = repo.rollback_mutation(ctx, l3_mut_id, idempotency_key="g5-l3-rollback", actor_id="gate5", reason="gate5 l3 rb")
+        l3_expected_hash = canonical_state_hash(before_l3)
+        l3_rb_hash = str((l3_rb.get("rollback_mutation") or {}).get("after_state_hash") or l3_rb.get("after_state_hash") or "")
+        l3_ok = bool(l3_rb.get("hash_verified")) and l3_rb_hash == l3_expected_hash
+
+        # Denominator conservation check
+        admin_conn = connect_pg(admin_dsn)
+        try:
+            with admin_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FROM audit_denominator_ledger "
+                    "WHERE current_open_count <> (baseline_count - scope_excluded_count - true_remediated_count + newly_introduced_count)"
+                )
+                drift_rows = int(cur.fetchone()[0])
+                cur.execute(
+                    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'public' AND relname = ANY(%s) AND relrowsecurity AND relforcerowsecurity",
+                    (list(REQUIRED_RLS_TABLES),),
+                )
+                rls_count = int(cur.fetchone()[0])
+        finally:
+            admin_conn.close()
+
+        checks.append(
+            CheckResult(
+                "wal_l2_l3_rollback_and_pg16_mig",
+                l2_ok and l3_ok and drift_rows == 0 and rls_count == len(REQUIRED_RLS_TABLES),
+                f"l2_hash_match={l2_ok} l3_hash_match={l3_ok} drift={drift_rows} force_rls={rls_count}/{len(REQUIRED_RLS_TABLES)}",
+                (time.monotonic() - t0) * 1000,
+            )
+        )
+    except Exception as exc:
+        checks.append(CheckResult("wal_l2_l3_rollback_and_pg16_mig", False, f"{type(exc).__name__}: {exc}", (time.monotonic() - t0) * 1000))
+    finally:
+        if pg_started and pg_data.exists() and pg_ctl_bin:
+            _run([pg_ctl_bin, "-D", str(pg_data), "-m", "fast", "-w", "stop"])
+        shutil.rmtree(pg_dir, ignore_errors=True)
+
+    # 2. OpenSSL CMS encrypt / reject-symlink / reject-missing-marker / atomic publish / rollback
+    cms_dir = Path(f"/tmp/abi_cms_gate5_{pid}")
+    t0 = time.monotonic()
+    try:
+        if not CMS_SCRIPT.is_file():
+            raise FileNotFoundError(f"Missing {CMS_SCRIPT}")
+        openssl_bin = _find_openssl()
+        shutil.rmtree(cms_dir, ignore_errors=True)
+        cms_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(cms_dir, 0o700)
+
+        cert = cms_dir / "portal.crt"
+        key = cms_dir / "portal.key"
+        _run(
+            [
+                openssl_bin, "req", "-x509", "-newkey", "rsa:2048",
+                "-keyout", str(key), "-out", str(cert),
+                "-days", "1", "-nodes", "-subj", "/CN=abi-portal-gate5",
+            ]
+        )
+        import copy
+
+        if str(REPO_ROOT / "scripts" / "v2") not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT / "scripts" / "v2"))
+        from build_public_portal import DEFAULT_SNAPSHOT  # type: ignore[import-not-found]
+
+        b1 = cms_dir / "portal-v1.cms"
+        b2 = cms_dir / "portal-v2.cms"
+        snap1 = cms_dir / "snap-v1.json"
+        snap2 = cms_dir / "snap-v2.json"
+        s1_data = copy.deepcopy(DEFAULT_SNAPSHOT)
+        s1_data["as_of_date"] = "2026-12-29"
+        s1_data["cards"][0]["value"] = "82/100 (+4)"
+        s1_data["trend_points"][-1]["score"] = 82
+        s2_data = copy.deepcopy(DEFAULT_SNAPSHOT)
+        s2_data["as_of_date"] = "2026-12-30"
+        snap1.write_text(json.dumps(s1_data, ensure_ascii=False), encoding="utf-8")
+        snap2.write_text(json.dumps(s2_data, ensure_ascii=False), encoding="utf-8")
+
+        live_root = cms_dir / "live_root"
+        live_root.mkdir()
+        (live_root / ".abi-portal-root").write_text("abi-shopify-public-portal\n", encoding="utf-8")
+        symlink_root = cms_dir / "symlink_root"
+        os.symlink(live_root, symlink_root)
+        nomarker_root = cms_dir / "nomarker_root"
+        nomarker_root.mkdir()
+
+        p1 = _run(["bash", str(CMS_SCRIPT), "--package", "--cert", str(cert), "--bundle", str(b1), "--snapshot-json", str(snap1)])
+        p2 = _run(["bash", str(CMS_SCRIPT), "--package", "--cert", str(cert), "--bundle", str(b2), "--snapshot-json", str(snap2)])
+        d1 = _run(["bash", str(CMS_SCRIPT), "--deploy", "--bundle", str(b1), "--key", str(key), "--target-root", str(live_root)])
+        v1_hash = _tree_sha256(live_root / "html") if (live_root / "html").is_dir() else ""
+        rsym = _run(["bash", str(CMS_SCRIPT), "--deploy", "--bundle", str(b2), "--key", str(key), "--target-root", str(symlink_root)])
+        rmark = _run(["bash", str(CMS_SCRIPT), "--deploy", "--bundle", str(b2), "--key", str(key), "--target-root", str(nomarker_root)])
+        d2 = _run(["bash", str(CMS_SCRIPT), "--deploy", "--bundle", str(b2), "--key", str(key), "--target-root", str(live_root)])
+        v2_hash = _tree_sha256(live_root / "html") if (live_root / "html").is_dir() else ""
+        rb = _run(["bash", str(CMS_SCRIPT), "--rollback", "--target-root", str(live_root)])
+        post_rb_hash = _tree_sha256(live_root / "html") if (live_root / "html").is_dir() else ""
+
+        cms_ok = (
+            p1.returncode == 0
+            and p2.returncode == 0
+            and d1.returncode == 0
+            and rsym.returncode == 21
+            and rmark.returncode == 22
+            and d2.returncode == 0
+            and rb.returncode == 0
+            and bool(v1_hash)
+            and v1_hash != v2_hash
+            and post_rb_hash == v1_hash
+        )
+        checks.append(
+            CheckResult(
+                "openssl_cms_atomic_and_rollback",
+                cms_ok,
+                f"pkg={p1.returncode}/{p2.returncode} d1={d1.returncode} sym={rsym.returncode} mark={rmark.returncode} d2={d2.returncode} rb={rb.returncode} hash_match={post_rb_hash == v1_hash}",
+                (time.monotonic() - t0) * 1000,
+            )
+        )
+    except Exception as exc:
+        checks.append(CheckResult("openssl_cms_atomic_and_rollback", False, f"{type(exc).__name__}: {exc}", (time.monotonic() - t0) * 1000))
+    finally:
+        shutil.rmtree(cms_dir, ignore_errors=True)
+
+    # 3. Cleanliness assertions
+    left_cms = sorted(str(p) for p in Path("/tmp").glob("abi_cms_*"))
+    left_pg = sorted(str(p) for p in Path("/tmp").glob("abi_pg16_*"))
+    checks.append(
+        CheckResult(
+            "tmp_cms_and_pg16_empty",
+            len(left_cms) == 0 and len(left_pg) == 0,
+            f"TMP_CMS_EMPTY={len(left_cms) == 0} TMP_PG16_EMPTY={len(left_pg) == 0}",
+            0.0,
+        )
+    )
+
+    return GateResult(
+        gate_id="Gate 5",
+        title="Reversible WAL, Migration & CMS Rollback",
+        passed=all(c.passed for c in checks),
+        duration_ms=(time.monotonic() - t_gate) * 1000,
+        checks=checks,
+    )
+
+
+def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
+    print("=" * 84)
+    print("ABI-Shopify OS Wave 5 Release Gates Summary")
+    print("=" * 84)
+    print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
+    print("-" * 84)
+    for g in gates:
+        st = "PASS" if g.passed else "FAIL"
+        print(f"{g.gate_id:<10} {g.title:<42} {st:<8} {g.duration_ms / 1000.0:>9.2f}s")
+    print("-" * 84)
+    print(f"Total time: {total_ms / 1000.0:.2f}s | Engines: {json.dumps(engines, ensure_ascii=False)}")
+    print("-" * 84)
+    for g in gates:
+        print(f"[{g.gate_id}] {g.title}: {'PASS' if g.passed else 'FAIL'}")
+        for c in g.checks:
+            mark = "PASS" if c.passed else "FAIL"
+            print(f"  - {mark:<4} {c.name:<34} {c.detail}")
+    print("=" * 84)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 5 release gates (1-5).")
+    parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
+    parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
+    args = parser.parse_args(argv)
+
+    t_all = time.monotonic()
+    engines = _detect_engines()
+    gates = [
+        _run_gate1(),
+        _run_gate2(engines),
+        _run_gate3(),
+        _run_gate4(engines),
+        _run_gate5(),
+    ]
+    total_ms = (time.monotonic() - t_all) * 1000
+    all_passed = all(g.passed for g in gates)
+
+    payload = {
+        "passed": all_passed,
+        "base_commit": BASE_COMMIT,
+        "total_duration_ms": round(total_ms, 2),
+        "engines": engines,
+        "gates": [asdict(g) for g in gates],
+    }
+
+    if args.report_json is not None:
+        args.report_json.parent.mkdir(parents=True, exist_ok=True)
+        args.report_json.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        _print_summary(gates, engines, total_ms)
+
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

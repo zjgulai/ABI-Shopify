@@ -10,6 +10,7 @@ import type {
   CatalogOverviewPayload,
   CatalogRevertRequest,
   CatalogRevertResponse,
+  CatalogStrategyMediaPayload,
   ClearanceProposeResponse,
   CockpitOverviewPayload,
   FinancePeriod,
@@ -43,6 +44,8 @@ import type {
   SopSearchResponse,
   StoreIsolationContext,
   StoresListResponse,
+  StrategyMediaPackageDraftRequest,
+  StrategyMediaPackageDraftResponse,
   SyncSourcesResponse,
   VocRewriteProposalRequest,
   VocRewriteProposalResponse,
@@ -78,13 +81,17 @@ import {
   normalizeRetentionOverview,
   normalizeRoutinesOverview,
   normalizeStoresList,
+  normalizeStrategyMediaPackageResponse,
+  normalizeStrategyMediaPayload,
 } from "./proxyNormalizers";
 import { DEFAULT_STORE_CONTEXT } from "./seedData";
 import { normalizeStoreId, toStoreContext } from "./wave4SeedData";
 import {
   addGovernanceException,
   completeLaunchpad,
+  createStrategyMediaPackageDraft,
   dryRunRoutine,
+  getCatalogStrategyMedia,
   getFinanceReconciliation,
   getFulfillmentOverview,
   getGovernanceOverview,
@@ -643,6 +650,17 @@ export async function submitFulfillmentOrderAction(
   body: OrderActionRequest,
   ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): Promise<OrderActionResponse> {
+  let normalizedOrderId = orderId;
+  try {
+    normalizedOrderId = decodeURIComponent(orderId);
+  } catch {
+    normalizedOrderId = orderId;
+  }
+  normalizedOrderId = normalizedOrderId.trim();
+  if (/^MC-\d+$/i.test(normalizedOrderId)) {
+    normalizedOrderId = `#${normalizedOrderId.toUpperCase()}`;
+  }
+
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
     const canonicalAction = toCanonicalOrderAction(body.action);
@@ -653,7 +671,7 @@ export async function submitFulfillmentOrderAction(
       updated_at?: string;
     }>(
       baseUrl,
-      `/api/v2/fulfillment/orders/${encodeURIComponent(orderId)}/action`,
+      `/api/v2/fulfillment/orders/${encodeURIComponent(normalizedOrderId)}/action`,
       ctx,
       {
         method: "POST",
@@ -688,7 +706,7 @@ export async function submitFulfillmentOrderAction(
       },
     };
   }
-  return handleFulfillmentOrderAction(orderId, body, ctx);
+  return handleFulfillmentOrderAction(normalizedOrderId, body, ctx);
 }
 
 export async function submitFulfillmentClearancePropose(
@@ -969,6 +987,39 @@ export async function fetchGovernanceSopSearch(
     };
   }
   return searchGovernanceSop(query, group);
+}
+
+/* ---------- Wave 5 Screen 14 Dual-Mode BFF Client Methods ---------- */
+
+export async function fetchCatalogStrategyMedia(
+  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+): Promise<CatalogStrategyMediaPayload> {
+  const baseUrl = resolveControlPlaneBaseUrl();
+  if (baseUrl) {
+    const raw = await proxyJson<unknown>(baseUrl, "/api/v2/catalog/strategy-media", ctx);
+    return normalizeStrategyMediaPayload(raw, ctx);
+  }
+  return getCatalogStrategyMedia(ctx);
+}
+
+export async function submitCatalogStrategyMediaPackageDraft(
+  body: StrategyMediaPackageDraftRequest,
+  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+): Promise<StrategyMediaPackageDraftResponse> {
+  const baseUrl = resolveControlPlaneBaseUrl();
+  if (baseUrl) {
+    const raw = await proxyJson<unknown>(
+      baseUrl,
+      "/api/v2/catalog/strategy-media/package-draft",
+      ctx,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    return normalizeStrategyMediaPackageResponse(raw, ctx);
+  }
+  return createStrategyMediaPackageDraft(body, ctx);
 }
 
 export { ControlPlaneHttpError };

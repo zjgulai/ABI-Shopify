@@ -11,6 +11,7 @@ import threading
 import uuid
 import zlib
 from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -45,6 +46,7 @@ def _ensure_operators_path() -> None:
 
 _ensure_operators_path()
 
+from base import ContractViolationError  # noqa: E402
 from compliance_ops import (  # noqa: E402
     METAFIELD_MAX_BYTES,
     audit_product_compliance,
@@ -57,6 +59,10 @@ from refine_ops import (  # noqa: E402
     apply_recipe,
     cluster_values,
     revert_recipe,
+)
+from strategy_media_ops import (  # noqa: E402
+    DEFAULT_CM3_FLOOR_PCT,
+    build_launch_media_pack,
 )
 from visual_theme_ops import audit_product_image  # noqa: E402
 from voc_audit_ops import analyze_voc_misunderstandings  # noqa: E402
@@ -96,6 +102,398 @@ def _fixture_png_assets() -> tuple[bytes, bytes]:
     compliant = _make_png(1000, 1000, (255, 255, 255), (30, 57, 50), border_px=16)
     non_compliant = _make_png(640, 480, (214, 208, 198), (112, 96, 80), border_px=10)
     return compliant, non_compliant
+
+
+_M10_HERO_SKU = "SKU-MC-M10"
+_M10_PRODUCT_NAME = "M10 静音无痛吸奶器"
+_M10_ENTITY_GID = "gid://shopify/Product/8842091010"
+_M10_CORE_SELLING_POINT = "42dB 图书馆级轻音 · 微震贴合零拉扯吸乳"
+
+_M10_IMAGE_SPECS: tuple[tuple[int, str, str, tuple[int, int, int]], ...] = (
+    (1, "主图 01 · 白底全景", "纯白底首图 · 突出穿戴静音机身", (30, 57, 50)),
+    (2, "主图 02 · 42dB 静音对比", "夜间图书馆分贝仪实测场景", (39, 71, 63)),
+    (3, "主图 03 · 零拉扯结构", "食品级硅胶微震贴合剖面示意", (0, 98, 65)),
+    (4, "主图 04 · 尺码测量卡", "17/19/21/24/27mm 喇叭罩选码指引", (203, 162, 88)),
+    (5, "主图 05 · 办公隐形佩戴", "职场妈妈通勤衬衫内无痕佩戴", (42, 74, 65)),
+    (6, "主图 06 · 配件清单图", "双主机/防漏阀/充电线全家福", (49, 76, 68)),
+    (7, "主图 07 · 拆洗消毒图", "硅胶可煮沸/主机仅湿擦边界提示", (66, 98, 86)),
+    (8, "主图 08 · 续航快充图", "Type-C 满电支持全天 6 次吸乳", (28, 66, 56)),
+    (9, "主图 09 · FDA/CE 资质", "欧美市场安全材质与质检背书", (84, 118, 102)),
+)
+
+_CURRENCY_FX_RATE: dict[str, Decimal] = {
+    "USD": Decimal("1.00"),
+    "EUR": Decimal("0.92"),
+    "GBP": Decimal("0.79"),
+    "CAD": Decimal("1.36"),
+}
+
+
+@lru_cache(maxsize=1)
+def _m10_main_image_assets() -> tuple[dict[str, Any], ...]:
+    """生成并缓存 9 张 1600x1600 合规白底 PNG，交由 visual_theme_ops 做真实像素审校。"""
+    assets: list[dict[str, Any]] = []
+    for slot, title, scene_label, rgb in _M10_IMAGE_SPECS:
+        png_bytes = _make_png(1600, 1600, (255, 255, 255), rgb, border_px=24)
+        assets.append(
+            {
+                "slot": slot,
+                "title": title,
+                "scene_label": scene_label,
+                "image_bytes": png_bytes,
+                "min_width": 1000,
+                "min_height": 1000,
+            }
+        )
+    return tuple(assets)
+
+
+def _scale_money(amount: Decimal, rate: Decimal) -> Decimal:
+    return (amount * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _default_m10_videos() -> list[dict[str, Any]]:
+    return [
+        {
+            "video_id": "VID-M10-01",
+            "title": "夜间静音吸乳不吵醒宝宝",
+            "aspect_ratio": "9:16",
+            "segments": [
+                {
+                    "phase": "hook",
+                    "time_range_label": "0–3s",
+                    "duration_sec": 3.0,
+                    "visual_note": "凌晨婴儿床旁分贝仪特写跳动 42dB",
+                    "voiceover_script": "半夜吸奶怕吵醒宝宝？",
+                },
+                {
+                    "phase": "comparison",
+                    "time_range_label": "4–10s",
+                    "duration_sec": 7.0,
+                    "visual_note": "左侧普通机身噪音对比右侧 M10 轻音曲线",
+                    "voiceover_script": "M10 四十二分贝轻音运行，微震贴合减少拉扯感，妈妈夜里更安心。",
+                },
+                {
+                    "phase": "cta",
+                    "time_range_label": "11–15s",
+                    "duration_sec": 5.0,
+                    "visual_note": "屏幕底部展示尺码卡与草稿上新提醒",
+                    "voiceover_script": "先测尺码再选单品，点击查看详情页配置。",
+                },
+            ],
+        },
+        {
+            "video_id": "VID-M10-02",
+            "title": "职场通勤隐形穿戴对比",
+            "aspect_ratio": "9:16",
+            "segments": [
+                {
+                    "phase": "hook",
+                    "time_range_label": "0–3s",
+                    "duration_sec": 3.0,
+                    "visual_note": "工位开会视角展示衬衫内无痕机身轮廓",
+                    "voiceover_script": "开会通勤怎么隐形背奶？",
+                },
+                {
+                    "phase": "comparison",
+                    "time_range_label": "4–10s",
+                    "duration_sec": 7.0,
+                    "visual_note": "单手放入内衣对比传统外挂管线操作步骤",
+                    "voiceover_script": "无需外挂软管，贴合杯型稳固防移位，轻音不打扰身边同事。",
+                },
+                {
+                    "phase": "cta",
+                    "time_range_label": "11–15s",
+                    "duration_sec": 5.0,
+                    "visual_note": "双边套装与随单赠品清单画面收尾",
+                    "voiceover_script": "搭配双边套装更省心，先收藏对比规格。",
+                },
+            ],
+        },
+        {
+            "video_id": "VID-M10-03",
+            "title": "喇叭罩选码与三步拆洗演示",
+            "aspect_ratio": "9:16",
+            "segments": [
+                {
+                    "phase": "hook",
+                    "time_range_label": "0–3s",
+                    "duration_sec": 3.0,
+                    "visual_note": "硅胶尺码卡贴合演示测量口径方法",
+                    "voiceover_script": "吸力偏弱先检查喇叭罩尺寸。",
+                },
+                {
+                    "phase": "comparison",
+                    "time_range_label": "4–10s",
+                    "duration_sec": 7.0,
+                    "visual_note": "分步拆出可蒸煮硅胶阀与湿擦主机边界",
+                    "voiceover_script": "选对口径并按紧鸭嘴阀，硅胶件可蒸煮消毒，主机仅需湿布擦拭。",
+                },
+                {
+                    "phase": "cta",
+                    "time_range_label": "11–15s",
+                    "duration_sec": 5.0,
+                    "visual_note": "配件图与尺码表二选一引导按钮画面",
+                    "voiceover_script": "点击核对五档尺码表，减少错拍退货。",
+                },
+            ],
+        },
+    ]
+
+
+def _default_m10_pack_input(
+    ctx: RequestTenantStoreContext,
+    *,
+    overrides: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    store_meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
+    currency_code = str(store_meta["currency_code"]) if store_meta else "USD"
+    currency_symbol = str(store_meta["currency_symbol"]) if store_meta else "$"
+    display_name = str(store_meta["display_name"]) if store_meta else ctx.store_id
+    rate = _CURRENCY_FX_RATE.get(currency_code, Decimal("1.00"))
+
+    def _p(usd: str) -> Decimal:
+        return _scale_money(Decimal(usd), rate)
+
+    raw = overrides or {}
+    sku = str(raw["sku"]).strip() if raw.get("sku") is not None else _M10_HERO_SKU
+    core_sp = (
+        str(raw["core_selling_point"])
+        if "core_selling_point" in raw and raw["core_selling_point"] is not None
+        else _M10_CORE_SELLING_POINT
+    )
+    selling_points: tuple[str, ...] = ()
+    if "selling_points" in raw and raw["selling_points"] is not None:
+        if not isinstance(raw["selling_points"], (list, tuple)):
+            raise ContractRejectedError("selling_points must be a list of strings")
+        selling_points = tuple(str(item) for item in raw["selling_points"])
+
+    main_target = _scale_money(Decimal(str(raw["target_price"])), Decimal("1.00")) if raw.get("target_price") is not None else _p("139.99")
+    main_coupon = Decimal(str(raw["coupon_discount_pct"])) if raw.get("coupon_discount_pct") is not None else Decimal("15.0")
+
+    if currency_code == "USD":
+        bands = (
+            {"low": Decimal("59"), "high": Decimal("89")},
+            {"low": Decimal("89"), "high": Decimal("119")},
+            {"low": Decimal("119"), "high": Decimal("149")},
+            {"low": Decimal("149"), "high": Decimal("179")},
+            {"low": Decimal("179"), "high": Decimal("209")},
+        )
+        competitor_prices = tuple(
+            Decimal(str(v))
+            for v in (
+                69, 75, 79, 82, 85, 88,
+                95, 99, 105, 109, 112, 115,
+                129,
+                155, 159, 165, 169,
+                179, 189, 199,
+            )
+        )
+        breakeven_est = Decimal("94.20")
+    else:
+        band_edges = [_p(edge).to_integral_value(rounding=ROUND_HALF_UP) for edge in ("59", "89", "119", "149", "179", "209")]
+        bands = tuple({"low": band_edges[i], "high": band_edges[i + 1]} for i in range(len(band_edges) - 1))
+        base_prices = (69, 75, 79, 82, 85, 88, 95, 99, 105, 109, 112, 115, 129, 155, 159, 165, 169, 179, 189, 199)
+        competitor_prices = tuple(_p(str(v)) for v in base_prices)
+        breakeven_est = _p("94.20")
+
+    sku_roles = (
+        {
+            "role": "MAIN",
+            "role_label": "主推单品",
+            "sku": sku,
+            "title": "M10 静音无痛吸奶器（单机）",
+            "unit_cogs": _p("53.86"),
+            "fulfillment_cost": _p("18.20"),
+            "payment_fee_rate": Decimal("0.029"),
+            "ad_cost_rate": Decimal("0.071"),
+            "target_price": main_target,
+            "coupon_discount_pct": main_coupon,
+        },
+        {
+            "role": "BUNDLE",
+            "role_label": "双边套装",
+            "sku": f"{sku}-BND",
+            "title": "M10 双边穿戴套装（含收纳包）",
+            "unit_cogs": _p("82.50"),
+            "fulfillment_cost": _p("21.50"),
+            "payment_fee_rate": Decimal("0.029"),
+            "ad_cost_rate": Decimal("0.071"),
+            "target_price": _p("209.99"),
+            "coupon_discount_pct": Decimal("15.0"),
+        },
+        {
+            "role": "GIFT",
+            "role_label": "随单赠品",
+            "sku": "SKU-MC-G04",
+            "title": "24mm 喇叭罩随单礼（#R-042）",
+            "unit_cogs": _p("6.50"),
+            "fulfillment_cost": _p("3.20"),
+            "payment_fee_rate": Decimal("0.029"),
+            "ad_cost_rate": Decimal("0.071"),
+            "target_price": Decimal("0.00"),
+            "coupon_discount_pct": Decimal("0.0"),
+        },
+        {
+            "role": "ACCESSORY",
+            "role_label": "高毛利配件",
+            "sku": "SKU-MC-V24",
+            "title": "硅胶鸭嘴阀 4 只替换装",
+            "unit_cogs": _p("7.80"),
+            "fulfillment_cost": _p("4.20"),
+            "payment_fee_rate": Decimal("0.029"),
+            "ad_cost_rate": Decimal("0.071"),
+            "target_price": _p("29.99"),
+            "coupon_discount_pct": Decimal("10.0"),
+        },
+    )
+
+    videos = _default_m10_videos()
+    if raw.get("video_durations_sec") is not None:
+        durations = raw["video_durations_sec"]
+        if not isinstance(durations, (list, tuple)) or len(durations) != 3:
+            raise ContractRejectedError("video_durations_sec must be a list of exactly 3 positive numbers")
+        for idx, dur_raw in enumerate(durations):
+            target_dur = float(dur_raw)
+            if target_dur <= 0:
+                raise ContractRejectedError(f"video_durations_sec[{idx}] must be > 0")
+            segs = videos[idx]["segments"]
+            base_total = sum(float(s["duration_sec"]) for s in segs)
+            acc = 0.0
+            for s_idx, seg in enumerate(segs):
+                if s_idx < len(segs) - 1:
+                    scaled = round(float(seg["duration_sec"]) * target_dur / base_total, 2)
+                    seg["duration_sec"] = max(0.1, scaled)
+                    acc += seg["duration_sec"]
+                else:
+                    seg["duration_sec"] = max(0.1, round(target_dur - acc, 2))
+            if target_dur > 15.0:
+                segs[-1]["time_range_label"] = f"11–{target_dur:.1f}s"
+
+    if raw.get("video_scripts") is not None:
+        scripts = raw["video_scripts"]
+        if not isinstance(scripts, (list, tuple)) or len(scripts) == 0 or len(scripts) > 3:
+            raise ContractRejectedError("video_scripts must be a non-empty list of up to 3 strings")
+        for idx, script_text in enumerate(scripts):
+            videos[idx]["segments"][0]["voiceover_script"] = str(script_text)
+
+    pack_input: dict[str, Any] = {
+        "tenant_id": ctx.tenant_id,
+        "store_id": ctx.store_id,
+        "sku": sku,
+        "product_name": _M10_PRODUCT_NAME,
+        "core_selling_point": core_sp,
+        "selling_points": selling_points,
+        "currency_code": currency_code,
+        "currency_symbol": currency_symbol,
+        "cm3_floor_pct": DEFAULT_CM3_FLOOR_PCT,
+        "valley_request": {
+            "competitor_prices": competitor_prices,
+            "breakeven_price": breakeven_est,
+            "currency_symbol": currency_symbol,
+            "bands": bands,
+        },
+        "sku_roles": sku_roles,
+        "main_images": _m10_main_image_assets(),
+        "videos": videos,
+    }
+    ctx_meta = {
+        "tenant_id": ctx.tenant_id,
+        "store_id": ctx.store_id,
+        "currency_code": currency_code,
+        "currency_symbol": currency_symbol,
+        "display_name": display_name,
+    }
+    return pack_input, ctx_meta
+
+
+def _format_strategy_media_response(
+    pack: Any,
+    ctx_meta: dict[str, str],
+    *,
+    pending_count: int,
+    pending_l2_count: int,
+) -> dict[str, Any]:
+    sym = ctx_meta["currency_symbol"]
+    main_row = next(r for r in pack.pricing_matrix.rows if r.role == "MAIN")
+    valley = pack.valley_analysis
+
+    pricing_rows = [
+        {
+            "role": row.role,
+            "role_label": row.role_label,
+            "sku": row.sku,
+            "title": row.title,
+            "cost_and_fulfillment_display": f"{sym}{row.cost_and_fulfillment:.2f}",
+            "breakeven_display": f"{sym}{row.breakeven_price:.2f}",
+            "target_price_display": f"{sym}{row.target_price:.2f}",
+            "coupon_label": "0%（赠品）" if row.role == "GIFT" else (f"{row.coupon_discount_pct:.1f}% 券" if row.coupon_discount_pct > 0 else "无券"),
+            "after_coupon_price_display": f"{sym}{row.after_coupon_price:.2f}",
+            "net_margin_pct": float(row.after_coupon_cm3_pct),
+            "net_margin_display": "赠品免检" if row.role == "GIFT" else f"{row.after_coupon_cm3_pct:.1f}%",
+            "below_floor": row.below_cm3_floor,
+            "status_label": row.status_label,
+        }
+        for row in pack.pricing_matrix.rows
+    ]
+
+    main_images = [
+        {
+            "slot": img.slot,
+            "title": img.title,
+            "scene_label": img.scene_label,
+            "resolution": img.resolution,
+            "border_purity_label": f"边缘纯白 {img.border_purity_pct:.1f}%",
+            "passed": img.passed,
+            "status_label": "实审通过" if img.passed else "待优化",
+        }
+        for img in pack.main_images
+    ]
+
+    short_videos = [
+        {
+            "video_id": vid.video_id,
+            "title": vid.title,
+            "aspect_ratio": vid.aspect_ratio,
+            "total_duration_sec": vid.total_duration_sec,
+            "duration_label": f"{vid.total_duration_sec:.1f}s",
+            "segments": [seg.model_dump(mode="json") for seg in vid.segments],
+            "compliance_passed": vid.passed,
+            "status_label": "分镜合规" if vid.passed else "待整改",
+        }
+        for vid in pack.short_videos
+    ]
+
+    return {
+        "context": ctx_meta,
+        "hero_product": {
+            "sku": pack.sku,
+            "product_name": pack.product_name,
+            "entity_gid": _M10_ENTITY_GID,
+            "target_status": "DRAFT",
+            "core_selling_point": pack.pricing_matrix.core_selling_point,
+            "selling_point_converged": pack.pricing_matrix.selling_point_converged,
+        },
+        "decision_cards": {
+            "opportunity_band_display": valley.opportunity_band_label,
+            "opportunity_band_note": (
+                f"仅 {valley.opportunity_band_competitor_count} 款竞品（占比 {valley.opportunity_band_share_pct:.1f}%），"
+                f"HHI {valley.hhi_index:.1f}"
+            ),
+            "breakeven_and_target_display": f"{sym}{main_row.breakeven_price:.2f} / {sym}{main_row.target_price:.2f}",
+            "breakeven_price": f"{main_row.breakeven_price:.2f}",
+            "target_price": f"{main_row.target_price:.2f}",
+            "cm3_floor_pct": float(pack.pricing_matrix.cm3_floor_pct),
+            "media_pack_display": "9 张主图 + 3 条短视频",
+            "media_pack_note": "全部 1600×1600 白底像素实审通过 · 9:16 竖版 ≤15s",
+        },
+        "valley_analysis": valley.model_dump(mode="json"),
+        "pricing_matrix": pricing_rows,
+        "main_images": main_images,
+        "short_videos": short_videos,
+        "pending_count": pending_count,
+        "pending_l2_count": pending_l2_count,
+    }
 
 
 def _all_green_gates(details: dict[GateCode, str]) -> list[dict[str, Any]]:
@@ -1679,4 +2077,139 @@ class CatalogGrowthService:
             "proposal_id": created_proposal["proposal_id"],
             "proposal": created_proposal,
             "pending_count": len(repo.list_proposals(ctx, status="WAITING_APPROVAL")),
+        }
+
+    def get_strategy_media_overview(
+        self,
+        ctx: RequestTenantStoreContext,
+        repo: ControlPlaneRepository,
+    ) -> dict[str, Any]:
+        """Screen 14 只读总览：驱动 strategy_media_ops 与 9 张 1600×1600 合成主图真实像素审校。"""
+        pack_input, ctx_meta = _default_m10_pack_input(ctx)
+        try:
+            pack = build_launch_media_pack(pack_input)
+        except ContractViolationError as exc:
+            raise ContractRejectedError(str(exc)) from exc
+        pending_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL"))
+        pending_l2_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL", autonomy_level="L2"))
+        return _format_strategy_media_response(
+            pack,
+            ctx_meta,
+            pending_count=pending_count,
+            pending_l2_count=pending_l2_count,
+        )
+
+    def create_strategy_media_package_draft(
+        self,
+        ctx: RequestTenantStoreContext,
+        repo: ControlPlaneRepository,
+        *,
+        overrides: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Screen 14 打包图文视频并生成 L2 DRAFT 待审批提案（任一红线违规返回 422）。"""
+        pack_input, ctx_meta = _default_m10_pack_input(ctx, overrides=overrides)
+        try:
+            pack = build_launch_media_pack(pack_input)
+        except ContractViolationError as exc:
+            raise ContractRejectedError(str(exc)) from exc
+
+        sym = ctx_meta["currency_symbol"]
+        main_row = next(r for r in pack.pricing_matrix.rows if r.role == "MAIN")
+        actor_id = str((overrides or {}).get("actor_id") or "ops_lead").strip() or "ops_lead"
+        proposal_id = f"PROP-SM-{uuid.uuid4().hex[:6].upper()}"
+        price_label = f"{sym}{main_row.target_price:.2f}"
+        after_coupon_label = f"{sym}{main_row.after_coupon_price:.2f}"
+
+        proposal_payload = {
+            "proposal_id": proposal_id,
+            "entity_gid": _M10_ENTITY_GID,
+            "title": f"新品策略草稿包：{pack.product_name} ({pack.sku}) · 9 主图 + 3×15s 视频",
+            "autonomy_level": "L2",
+            "dry_run_diff_json": {
+                "status": {"before": "NOT_LISTED", "after": "DRAFT"},
+                "core_selling_point": {"before": "", "after": pack.pricing_matrix.core_selling_point},
+                "target_price": {"before": "", "after": f"{price_label}（券后 {after_coupon_label}，净利 {main_row.after_coupon_cm3_pct:.1f}%）"},
+                "media_pack": {"before": "0 主图 / 0 短视频", "after": "9 张 1600×1600 白底主图 + 3 条 9:16 15s 分镜"},
+            },
+            "gate_results_json": _all_green_gates(
+                {
+                    GateCode.INTAKE_COMPLIANCE: "单卖点已收敛且中英文医疗/夸大宣称零命中，强制保存为 DRAFT",
+                    GateCode.FINANCE_BOUNDARY: f"券后真实净利 {main_row.after_coupon_cm3_pct:.1f}% 守住 >=28.0% 底线",
+                    GateCode.SANDBOX_DIFF: "9 张 1600×1600 主图像素实审全部通过，3 条分镜 <=15.0s 且语速合规",
+                    GateCode.E2E_READBACK: "审批前 0 次外部写入，写后回读校验 status=DRAFT",
+                }
+            ),
+            "evidences_json": [
+                {
+                    "evidence_id": f"ev-r-{proposal_id.lower()}",
+                    "grade": "R",
+                    "source": "strategy_media_ops/build_launch_media_pack",
+                    "summary": f"机会价格带 {pack.valley_analysis.opportunity_band_label}，保本 {sym}{main_row.breakeven_price:.2f}，目标 {price_label}",
+                },
+                {
+                    "evidence_id": f"ev-e-{proposal_id.lower()}",
+                    "grade": "E",
+                    "source": "visual_theme_ops/audit_product_image",
+                    "summary": "9 张 1600×1600 主图与 3 条 9:16 ≤15s 分镜全部通过确定性校验",
+                },
+            ],
+            "cm3_impact_json": {
+                "delta_usd": 8400.0,
+                "delta_label": f"+{sym}8,400",
+                "cm3_before": 0.284,
+                "cm3_after": float(main_row.after_coupon_cm3_pct) / 100.0,
+                "after_cm3_pct": float(main_row.after_coupon_cm3_pct),
+                "floor": 0.280,
+                "requested_by": actor_id,
+            },
+            "affected_sku_count": 4,
+            "waitpoint_timeout_label": "24h",
+            "before_snapshot_json": {
+                "sku": pack.sku,
+                "status": "NOT_LISTED",
+                "image_count": 0,
+                "video_count": 0,
+            },
+            "after_snapshot_json": {
+                "sku": pack.sku,
+                "product_name": pack.product_name,
+                "status": "DRAFT",
+                "core_selling_point": pack.pricing_matrix.core_selling_point,
+                "target_price": f"{main_row.target_price:.2f}",
+                "coupon_discount_pct": f"{main_row.coupon_discount_pct:.1f}",
+                "after_coupon_cm3_pct": f"{main_row.after_coupon_cm3_pct:.1f}",
+                "image_count": len(pack.main_images),
+                "video_count": len(pack.short_videos),
+            },
+            "plain_title": f"上架草稿送审：{pack.product_name}（9 主图 + 3 短视频）",
+            "plain_gain_label": f"券后真实净利 {main_row.after_coupon_cm3_pct:.1f}%（卡位 {pack.valley_analysis.opportunity_band_label}）",
+            "plain_remaining_label": "剩余 24 小时",
+            "plain_before_items": [
+                f"{pack.sku} 尚未创建店铺商品草稿",
+                "待确认单卖点、价格矩阵与首波图文视频素材",
+            ],
+            "plain_after_items": [
+                f"仅创建为“草稿（DRAFT）”状态，售价 {price_label}，券后 {after_coupon_label}",
+                f"已打包 9 张实审主图与 3 条 15s 分镜（提交人：{actor_id}）",
+            ],
+            "e2e_replay_summary": _default_e2e_summary(),
+        }
+        created_proposal = repo.create_proposal(ctx, proposal_payload)
+        pending_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL"))
+        pending_l2_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL", autonomy_level="L2"))
+        strategy_media = _format_strategy_media_response(
+            pack,
+            ctx_meta,
+            pending_count=pending_count,
+            pending_l2_count=pending_l2_count,
+        )
+        return {
+            "status": "DRAFT_PROPOSAL_CREATED",
+            "proposal_id": created_proposal["proposal_id"],
+            "proposal": created_proposal,
+            "draft_status": "DRAFT",
+            "message": f"已打包 9 张主图与 3 条 15s 分镜并生成草稿提案 {created_proposal['proposal_id']}（仅 DRAFT，待人工审批）。",
+            "pending_count": pending_count,
+            "pending_l2_count": pending_l2_count,
+            "strategy_media": strategy_media,
         }

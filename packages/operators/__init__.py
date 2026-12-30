@@ -16,6 +16,7 @@ OPERATOR_DOMAINS = (
     "visual_theme_ops",
     "growth_inv_ops",
     "voc_audit_ops",
+    "strategy_media_ops",
 )
 
 __all__ = [

@@ -116,6 +116,36 @@ class RetentionActionRequest(BaseModel):
     note: str = Field(default="")
 
 
+class StrategyMediaPackageDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    sku: str | None = None
+    core_selling_point: str | None = None
+    selling_points: list[str] | None = None
+    target_price: float | None = Field(default=None, gt=0.0)
+    coupon_discount_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    video_durations_sec: list[float] | None = None
+    video_scripts: list[str] | None = None
+    actor_id: str | None = None
+
+
+class L3AutoExecuteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    idempotency_key: str = Field(min_length=1)
+    action_type: str = Field(min_length=1)
+    proposal_id: str | None = None
+    entity_gid: str = Field(default="gid://shopify/Order/98421", min_length=1)
+    title: str | None = None
+    dry_run_diff: dict[str, Any] | None = None
+    gate_results: list[dict[str, Any]] | None = None
+    evidences: list[dict[str, Any]] | None = None
+    before_snapshot: dict[str, Any] | None = None
+    after_snapshot: dict[str, Any] | None = None
+    cm3_impact: dict[str, Any] | None = None
+    actor_id: str = Field(default="routine_l3_guard", min_length=1)
+
+
 async def _parse_json_object_body(request: Request) -> dict[str, Any]:
     raw_bytes = await request.body()
     if not raw_bytes or not raw_bytes.strip():
@@ -211,6 +241,28 @@ def create_app(
         ctx = require_tenant_store_context()
         return _run_repo(lambda: repo.get_proposal(ctx, proposal_id))
 
+    @application.post("/api/v2/proposals/l3-auto-execute")
+    async def l3_auto_execute_proposal(request: Request) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        payload: L3AutoExecuteRequest = await _parse_idempotency_body(request, L3AutoExecuteRequest)
+        return _run_repo(
+            lambda: repo.l3_auto_execute(
+                ctx,
+                idempotency_key=payload.idempotency_key,
+                action_type=payload.action_type,
+                proposal_id=payload.proposal_id,
+                entity_gid=payload.entity_gid,
+                title=payload.title,
+                dry_run_diff=payload.dry_run_diff,
+                gate_results=payload.gate_results,
+                evidences=payload.evidences,
+                before_snapshot=payload.before_snapshot,
+                after_snapshot=payload.after_snapshot,
+                cm3_impact=payload.cm3_impact,
+                actor_id=payload.actor_id,
+            )
+        )
+
     @application.post("/api/v2/proposals/{proposal_id}/approve")
     async def approve_proposal(
         proposal_id: str,
@@ -276,6 +328,21 @@ def create_app(
     async def catalog_overview() -> dict[str, Any]:
         ctx = require_tenant_store_context()
         return _run_repo(lambda: cg_service.get_catalog_overview(ctx, repo))
+
+    @application.get("/api/v2/catalog/strategy-media")
+    async def catalog_strategy_media() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: cg_service.get_strategy_media_overview(ctx, repo))
+
+    @application.post("/api/v2/catalog/strategy-media/package-draft")
+    async def catalog_strategy_media_package_draft(
+        payload: StrategyMediaPackageDraftRequest | None = None,
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        overrides = payload.model_dump(exclude_none=True) if payload is not None else None
+        return _run_repo(
+            lambda: cg_service.create_strategy_media_package_draft(ctx, repo, overrides=overrides)
+        )
 
     @application.post("/api/v2/catalog/recipes/merge")
     async def catalog_merge_recipe(

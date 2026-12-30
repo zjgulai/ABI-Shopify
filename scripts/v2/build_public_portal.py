@@ -1,0 +1,1000 @@
+#!/usr/bin/env python3
+"""Deterministic pure-stdlib static generator for ABI-Shopify Screen 07 public portal.
+
+Generates a self-contained, zero-credential, read-only executive briefing HTML page
+(`apps/public-portal/index.html` and optional `--dist-dir/index.html`).
+Fails closed on any secret token, internal hostname, external URL, forbidden pure-white
+or gradient style token, backend jargon, or interactive write element.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_OUTPUT = REPO_ROOT / "apps" / "public-portal" / "index.html"
+
+DEFAULT_SNAPSHOT: dict[str, Any] = {
+    "title": "Momcozy 独立站经营简报 · 只读分享版",
+    "as_of_date": "2026-12-30",
+    "hero_badge": "只读经营摘要 · 核心结论",
+    "hero_headline": "近两周核心体验与搜索可见度同步改善，整体运行保持稳健",
+    "hero_summary": (
+        "过去 7 次全站巡检显示，店铺健康分与搜索曝光稳步上移，"
+        "核心页面打开流畅且无高优阻断项；行业曝光位列第二，仍具追赶榜首空间。"
+    ),
+    "cards": [
+        {
+            "label": "店铺健康度评分",
+            "value": "84/100 (+6)",
+            "note": "较上期提升 6 分 · 无高优阻断项",
+        },
+        {
+            "label": "搜索可见度评分",
+            "value": "76/100 (+11)",
+            "note": "较上期提升 11 分 · 核心词排名上移",
+        },
+        {
+            "label": "巡检达标率",
+            "value": "99.2%",
+            "note": "近 7 次全站抽检稳定运行 · 波动可控",
+        },
+    ],
+    "trend_caption": "页面打开速度 1.8 秒 · 体验流畅",
+    "trend_points": [
+        {"date": "12-12", "score": 78},
+        {"date": "12-15", "score": 79},
+        {"date": "12-18", "score": 78},
+        {"date": "12-21", "score": 81},
+        {"date": "12-24", "score": 82},
+        {"date": "12-27", "score": 83},
+        {"date": "12-30", "score": 84},
+    ],
+    "competitors": [
+        {"brand": "Elvie", "share": 26.8, "is_self": False},
+        {"brand": "Momcozy", "share": 24.1, "is_self": True},
+        {"brand": "Willow", "share": 19.4, "is_self": False},
+        {"brand": "Medela", "share": 16.2, "is_self": False},
+        {"brand": "Spectra", "share": 13.5, "is_self": False},
+    ],
+    "footer_disclaimer": (
+        "本页面为 Momcozy 独立站经营简报只读分享版，仅面向管理层与授权合作方内部传阅。"
+        "页面仅展示汇总指标、巡检趋势与行业曝光对比，不含任何店铺操作入口、后台凭据或交易明细，"
+        "请勿提交搜索引擎索引或公开外传。"
+    ),
+}
+
+FORBIDDEN_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("shopify-admin-token", re.compile(r"shpat_", re.IGNORECASE)),
+    ("shopify-shared-secret", re.compile(r"shpss_", re.IGNORECASE)),
+    ("api-sk-token", re.compile(r"(?<![a-zA-Z0-9])sk-[a-zA-Z0-9_-]+")),
+    ("bearer-header", re.compile(r"\bBearer\s+", re.IGNORECASE)),
+    ("myshopify-domain", re.compile(r"\.myshopify\.com\b", re.IGNORECASE)),
+    ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
+    ("internal-localhost", re.compile(r"\blocalhost\b", re.IGNORECASE)),
+    ("internal-loopback-ip", re.compile(r"\b(?:127\.0\.0\.1|0\.0\.0\.0)\b")),
+    (
+        "internal-private-ip",
+        re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b"),
+    ),
+    (
+        "internal-hostname-suffix",
+        re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|local|corp|lan|svc\.cluster\.local)\b", re.IGNORECASE),
+    ),
+    (
+        "internal-service-url",
+        re.compile(
+            r"\b(?:control-plane|orchestrator|sandbox|egress|pg16|redis7)\s*:\s*\d{2,5}\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+FORBIDDEN_HTML_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("hex-white-6", re.compile(r"#ffffff", re.IGNORECASE)),
+    ("hex-white-3", re.compile(r"#fff(?![0-9a-fA-F])", re.IGNORECASE)),
+    ("rgb-255", re.compile(r"rgb\(\s*255", re.IGNORECASE)),
+    ("rgba-255", re.compile(r"rgba\(\s*255", re.IGNORECASE)),
+    ("linear-gradient", re.compile(r"linear-gradient", re.IGNORECASE)),
+    ("radial-gradient", re.compile(r"radial-gradient", re.IGNORECASE)),
+    ("conic-gradient", re.compile(r"conic-gradient", re.IGNORECASE)),
+    ("as-any", re.compile(r"\bas\s+any\b")),
+    ("external-url", re.compile(r"(?:https?:)?//", re.IGNORECASE)),
+    ("script-tag", re.compile(r"<\s*script\b", re.IGNORECASE)),
+    ("link-tag", re.compile(r"<\s*link\b", re.IGNORECASE)),
+    ("iframe-tag", re.compile(r"<\s*iframe\b", re.IGNORECASE)),
+    ("form-tag", re.compile(r"<\s*form\b", re.IGNORECASE)),
+    ("button-tag", re.compile(r"<\s*button\b", re.IGNORECASE)),
+    ("input-tag", re.compile(r"<\s*(?:input|select|textarea)\b", re.IGNORECASE)),
+    ("aside-tag", re.compile(r"<\s*aside\b", re.IGNORECASE)),
+    ("fetch-call", re.compile(r"\bfetch\s*\(", re.IGNORECASE)),
+    ("xhr-call", re.compile(r"\bXMLHttpRequest\b", re.IGNORECASE)),
+    ("sidebar-marker", re.compile(r"\bsidebar\b", re.IGNORECASE)),
+)
+
+FORBIDDEN_JARGON_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Waitpoint", re.compile(r"Waitpoint", re.IGNORECASE)),
+    ("SCQA", re.compile(r"SCQA", re.IGNORECASE)),
+    ("幂等写入", re.compile(r"幂等写入")),
+    ("OpenRefine", re.compile(r"OpenRefine")),
+    ("Key Collision", re.compile(r"Key Collision")),
+    ("Levenshtein", re.compile(r"Levenshtein")),
+    ("PG16 RLS", re.compile(r"PG16 RLS")),
+    ("policy_field_exceptions", re.compile(r"policy_field_exceptions")),
+    ("KEK+DEK", re.compile(r"KEK\+DEK")),
+    ("pgvector", re.compile(r"pgvector")),
+    ("Cron:", re.compile(r"Cron:")),
+    ("GraphQL", re.compile(r"GraphQL", re.IGNORECASE)),
+    ("WAL", re.compile(r"\bWAL\b")),
+    ("Webhook", re.compile(r"Webhook", re.IGNORECASE)),
+)
+
+
+class PortalBuildError(ValueError):
+    """Raised when portal input or output violates fail-closed rules."""
+
+
+def _scan_patterns(text: str, patterns: tuple[tuple[str, re.Pattern[str]], ...], label: str) -> None:
+    violations: list[str] = []
+    for name, pattern in patterns:
+        match = pattern.search(text)
+        if match:
+            violations.append(f"{name}:{match.group(0)!r}")
+    if violations:
+        raise PortalBuildError(f"Fail-closed {label} check failed: {', '.join(violations)}")
+
+
+def validate_text_safety(text: str, *, is_html: bool) -> None:
+    _scan_patterns(text, FORBIDDEN_SECRET_PATTERNS, "secret/domain")
+    _scan_patterns(text, FORBIDDEN_JARGON_PATTERNS, "anti-jargon")
+    if is_html:
+        _scan_patterns(text, FORBIDDEN_HTML_PATTERNS, "html/style")
+
+
+def _esc(value: Any) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _validate_snapshot(raw: dict[str, Any]) -> dict[str, Any]:
+    required_keys = (
+        "title",
+        "as_of_date",
+        "hero_badge",
+        "hero_headline",
+        "hero_summary",
+        "cards",
+        "trend_caption",
+        "trend_points",
+        "competitors",
+        "footer_disclaimer",
+    )
+    missing = [key for key in required_keys if key not in raw]
+    if missing:
+        raise PortalBuildError(f"Snapshot missing required keys: {missing}")
+
+    cards = raw["cards"]
+    if not isinstance(cards, list) or len(cards) != 3:
+        raise PortalBuildError("Snapshot 'cards' must be a list of exactly 3 outcome cards")
+    for card in cards:
+        if not isinstance(card, dict) or not all(k in card for k in ("label", "value", "note")):
+            raise PortalBuildError("Each outcome card must include label, value, and note")
+
+    trend_points = raw["trend_points"]
+    if not isinstance(trend_points, list) or len(trend_points) != 7:
+        raise PortalBuildError("Snapshot 'trend_points' must contain exactly 7 inspections")
+    for pt in trend_points:
+        if not isinstance(pt, dict) or "date" not in pt or "score" not in pt:
+            raise PortalBuildError("Each trend point must include date and score")
+        score = float(pt["score"])
+        if not (0.0 <= score <= 100.0):
+            raise PortalBuildError(f"Trend score out of range [0, 100]: {score}")
+
+    competitors = raw["competitors"]
+    if not isinstance(competitors, list) or len(competitors) != 5:
+        raise PortalBuildError("Snapshot 'competitors' must contain exactly 5 industry brands")
+    for comp in competitors:
+        if not isinstance(comp, dict) or "brand" not in comp or "share" not in comp:
+            raise PortalBuildError("Each competitor entry must include brand and share")
+        share = float(comp["share"])
+        if not (0.0 <= share <= 100.0):
+            raise PortalBuildError(f"Competitor share out of range [0, 100]: {share}")
+
+    return raw
+
+
+def _build_trend_svg(points: list[dict[str, Any]]) -> str:
+    width = 760
+    height = 276
+    pad_left = 56
+    pad_right = 40
+    pad_top = 34
+    pad_bottom = 52
+    plot_w = width - pad_left - pad_right
+    plot_h = height - pad_top - pad_bottom
+
+    scores = [float(p["score"]) for p in points]
+    min_score = max(0.0, min(scores) - 4.0)
+    max_score = min(100.0, max(scores) + 4.0)
+    if max_score - min_score < 8.0:
+        min_score = max(0.0, max_score - 8.0)
+
+    def _x(idx: int) -> float:
+        return pad_left + (plot_w * idx / (len(points) - 1))
+
+    def _y(val: float) -> float:
+        ratio = (val - min_score) / (max_score - min_score)
+        return pad_top + plot_h * (1.0 - ratio)
+
+    coords = [(_x(i), _y(float(p["score"])), str(p["date"]), float(p["score"])) for i, p in enumerate(points)]
+    polyline_pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in coords)
+    area_pts = (
+        f"{coords[0][0]:.1f},{pad_top + plot_h:.1f} "
+        + polyline_pts
+        + f" {coords[-1][0]:.1f},{pad_top + plot_h:.1f}"
+    )
+
+    grid_lines: list[str] = []
+    for step in range(4):
+        tick_val = min_score + (max_score - min_score) * step / 3.0
+        gy = _y(tick_val)
+        grid_lines.append(
+            f'          <line x1="{pad_left}" y1="{gy:.1f}" x2="{width - pad_right}" y2="{gy:.1f}" '
+            f'stroke="#D8D4CC" stroke-width="1" stroke-dasharray="4 4" />'
+        )
+        grid_lines.append(
+            f'          <text x="{pad_left - 12}" y="{gy + 5:.1f}" text-anchor="end" '
+            f'fill="#314C44" font-size="13" font-family="Source Code Pro, monospace">{tick_val:.0f}</text>'
+        )
+
+    nodes: list[str] = []
+    for i, (x, y, label, score) in enumerate(coords):
+        is_latest = i == len(coords) - 1
+        dot_fill = "#CBA258" if is_latest else "#006241"
+        dot_radius = "7" if is_latest else "5.5"
+        score_text = f"{score:.0f}" if score.is_integer() else f"{score:.1f}"
+        nodes.append(
+            f'          <circle cx="{x:.1f}" cy="{y:.1f}" r="{dot_radius}" '
+            f'fill="{dot_fill}" stroke="#F2F0EB" stroke-width="2.5" />'
+        )
+        nodes.append(
+            f'          <text x="{x:.1f}" y="{y - 14:.1f}" text-anchor="middle" '
+            f'fill="#1E3932" font-size="14" font-weight="600" '
+            f'font-family="Source Code Pro, monospace">{_esc(score_text)}</text>'
+        )
+        nodes.append(
+            f'          <text x="{x:.1f}" y="{height - 20}" text-anchor="middle" '
+            f'fill="#314C44" font-size="13" font-family="Source Code Pro, monospace">{_esc(label)}</text>'
+        )
+
+    parts = [
+        f'        <svg class="trend-svg" viewBox="0 0 {width} {height}" role="img" '
+        f'aria-labelledby="trend-svg-title trend-svg-desc">',
+        '          <title id="trend-svg-title">近 7 次全站巡检健康趋势</title>',
+        '          <desc id="trend-svg-desc">展示近 7 次全站巡检健康分从期初到期末的连续变化走势。</desc>',
+        f'          <rect x="0" y="0" width="{width}" height="{height}" rx="12" fill="#EAE7E0" />',
+        *grid_lines,
+        f'          <line x1="{pad_left}" y1="{pad_top + plot_h:.1f}" '
+        f'x2="{width - pad_right}" y2="{pad_top + plot_h:.1f}" stroke="#D8D4CC" stroke-width="1.5" />',
+        f'          <polygon points="{area_pts}" fill="#87D7AD" fill-opacity="0.22" />',
+        f'          <polyline points="{polyline_pts}" fill="none" stroke="#006241" '
+        f'stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />',
+        *nodes,
+        "        </svg>",
+    ]
+    return "\n".join(parts)
+
+
+def _build_competitor_rows(competitors: list[dict[str, Any]]) -> str:
+    max_share = max(float(item["share"]) for item in competitors)
+    scale_cap = max(max_share * 1.12, 30.0)
+    rows: list[str] = []
+    for rank, item in enumerate(competitors, start=1):
+        brand = _esc(item["brand"])
+        share = float(item["share"])
+        is_self = bool(item.get("is_self", False))
+        bar_pct = max(4.0, min(100.0, (share / scale_cap) * 100.0))
+        row_cls = "comp-row comp-row-self" if is_self else "comp-row"
+        fill_cls = "comp-bar-fill comp-bar-self" if is_self else "comp-bar-fill"
+        tag = '<span class="self-pill">本品牌</span>' if is_self else ""
+        rows.append(
+            f'          <li class="{row_cls}">\n'
+            f'            <div class="comp-brand"><span class="comp-rank">{rank}</span>'
+            f'<span class="comp-name">{brand}</span>{tag}</div>\n'
+            f'            <div class="comp-track" aria-hidden="true">'
+            f'<div class="{fill_cls}" style="width: {bar_pct:.2f}%"></div></div>\n'
+            f'            <div class="comp-value tabular-nums">{share:.1f}%</div>\n'
+            f"          </li>"
+        )
+    return "\n".join(rows)
+
+
+def render_portal_html(snapshot: dict[str, Any]) -> str:
+    validated = _validate_snapshot(snapshot)
+    cards_html = "\n".join(
+        f'          <article class="kpi-card">\n'
+        f'            <p class="kpi-label">{_esc(card["label"])}</p>\n'
+        f'            <p class="kpi-value tabular-nums">{_esc(card["value"])}</p>\n'
+        f'            <p class="kpi-note">{_esc(card["note"])}</p>\n'
+        f"          </article>"
+        for card in validated["cards"]
+    )
+    trend_svg = _build_trend_svg(validated["trend_points"])
+    comp_rows = _build_competitor_rows(validated["competitors"])
+    total_share = sum(float(c["share"]) for c in validated["competitors"])
+
+    title = _esc(validated["title"])
+    as_of = _esc(validated["as_of_date"])
+    hero_badge = _esc(validated["hero_badge"])
+    hero_headline = _esc(validated["hero_headline"])
+    hero_summary = _esc(validated["hero_summary"])
+    trend_caption = _esc(validated["trend_caption"])
+    footer_disclaimer = _esc(validated["footer_disclaimer"])
+
+    rendered = f"""<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title}</title>
+    <style>
+      :root {{
+        --cream: #F2F0EB;
+        --cream-soft: #EAE7E0;
+        --store-green: #1E3932;
+        --forest-elevated: #27473F;
+        --primary: #006241;
+        --gold: #CBA258;
+        --mint: #87D7AD;
+        --hairline-cream: #D8D4CC;
+        --hairline-green: #2A4A41;
+        --muted: #314C44;
+        --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
+        --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+        --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }}
+
+      *,
+      *::before,
+      *::after {{
+        box-sizing: border-box;
+      }}
+
+      html,
+      body {{
+        margin: 0;
+        padding: 0;
+        background-color: var(--cream);
+        color: var(--store-green);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+        overflow-x: hidden;
+      }}
+
+      .tabular-nums {{
+        font-variant-numeric: tabular-nums lining-nums;
+      }}
+
+      .page-shell {{
+        width: 100%;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 24px 48px;
+      }}
+
+      .topbar {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 20px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        background-color: var(--cream-soft);
+        border: 1px solid var(--hairline-cream);
+        border-radius: 14px;
+      }}
+
+      .brand-group {{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }}
+
+      .brand-mark {{
+        width: 28px;
+        height: 28px;
+        flex: 0 0 28px;
+        display: block;
+      }}
+
+      .brand-title {{
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--store-green);
+        letter-spacing: 0.01em;
+      }}
+
+      .nav-and-date {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+      }}
+
+      .anchor-nav {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+      }}
+
+      .anchor-nav a {{
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 4px 2px;
+        border-bottom: 2px solid transparent;
+      }}
+
+      .anchor-nav a:hover,
+      .anchor-nav a:focus-visible {{
+        color: var(--primary);
+        border-bottom-color: var(--primary);
+        outline: none;
+      }}
+
+      .date-pill {{
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 50px;
+        background-color: var(--cream);
+        border: 1px solid var(--hairline-cream);
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        white-space: nowrap;
+      }}
+
+      .hero {{
+        background-color: var(--store-green);
+        color: var(--cream);
+        border: 1px solid var(--hairline-green);
+        border-radius: 20px;
+        padding: 32px;
+        margin-bottom: 24px;
+      }}
+
+      .hero-badge {{
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 50px;
+        background-color: var(--gold);
+        color: var(--store-green);
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }}
+
+      .hero h1 {{
+        margin: 0 0 12px;
+        font-family: var(--font-display);
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.25;
+        color: var(--cream);
+      }}
+
+      .hero-summary {{
+        margin: 0;
+        max-width: 760px;
+        font-size: 15px;
+        color: var(--cream-soft);
+      }}
+
+      .kpi-grid {{
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 26px;
+        padding-top: 24px;
+        border-top: 1px solid var(--hairline-green);
+        align-items: stretch;
+      }}
+
+      .kpi-card {{
+        background-color: var(--forest-elevated);
+        border: 1px solid var(--hairline-green);
+        border-radius: 14px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+      }}
+
+      .kpi-label {{
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--mint);
+        font-weight: 600;
+      }}
+
+      .kpi-value {{
+        margin: 0 0 8px;
+        font-family: var(--font-display);
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.15;
+        color: var(--cream);
+      }}
+
+      .kpi-note {{
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--cream-soft);
+      }}
+
+      .panel {{
+        background-color: var(--cream-soft);
+        border: 1px solid var(--hairline-cream);
+        border-radius: 18px;
+        padding: 26px 28px;
+        margin-bottom: 24px;
+      }}
+
+      .panel-header {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 18px;
+      }}
+
+      .panel-title {{
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--store-green);
+      }}
+
+      .panel-sub {{
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }}
+
+      .status-chip {{
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 50px;
+        background-color: var(--store-green);
+        color: var(--mint);
+        font-size: 12.5px;
+        font-weight: 600;
+      }}
+
+      .status-dot {{
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: var(--mint);
+      }}
+
+      .trend-figure {{
+        margin: 0;
+      }}
+
+      .trend-frame {{
+        width: 100%;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid var(--hairline-cream);
+        background-color: var(--cream-soft);
+      }}
+
+      .trend-svg {{
+        display: block;
+        width: 100%;
+        height: auto;
+      }}
+
+      .trend-caption {{
+        margin: 12px 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--store-green);
+      }}
+
+      .trend-caption-note {{
+        font-size: 12.5px;
+        font-weight: 400;
+        color: var(--muted);
+      }}
+
+      .comp-list {{
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }}
+
+      .comp-row {{
+        display: grid;
+        grid-template-columns: 168px minmax(0, 1fr) 64px;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background-color: var(--cream);
+        border: 1px solid var(--hairline-cream);
+      }}
+
+      .comp-row-self {{
+        border-color: var(--primary);
+        background-color: var(--cream);
+      }}
+
+      .comp-brand {{
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }}
+
+      .comp-rank {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        flex: 0 0 22px;
+        border-radius: 50%;
+        background-color: var(--cream-soft);
+        border: 1px solid var(--hairline-cream);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }}
+
+      .comp-row-self .comp-rank {{
+        background-color: var(--store-green);
+        border-color: var(--store-green);
+        color: var(--cream);
+      }}
+
+      .comp-name {{
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--store-green);
+        white-space: nowrap;
+      }}
+
+      .self-pill {{
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 50px;
+        background-color: var(--gold);
+        color: var(--store-green);
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+      }}
+
+      .comp-track {{
+        width: 100%;
+        height: 14px;
+        border-radius: 50px;
+        background-color: var(--cream-soft);
+        border: 1px solid var(--hairline-cream);
+        overflow: hidden;
+      }}
+
+      .comp-bar-fill {{
+        height: 100%;
+        border-radius: 50px;
+        background-color: var(--muted);
+      }}
+
+      .comp-bar-self {{
+        background-color: var(--primary);
+      }}
+
+      .comp-value {{
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--store-green);
+      }}
+
+      .comp-footnote {{
+        margin: 14px 0 0;
+        font-size: 12.5px;
+        color: var(--muted);
+      }}
+
+      .footer {{
+        padding: 18px 20px;
+        border-top: 1px solid var(--hairline-cream);
+        color: var(--muted);
+        font-size: 12.5px;
+      }}
+
+      .footer p {{
+        margin: 0 0 6px;
+      }}
+
+      .footer p:last-child {{
+        margin-bottom: 0;
+      }}
+
+      @media (max-width: 760px) {{
+        .page-shell {{
+          padding: 14px 14px 36px;
+        }}
+
+        .topbar {{
+          padding: 12px 14px;
+        }}
+
+        .brand-title {{
+          font-size: 14px;
+        }}
+
+        .hero {{
+          padding: 22px 18px;
+          border-radius: 16px;
+        }}
+
+        .hero h1 {{
+          font-size: 24px;
+        }}
+
+        .kpi-grid {{
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }}
+
+        .kpi-value {{
+          font-size: 26px;
+        }}
+
+        .panel {{
+          padding: 20px 16px;
+          border-radius: 16px;
+        }}
+
+        .panel-title {{
+          font-size: 20px;
+        }}
+
+        .comp-row {{
+          grid-template-columns: 1fr 56px;
+          grid-template-areas:
+            "brand value"
+            "track track";
+          gap: 8px 10px;
+        }}
+
+        .comp-brand {{
+          grid-area: brand;
+        }}
+
+        .comp-value {{
+          grid-area: value;
+        }}
+
+        .comp-track {{
+          grid-area: track;
+        }}
+      }}
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <rect x="0" y="0" width="28" height="28" rx="8" fill="#1E3932" />
+            <rect x="6" y="15" width="4" height="7" rx="1.5" fill="#87D7AD" />
+            <rect x="12" y="11" width="4" height="11" rx="1.5" fill="#CBA258" />
+            <rect x="18" y="6" width="4" height="16" rx="1.5" fill="#F2F0EB" />
+          </svg>
+          <p class="brand-title">{title}</p>
+        </div>
+        <div class="nav-and-date">
+          <nav class="anchor-nav" aria-label="简报导航">
+            <a href="#conclusion">核心结论</a>
+            <a href="#trend">健康趋势</a>
+            <a href="#benchmark">竞品对比</a>
+          </nav>
+          <span class="date-pill tabular-nums">数据截至 {as_of}</span>
+        </div>
+      </header>
+
+      <main>
+        <section id="conclusion" class="hero" aria-labelledby="conclusion-heading">
+          <span class="hero-badge">{hero_badge}</span>
+          <h1 id="conclusion-heading">{hero_headline}</h1>
+          <p class="hero-summary">{hero_summary}</p>
+          <div class="kpi-grid">
+{cards_html}
+          </div>
+        </section>
+
+        <section id="trend" class="panel" aria-labelledby="trend-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="trend-heading" class="panel-title">健康趋势 · 近 7 次全站巡检</h2>
+              <p class="panel-sub">连续追踪店铺体检综合得分，金色节点为最新一次巡检</p>
+            </div>
+            <span class="status-chip"><span class="status-dot" aria-hidden="true"></span>运行平稳</span>
+          </div>
+          <figure class="trend-figure">
+            <div class="trend-frame">
+{trend_svg}
+            </div>
+            <figcaption class="trend-caption">
+              <span>{trend_caption}</span>
+              <span class="trend-caption-note tabular-nums">统计周期：近 7 次全站巡检 · 截至 {as_of}</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="benchmark" class="panel" aria-labelledby="benchmark-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="benchmark-heading" class="panel-title">竞品对比 · 行业搜索曝光前五名</h2>
+              <p class="panel-sub">按主要搜索入口自然与品牌词综合曝光占比统计</p>
+            </div>
+          </div>
+          <ul class="comp-list">
+{comp_rows}
+          </ul>
+          <p class="comp-footnote tabular-nums">注：以上前五名曝光占比合计 {total_share:.1f}%，仅作行业横向趋势参考。</p>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>{footer_disclaimer}</p>
+        <p class="tabular-nums">数据截至 {as_of} · 纯静态只读分享版 · 禁止搜索引擎抓取</p>
+      </footer>
+    </div>
+  </body>
+</html>
+"""
+    validate_text_safety(rendered, is_html=True)
+    return rendered
+
+
+def _load_snapshot(snapshot_path: Path | None) -> dict[str, Any]:
+    if snapshot_path is None:
+        return DEFAULT_SNAPSHOT
+    raw_text = snapshot_path.read_text(encoding="utf-8")
+    validate_text_safety(raw_text, is_html=False)
+    try:
+        parsed = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        raise PortalBuildError(f"Invalid snapshot JSON in {snapshot_path}: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise PortalBuildError("Snapshot JSON root must be an object")
+    return parsed
+
+
+def _write_atomic(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".portal_build.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+        os.chmod(tmp_name, 0o644)
+        os.replace(tmp_name, path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+def _check_file(path: Path, expected: str) -> list[str]:
+    errors: list[str] = []
+    if not path.is_file():
+        errors.append(f"Missing generated file: {path}")
+        return errors
+    actual = path.read_text(encoding="utf-8")
+    try:
+        validate_text_safety(actual, is_html=True)
+    except PortalBuildError as exc:
+        errors.append(f"{path}: {exc}")
+    if actual != expected:
+        errors.append(f"Deterministic drift detected in {path}")
+    return errors
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Build or verify the Screen 07 zero-credential read-only public portal."
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help="Target index.html path (default: apps/public-portal/index.html).",
+    )
+    parser.add_argument(
+        "--dist-dir",
+        type=Path,
+        default=None,
+        help="Optional dist directory to also write/check index.html.",
+    )
+    parser.add_argument(
+        "--snapshot-json",
+        type=Path,
+        default=None,
+        help="Optional sanitized JSON snapshot overriding built-in Screen 07 defaults.",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify target HTML matches deterministic build and passes safety checks.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        snapshot = _load_snapshot(args.snapshot_json)
+        html_doc = render_portal_html(snapshot)
+    except PortalBuildError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    targets = [args.output]
+    if args.dist_dir is not None:
+        targets.append(args.dist_dir / "index.html")
+
+    if args.check:
+        errors: list[str] = []
+        for target in targets:
+            errors.extend(_check_file(target, html_doc))
+        if errors:
+            for err in errors:
+                print(f"CHECK_FAIL: {err}", file=sys.stderr)
+            return 1
+        print(f"PORTAL_CHECK_OK files={len(targets)} bytes={len(html_doc.encode('utf-8'))}")
+        return 0
+
+    for target in targets:
+        _write_atomic(target, html_doc)
+    print(f"PORTAL_BUILD_OK files={len(targets)} bytes={len(html_doc.encode('utf-8'))}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

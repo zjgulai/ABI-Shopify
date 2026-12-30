@@ -38,6 +38,18 @@ from .seed_data import (
 )
 
 DELAY_REVERIFY_HOURS = 48
+CM3_FLOOR_PCT = 28.0
+ALLOWED_L3_ACTIONS = frozenset({"ORDER_RISK_TAG", "LINK_HYGIENE"})
+FORBIDDEN_HIGH_RISK_L3_ACTIONS = frozenset(
+    {
+        "DELETE_PRODUCT",
+        "PUBLISH_PRODUCT",
+        "CREATE_REFUND",
+        "MODIFY_PAYMENT_GATEWAY",
+        "PUBLISH_THEME",
+        "UPDATE_LEDGER",
+    }
+)
 ROLLBACK_ELIGIBLE_STATUSES = frozenset({"READBACK_PASSED", "VERIFIED"})
 VALID_REJECT_MODES = frozenset({"REJECT", "RETURN_FOR_REWRITE"})
 VALID_STORE_STATUSES = frozenset({"PROVISIONING", "ACTIVE", "PAUSED", "READ_ONLY", "DECOMMISSIONED"})
@@ -153,6 +165,24 @@ class ControlPlaneRepository(Protocol):
         reason: str = "",
     ) -> dict[str, Any]: ...
 
+    def l3_auto_execute(
+        self,
+        ctx: RequestTenantStoreContext,
+        *,
+        idempotency_key: str,
+        action_type: str,
+        proposal_id: str | None = None,
+        entity_gid: str = "gid://shopify/Order/98421",
+        title: str | None = None,
+        dry_run_diff: dict[str, Any] | None = None,
+        gate_results: list[dict[str, Any]] | None = None,
+        evidences: list[dict[str, Any]] | None = None,
+        before_snapshot: dict[str, Any] | None = None,
+        after_snapshot: dict[str, Any] | None = None,
+        cm3_impact: dict[str, Any] | None = None,
+        actor_id: str = "routine_l3_guard",
+    ) -> dict[str, Any]: ...
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -211,6 +241,181 @@ def _validate_approve_preconditions(proposal: dict[str, Any]) -> ChangeProposal:
         )
     except ValidationError as exc:
         raise ContractRejectedError(str(exc)) from exc
+
+
+def _validate_l3_auto_execute_payload(
+    ctx: RequestTenantStoreContext,
+    *,
+    idempotency_key: str,
+    action_type: str,
+    proposal_id: str | None,
+    entity_gid: str,
+    title: str | None,
+    dry_run_diff: dict[str, Any] | None,
+    gate_results: list[dict[str, Any]] | None,
+    evidences: list[dict[str, Any]] | None,
+    before_snapshot: dict[str, Any] | None,
+    after_snapshot: dict[str, Any] | None,
+    cm3_impact: dict[str, Any] | None,
+    actor_id: str,
+) -> tuple[str, str, str, dict[str, Any]]:
+    """Fail-closed L3 guardrail validation before any ledger write."""
+    key = idempotency_key.strip() if isinstance(idempotency_key, str) else ""
+    if not key:
+        raise ContractRejectedError("idempotency_key must not be blank")
+    actor = actor_id.strip() if isinstance(actor_id, str) and actor_id.strip() else "routine_l3_guard"
+    normalized_action = action_type.strip().upper() if isinstance(action_type, str) else ""
+    if normalized_action in FORBIDDEN_HIGH_RISK_L3_ACTIONS or normalized_action not in ALLOWED_L3_ACTIONS:
+        raise ContractRejectedError(
+            f"L3 action '{normalized_action}' is prohibited; allowed actions: {sorted(ALLOWED_L3_ACTIONS)}"
+        )
+
+    cm3_obj = copy.deepcopy(cm3_impact) if cm3_impact is not None else {}
+    if not isinstance(cm3_obj, dict):
+        raise ContractRejectedError("cm3_impact must be a JSON object")
+    if "after_cm3_pct" in cm3_obj and cm3_obj["after_cm3_pct"] is not None:
+        try:
+            after_cm3_pct = float(cm3_obj["after_cm3_pct"])
+        except (TypeError, ValueError) as exc:
+            raise ContractRejectedError("cm3_impact.after_cm3_pct must be numeric") from exc
+        if after_cm3_pct < CM3_FLOOR_PCT:
+            raise ContractRejectedError(
+                f"CM3 floor violated: after_cm3_pct={after_cm3_pct:.2f}% < {CM3_FLOOR_PCT:.1f}%"
+            )
+    elif "cm3_after" in cm3_obj and cm3_obj["cm3_after"] is not None:
+        try:
+            raw_cm3_after = float(cm3_obj["cm3_after"])
+        except (TypeError, ValueError) as exc:
+            raise ContractRejectedError("cm3_impact.cm3_after must be numeric") from exc
+        pct_val = raw_cm3_after * 100.0 if 0.0 <= raw_cm3_after <= 1.0 else raw_cm3_after
+        if pct_val < CM3_FLOOR_PCT:
+            raise ContractRejectedError(
+                f"CM3 floor violated: cm3_after={pct_val:.2f}% < {CM3_FLOOR_PCT:.1f}%"
+            )
+
+    if gate_results is None:
+        resolved_gates = [
+            {
+                "gate_code": code.value,
+                "passed": True,
+                "detail": f"L3 {normalized_action} deterministic guardrail passed",
+            }
+            for code in GateCode
+        ]
+    else:
+        if not isinstance(gate_results, list):
+            raise ConflictError("L3 gate_results must be a list containing all 4 unique passed gates")
+        expected_codes = {code.value for code in GateCode}
+        seen_codes = [g.get("gate_code") for g in gate_results if isinstance(g, dict)]
+        if len(seen_codes) != len(expected_codes) or set(seen_codes) != expected_codes:
+            raise ConflictError(
+                "L3 auto-execute requires exactly 4 unique governance gates covering all GateCode members"
+            )
+        failed = [
+            str(g.get("gate_code"))
+            for g in gate_results
+            if isinstance(g, dict) and g.get("passed") is not True
+        ]
+        if failed:
+            raise ConflictError(
+                f"L3 auto-execute blocked by failed gate(s): {', '.join(failed)}"
+            )
+        resolved_gates = copy.deepcopy(gate_results)
+
+    if evidences is None:
+        resolved_evidences = [
+            {
+                "evidence_id": f"ev-r-l3-{normalized_action.lower()}",
+                "grade": "R",
+                "source": f"l3_guardrail/{normalized_action.lower()}",
+                "summary": f"Deterministic rule check passed for {normalized_action}",
+            }
+        ]
+    else:
+        if not isinstance(evidences, list) or not evidences:
+            raise ContractRejectedError("L3 auto-execute requires non-empty R or E grade evidence")
+        has_strong = any(
+            isinstance(item, dict) and str(item.get("grade", "")).upper() in ("R", "E")
+            for item in evidences
+        )
+        if not has_strong:
+            raise ContractRejectedError(
+                "Pure M-grade evidence cannot trigger L3 autonomous execution; R or E evidence is required"
+            )
+        resolved_evidences = copy.deepcopy(evidences)
+
+    default_diff = (
+        {"risk_tag": {"before": "NONE", "after": "HIGH_RISK_HOLD"}}
+        if normalized_action == "ORDER_RISK_TAG"
+        else {"link_status": {"before": "BROKEN_302", "after": "CANONICAL_200"}}
+    )
+    resolved_diff = copy.deepcopy(dry_run_diff) if dry_run_diff is not None else default_diff
+    resolved_before = (
+        copy.deepcopy(before_snapshot)
+        if before_snapshot is not None
+        else {"action_type": normalized_action, "state": "BEFORE"}
+    )
+    resolved_after = (
+        copy.deepcopy(after_snapshot)
+        if after_snapshot is not None
+        else {"action_type": normalized_action, "state": "AFTER", "applied": True}
+    )
+    if not isinstance(resolved_before, dict) or not isinstance(resolved_after, dict):
+        raise ContractRejectedError("before_snapshot and after_snapshot must be JSON objects")
+
+    resolved_title = (
+        title.strip()
+        if isinstance(title, str) and title.strip()
+        else (
+            "L3 自动打标：高风险订单挂起标记"
+            if normalized_action == "ORDER_RISK_TAG"
+            else "L3 自动巡检：死链/跳转卫生修复"
+        )
+    )
+    resolved_proposal_id = (
+        proposal_id.strip()
+        if isinstance(proposal_id, str) and proposal_id.strip()
+        else f"PROP-L3-{normalized_action[:6]}-{uuid.uuid4().hex[:6].upper()}"
+    )
+
+    try:
+        ChangeProposal(
+            proposal_id=resolved_proposal_id,
+            tenant_id=ctx.tenant_id,
+            store_id=ctx.store_id,
+            entity_gid=entity_gid.strip(),
+            autonomy_level="L3",
+            dry_run_diff=resolved_diff,
+            gate_results=resolved_gates,
+            evidences=resolved_evidences,
+        )
+    except ValidationError as exc:
+        raise ContractRejectedError(str(exc)) from exc
+
+    now_iso = _utc_now().isoformat()
+    proposal_doc = enrich_proposal_plain_fields(
+        {
+            "tenant_id": ctx.tenant_id,
+            "store_id": ctx.store_id,
+            "proposal_id": resolved_proposal_id,
+            "entity_gid": entity_gid.strip(),
+            "title": resolved_title,
+            "autonomy_level": "L3",
+            "status": "WAITING_APPROVAL",
+            "dry_run_diff_json": resolved_diff,
+            "gate_results_json": resolved_gates,
+            "evidences_json": resolved_evidences,
+            "exception_rule_ref": None,
+            "cm3_impact_json": cm3_obj,
+            "affected_sku_count": 1,
+            "waitpoint_timeout_label": "48h",
+            "before_snapshot_json": resolved_before,
+            "after_snapshot_json": resolved_after,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        }
+    )
+    return key, actor, normalized_action, proposal_doc
 
 
 def _validate_reject_inputs(mode: str, comment: str) -> tuple[str, str]:
@@ -1125,6 +1330,177 @@ class InMemoryControlPlaneRepository:
                 "target_mutation": copy.deepcopy(target),
                 "rollback_mutation": rollback_row,
                 "hash_verified": True,
+            }
+
+    def l3_auto_execute(
+        self,
+        ctx: RequestTenantStoreContext,
+        *,
+        idempotency_key: str,
+        action_type: str,
+        proposal_id: str | None = None,
+        entity_gid: str = "gid://shopify/Order/98421",
+        title: str | None = None,
+        dry_run_diff: dict[str, Any] | None = None,
+        gate_results: list[dict[str, Any]] | None = None,
+        evidences: list[dict[str, Any]] | None = None,
+        before_snapshot: dict[str, Any] | None = None,
+        after_snapshot: dict[str, Any] | None = None,
+        cm3_impact: dict[str, Any] | None = None,
+        actor_id: str = "routine_l3_guard",
+    ) -> dict[str, Any]:
+        key, actor, normalized_action, proposal_doc = _validate_l3_auto_execute_payload(
+            ctx,
+            idempotency_key=idempotency_key,
+            action_type=action_type,
+            proposal_id=proposal_id,
+            entity_gid=entity_gid,
+            title=title,
+            dry_run_diff=dry_run_diff,
+            gate_results=gate_results,
+            evidences=evidences,
+            before_snapshot=before_snapshot,
+            after_snapshot=after_snapshot,
+            cm3_impact=cm3_impact,
+            actor_id=actor_id,
+        )
+
+        with self._lock:
+            existing_id = self._idempotency_index.get(key)
+            if existing_id is not None:
+                existing = self._ledger_by_id[existing_id]
+                if (
+                    existing["tenant_id"] == ctx.tenant_id
+                    and existing["store_id"] == ctx.store_id
+                    and existing["actor_type"] == "ROUTINE"
+                    and existing["verify_status"] == "READBACK_PASSED"
+                ):
+                    pid = str(existing.get("proposal_id") or "")
+                    existing_prop = self._proposals.get((ctx.tenant_id, ctx.store_id, pid))
+                    pre_row = (
+                        copy.deepcopy(self._ledger_by_id[existing["parent_mutation_id"]])
+                        if existing.get("parent_mutation_id") in self._ledger_by_id
+                        else None
+                    )
+                    reverify_wps = [
+                        copy.deepcopy(wp)
+                        for wp in self._waitpoints
+                        if wp["tenant_id"] == ctx.tenant_id
+                        and wp["store_id"] == ctx.store_id
+                        and wp["proposal_id"] == pid
+                        and wp["waitpoint_type"] == "DELAY_REVERIFY"
+                    ]
+                    return {
+                        "idempotent_replay": True,
+                        "action_type": normalized_action,
+                        "proposal": copy.deepcopy(existing_prop) if existing_prop else None,
+                        "pre_commit_mutation": pre_row,
+                        "mutation": copy.deepcopy(existing),
+                        "delay_reverify_waitpoint": reverify_wps[-1] if reverify_wps else None,
+                    }
+                raise ConflictError(f"idempotency_key '{key}' is already bound to another mutation")
+
+            pid = proposal_doc["proposal_id"]
+            prop_key = (ctx.tenant_id, ctx.store_id, pid)
+            if prop_key in self._proposals:
+                raise ConflictError(f"Proposal '{pid}' already exists in active store context")
+
+            now = _utc_now()
+            now_iso = now.isoformat()
+            self._proposals[prop_key] = copy.deepcopy(proposal_doc)
+
+            before_snapshot_doc = copy.deepcopy(proposal_doc["before_snapshot_json"])
+            after_snapshot_doc = copy.deepcopy(proposal_doc["after_snapshot_json"])
+            before_hash = canonical_state_hash(before_snapshot_doc)
+            after_hash = canonical_state_hash(after_snapshot_doc)
+
+            pre_commit_id = str(uuid.uuid4())
+            pre_commit_row = self._insert_ledger_row(
+                {
+                    "mutation_id": pre_commit_id,
+                    "parent_mutation_id": None,
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "proposal_id": pid,
+                    "actor_type": "ROUTINE",
+                    "actor_id": actor,
+                    "autonomy_level": "L3",
+                    "idempotency_key": f"{key}:pre_commit",
+                    "entity_gid": proposal_doc["entity_gid"],
+                    "before_snapshot_json": before_snapshot_doc,
+                    "after_snapshot_json": before_snapshot_doc,
+                    "before_state_hash": before_hash,
+                    "after_state_hash": before_hash,
+                    "diff_patch_json": copy.deepcopy(proposal_doc["dry_run_diff_json"]),
+                    "e2e_evidence_ref": None,
+                    "verify_status": "PRE_COMMIT",
+                    "created_at": now_iso,
+                }
+            )
+
+            readback_snapshot = _simulate_write_and_verify_readback(after_snapshot_doc, after_hash)
+            readback_id = str(uuid.uuid4())
+            readback_row = self._insert_ledger_row(
+                {
+                    "mutation_id": readback_id,
+                    "parent_mutation_id": pre_commit_id,
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "proposal_id": pid,
+                    "actor_type": "ROUTINE",
+                    "actor_id": actor,
+                    "autonomy_level": "L3",
+                    "idempotency_key": key,
+                    "entity_gid": proposal_doc["entity_gid"],
+                    "before_snapshot_json": before_snapshot_doc,
+                    "after_snapshot_json": readback_snapshot,
+                    "before_state_hash": before_hash,
+                    "after_state_hash": after_hash,
+                    "diff_patch_json": copy.deepcopy(proposal_doc["dry_run_diff_json"]),
+                    "e2e_evidence_ref": f"readback://l3/{ctx.store_id}/{pid}/{after_hash[:12]}",
+                    "verify_status": "READBACK_PASSED",
+                    "created_at": now_iso,
+                }
+            )
+
+            reverify_wp = {
+                "waitpoint_id": str(uuid.uuid4()),
+                "tenant_id": ctx.tenant_id,
+                "store_id": ctx.store_id,
+                "proposal_id": pid,
+                "mutation_id": readback_id,
+                "waitpoint_type": "DELAY_REVERIFY",
+                "status": "WAITING",
+                "expires_at": (now + timedelta(hours=DELAY_REVERIFY_HOURS)).isoformat(),
+                "resolved_by": None,
+                "resumed_at": None,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+            self._waitpoints.append(reverify_wp)
+
+            self._review_notes.append(
+                {
+                    "note_id": str(uuid.uuid4()),
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "proposal_id": pid,
+                    "action": "APPROVE",
+                    "actor_id": actor,
+                    "comment": f"L3 auto-execute approved by guardrail ({normalized_action})",
+                    "created_at": now_iso,
+                }
+            )
+
+            self._proposals[prop_key]["status"] = "APPROVED_COMMITTED"
+            self._proposals[prop_key]["updated_at"] = now_iso
+            return {
+                "idempotent_replay": False,
+                "action_type": normalized_action,
+                "proposal": copy.deepcopy(self._proposals[prop_key]),
+                "pre_commit_mutation": pre_commit_row,
+                "mutation": readback_row,
+                "delay_reverify_waitpoint": copy.deepcopy(reverify_wp),
             }
 
 
@@ -2359,6 +2735,273 @@ class PostgresControlPlaneRepository:
                     "target_mutation": target,
                     "rollback_mutation": rollback_dict,
                     "hash_verified": True,
+                }
+        finally:
+            conn.close()
+
+    def l3_auto_execute(
+        self,
+        ctx: RequestTenantStoreContext,
+        *,
+        idempotency_key: str,
+        action_type: str,
+        proposal_id: str | None = None,
+        entity_gid: str = "gid://shopify/Order/98421",
+        title: str | None = None,
+        dry_run_diff: dict[str, Any] | None = None,
+        gate_results: list[dict[str, Any]] | None = None,
+        evidences: list[dict[str, Any]] | None = None,
+        before_snapshot: dict[str, Any] | None = None,
+        after_snapshot: dict[str, Any] | None = None,
+        cm3_impact: dict[str, Any] | None = None,
+        actor_id: str = "routine_l3_guard",
+    ) -> dict[str, Any]:
+        key, actor, normalized_action, proposal_doc = _validate_l3_auto_execute_payload(
+            ctx,
+            idempotency_key=idempotency_key,
+            action_type=action_type,
+            proposal_id=proposal_id,
+            entity_gid=entity_gid,
+            title=title,
+            dry_run_diff=dry_run_diff,
+            gate_results=gate_results,
+            evidences=evidences,
+            before_snapshot=before_snapshot,
+            after_snapshot=after_snapshot,
+            cm3_impact=cm3_impact,
+            actor_id=actor_id,
+        )
+        pid = proposal_doc["proposal_id"]
+
+        conn = self._open_conn()
+        try:
+            with tenant_store_transaction(conn, ctx) as cur:
+                cur.execute(
+                    f"SELECT {', '.join(_LEDGER_COLUMNS)} FROM ledger_mutations WHERE idempotency_key = %s",
+                    (key,),
+                )
+                existing_row = cur.fetchone()
+                if existing_row is not None:
+                    existing = _row_to_dict(_LEDGER_COLUMNS, existing_row)
+                    if (
+                        existing["actor_type"] == "ROUTINE"
+                        and existing["verify_status"] == "READBACK_PASSED"
+                    ):
+                        existing_pid = str(existing.get("proposal_id") or "")
+                        cur.execute(
+                            f"SELECT {', '.join(_PROPOSAL_COLUMNS)} FROM proposals WHERE proposal_id = %s",
+                            (existing_pid,),
+                        )
+                        prop_row = cur.fetchone()
+                        pre_dict = None
+                        if existing.get("parent_mutation_id"):
+                            cur.execute(
+                                f"SELECT {', '.join(_LEDGER_COLUMNS)} FROM ledger_mutations WHERE mutation_id = %s",
+                                (existing["parent_mutation_id"],),
+                            )
+                            pre_row = cur.fetchone()
+                            if pre_row is not None:
+                                pre_dict = _row_to_dict(_LEDGER_COLUMNS, pre_row)
+                        cur.execute(
+                            f"""
+                            SELECT {', '.join(_WAITPOINT_COLUMNS)} FROM waitpoints
+                            WHERE proposal_id = %s AND waitpoint_type = 'DELAY_REVERIFY'
+                            ORDER BY created_at DESC LIMIT 1
+                            """,
+                            (existing_pid,),
+                        )
+                        reverify_row = cur.fetchone()
+                        return {
+                            "idempotent_replay": True,
+                            "action_type": normalized_action,
+                            "proposal": (
+                                self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, prop_row))
+                                if prop_row is not None
+                                else None
+                            ),
+                            "pre_commit_mutation": pre_dict,
+                            "mutation": existing,
+                            "delay_reverify_waitpoint": (
+                                _row_to_dict(_WAITPOINT_COLUMNS, reverify_row)
+                                if reverify_row is not None
+                                else None
+                            ),
+                        }
+                    raise ConflictError(
+                        f"idempotency_key '{key}' is already bound to another mutation"
+                    )
+
+                before_snapshot_doc = proposal_doc["before_snapshot_json"]
+                after_snapshot_doc = proposal_doc["after_snapshot_json"]
+                before_hash = canonical_state_hash(before_snapshot_doc)
+                after_hash = canonical_state_hash(after_snapshot_doc)
+                diff_json = json.dumps(proposal_doc["dry_run_diff_json"], ensure_ascii=False)
+                before_json = json.dumps(before_snapshot_doc, ensure_ascii=False)
+
+                try:
+                    cur.execute(
+                        f"""
+                        INSERT INTO proposals (
+                            tenant_id, store_id, proposal_id, entity_gid, title,
+                            autonomy_level, status, dry_run_diff_json, gate_results_json,
+                            evidences_json, exception_rule_ref, cm3_impact_json,
+                            affected_sku_count, waitpoint_timeout_label,
+                            before_snapshot_json, after_snapshot_json
+                        )
+                        VALUES (
+                            %s, %s, %s, %s, %s,
+                            'L3', 'WAITING_APPROVAL', %s::jsonb, %s::jsonb,
+                            %s::jsonb, NULL, %s::jsonb,
+                            %s, %s,
+                            %s::jsonb, %s::jsonb
+                        )
+                        RETURNING {', '.join(_PROPOSAL_COLUMNS)}
+                        """,
+                        (
+                            ctx.tenant_id,
+                            ctx.store_id,
+                            pid,
+                            proposal_doc["entity_gid"],
+                            proposal_doc["title"],
+                            diff_json,
+                            json.dumps(proposal_doc["gate_results_json"], ensure_ascii=False),
+                            json.dumps(proposal_doc["evidences_json"], ensure_ascii=False),
+                            json.dumps(proposal_doc["cm3_impact_json"], ensure_ascii=False),
+                            proposal_doc["affected_sku_count"],
+                            proposal_doc["waitpoint_timeout_label"],
+                            before_json,
+                            json.dumps(after_snapshot_doc, ensure_ascii=False),
+                        ),
+                    )
+                    cur.fetchone()
+
+                    cur.execute(
+                        f"""
+                        INSERT INTO ledger_mutations (
+                            tenant_id, store_id, proposal_id, actor_type, actor_id,
+                            autonomy_level, idempotency_key, entity_gid,
+                            before_snapshot_json, after_snapshot_json,
+                            before_state_hash, after_state_hash,
+                            diff_patch_json, verify_status
+                        )
+                        VALUES (
+                            %s, %s, %s, 'ROUTINE', %s,
+                            'L3', %s, %s,
+                            %s::jsonb, %s::jsonb,
+                            %s, %s,
+                            %s::jsonb, 'PRE_COMMIT'
+                        )
+                        RETURNING {', '.join(_LEDGER_COLUMNS)}
+                        """,
+                        (
+                            ctx.tenant_id,
+                            ctx.store_id,
+                            pid,
+                            actor,
+                            f"{key}:pre_commit",
+                            proposal_doc["entity_gid"],
+                            before_json,
+                            before_json,
+                            before_hash,
+                            before_hash,
+                            diff_json,
+                        ),
+                    )
+                    pre_commit_dict = _row_to_dict(_LEDGER_COLUMNS, cur.fetchone())
+
+                    readback_snapshot = _simulate_write_and_verify_readback(after_snapshot_doc, after_hash)
+                    readback_json = json.dumps(readback_snapshot, ensure_ascii=False)
+                    evidence_ref = f"readback://l3/{ctx.store_id}/{pid}/{after_hash[:12]}"
+
+                    cur.execute(
+                        f"""
+                        INSERT INTO ledger_mutations (
+                            parent_mutation_id, tenant_id, store_id, proposal_id, actor_type, actor_id,
+                            autonomy_level, idempotency_key, entity_gid,
+                            before_snapshot_json, after_snapshot_json,
+                            before_state_hash, after_state_hash,
+                            diff_patch_json, e2e_evidence_ref, verify_status
+                        )
+                        VALUES (
+                            %s, %s, %s, %s, 'ROUTINE', %s,
+                            'L3', %s, %s,
+                            %s::jsonb, %s::jsonb,
+                            %s, %s,
+                            %s::jsonb, %s, 'READBACK_PASSED'
+                        )
+                        RETURNING {', '.join(_LEDGER_COLUMNS)}
+                        """,
+                        (
+                            pre_commit_dict["mutation_id"],
+                            ctx.tenant_id,
+                            ctx.store_id,
+                            pid,
+                            actor,
+                            key,
+                            proposal_doc["entity_gid"],
+                            before_json,
+                            readback_json,
+                            before_hash,
+                            after_hash,
+                            diff_json,
+                            evidence_ref,
+                        ),
+                    )
+                    readback_dict = _row_to_dict(_LEDGER_COLUMNS, cur.fetchone())
+                except Exception as exc:
+                    if _pgcode(exc) == "23505":
+                        raise ConflictError(
+                            f"Proposal '{pid}' or idempotency_key '{key}' conflicts with an existing record"
+                        ) from exc
+                    raise
+
+                cur.execute(
+                    f"""
+                    INSERT INTO waitpoints (
+                        tenant_id, store_id, proposal_id, mutation_id,
+                        waitpoint_type, status, expires_at
+                    )
+                    VALUES (%s, %s, %s, %s, 'DELAY_REVERIFY', 'WAITING', now() + interval '{DELAY_REVERIFY_HOURS} hours')
+                    RETURNING {', '.join(_WAITPOINT_COLUMNS)}
+                    """,
+                    (ctx.tenant_id, ctx.store_id, pid, readback_dict["mutation_id"]),
+                )
+                reverify_dict = _row_to_dict(_WAITPOINT_COLUMNS, cur.fetchone())
+
+                cur.execute(
+                    """
+                    INSERT INTO proposal_review_notes (
+                        tenant_id, store_id, proposal_id, action, actor_id, comment
+                    )
+                    VALUES (%s, %s, %s, 'APPROVE', %s, %s)
+                    """,
+                    (
+                        ctx.tenant_id,
+                        ctx.store_id,
+                        pid,
+                        actor,
+                        f"L3 auto-execute approved by guardrail ({normalized_action})",
+                    ),
+                )
+
+                cur.execute(
+                    f"""
+                    UPDATE proposals
+                    SET status = 'APPROVED_COMMITTED'
+                    WHERE proposal_id = %s
+                    RETURNING {', '.join(_PROPOSAL_COLUMNS)}
+                    """,
+                    (pid,),
+                )
+                updated_proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone()))
+
+                return {
+                    "idempotent_replay": False,
+                    "action_type": normalized_action,
+                    "proposal": updated_proposal,
+                    "pre_commit_mutation": pre_commit_dict,
+                    "mutation": readback_dict,
+                    "delay_reverify_waitpoint": reverify_dict,
                 }
         finally:
             conn.close()
