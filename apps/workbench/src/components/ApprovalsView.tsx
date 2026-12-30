@@ -135,7 +135,7 @@ export function ApprovalsView({
 }: ApprovalsViewProps) {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("proposal");
-  const { setPendingCounts } = useWorkbenchState();
+  const { setPendingCounts, activeStoreId, activeStore, storeHeaders } = useWorkbenchState();
 
   const [items, setItems] = useState<ApprovalItemView[]>(initialItems);
   const [records, setRecords] = useState<ChangeRecordView[]>(initialRecords);
@@ -186,8 +186,8 @@ export function ApprovalsView({
 
   const refreshAll = useCallback(async () => {
     const [propRes, ledgerRes] = await Promise.all([
-      fetch("/api/v2/proposals", { cache: "no-store" }),
-      fetch("/api/v2/ledger", { cache: "no-store" }),
+      fetch("/api/v2/proposals", { cache: "no-store", headers: storeHeaders }),
+      fetch("/api/v2/ledger", { cache: "no-store", headers: storeHeaders }),
     ]);
     if (propRes.ok) {
       const payload = (await propRes.json()) as { items: ProposalRecord[] };
@@ -220,7 +220,11 @@ export function ApprovalsView({
         setFollowups(payload.followups);
       }
     }
-  }, [syncSidebarCounts]);
+  }, [syncSidebarCounts, storeHeaders]);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [activeStoreId, refreshAll]);
 
   const pendingList = useMemo(
     () => items.filter((item) => item.status === "WAITING_APPROVAL"),
@@ -278,7 +282,7 @@ export function ApprovalsView({
         `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/approve`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `approve:${item.proposal_id}:${Date.now()}`,
             actor_id: "l.chen@momcozy.ops",
@@ -319,7 +323,7 @@ export function ApprovalsView({
         `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/reject`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             mode: "REJECT",
             comment: "运营负责人在待我确认页选择拒绝。",
@@ -366,7 +370,7 @@ export function ApprovalsView({
         `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/reject`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             mode: "RETURN_FOR_REWRITE",
             comment: trimmed,
@@ -404,7 +408,7 @@ export function ApprovalsView({
         `/api/v2/ledger/${encodeURIComponent(rollbackTarget.recordId)}/rollback`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `rollback:${rollbackTarget.recordId}:${Date.now()}`,
             actor_id: "l.chen@momcozy.ops",
@@ -456,7 +460,9 @@ export function ApprovalsView({
           <h1 className="font-display text-3xl font-semibold text-on-cream tracking-tight">
             待我确认
           </h1>
-          <p className="text-sm text-on-cream-muted">{storeLabel} · 看清前后对比再决定是否上线</p>
+          <p className="text-sm text-on-cream-muted">
+            {activeStore.display_name || storeLabel} · 看清前后对比再决定是否上线
+          </p>
         </div>
 
         <div
@@ -1066,6 +1072,29 @@ export function ApprovalsView({
           </div>
         </div>
       </dialog>
+
+      {/* 手机端吸底 50px 胶囊操作栏（Screen 10） */}
+      {selectedItem && selectedItem.status === "WAITING_APPROVAL" ? (
+        <div className="fixed inset-x-0 bottom-[68px] z-30 md:hidden px-4 py-2.5 bg-cream border-t border-hairline-cream flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={openRewriteDialog}
+            className="min-h-[50px] px-4 rounded-pill bg-cream-soft border border-hairline-cream text-on-cream text-sm font-semibold cursor-pointer whitespace-nowrap"
+          >
+            退回修改
+          </button>
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleConfirmOnline(selectedItem)}
+            className="flex-1 min-h-[50px] px-5 rounded-pill bg-primary text-on-primary text-sm font-semibold cursor-pointer hover:bg-primary-30 transition-colors motion-fast inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <StitchIcon name="check" size={16} />
+            <span>{busyAction === "approve" ? "上线中..." : "确认上线"}</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

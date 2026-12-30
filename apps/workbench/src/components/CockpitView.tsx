@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
+  CockpitOverviewPayload,
   CompetitorGeoItem,
   DenominatorLedgerSnapshot,
+  LocalizationCheckItem,
   MetricDictionaryItem,
   PriorityIssueRow,
   TodayEventItem,
 } from "@/lib/types";
+import { FinanceReconciliationPanel } from "./FinanceReconciliationPanel";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
@@ -68,54 +71,177 @@ export function CockpitView({
   initialPendingCount,
   initialUrgentStopCount,
 }: CockpitViewProps) {
-  const { marketFilter, pendingCount, urgentStopCount } = useWorkbenchState();
+  const { marketFilter, pendingCount, urgentStopCount, activeStoreId, storeHeaders, setPendingCounts } =
+    useWorkbenchState();
+  const [cockpitTab, setCockpitTab] = useState<"overview" | "finance">("overview");
   const [showAllIssues, setShowAllIssues] = useState(false);
   const [detailTab, setDetailTab] = useState<"closed" | "metrics" | "competitors">("closed");
+  const [liveState, setLiveState] = useState<{
+    storeLabel: string;
+    netRevenueDisplay: string;
+    netRevenueDeltaLabel: string;
+    netProfitPct: number;
+    netProfitFloorPct: number;
+    remediatedCount: number;
+    ledger: DenominatorLedgerSnapshot;
+    priorityIssues: PriorityIssueRow[];
+    localizationItems: LocalizationCheckItem[];
+    euComplianceRate?: number;
+    euMissingCount?: number;
+    vatStatusLabel?: string;
+    currencySymbol?: string;
+  }>({
+    storeLabel,
+    netRevenueDisplay,
+    netRevenueDeltaLabel,
+    netProfitPct,
+    netProfitFloorPct,
+    remediatedCount,
+    ledger,
+    priorityIssues,
+    localizationItems: [],
+  });
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v2/cockpit/overview", { cache: "no-store", headers: storeHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((overview: CockpitOverviewPayload | null) => {
+        if (!active || !overview) {
+          return;
+        }
+        const mappedIssues: PriorityIssueRow[] = overview.priority_issues ?? [];
+        setLiveState({
+          storeLabel: overview.context.display_name,
+          netRevenueDisplay: overview.kpis.net_revenue_display,
+          netRevenueDeltaLabel: overview.kpis.net_revenue_delta_pct,
+          netProfitPct: overview.kpis.cm3_pct,
+          netProfitFloorPct: overview.kpis.cm3_guardrail_pct,
+          remediatedCount: overview.denominator_ledger.true_remediated_count,
+          ledger: overview.denominator_ledger,
+          priorityIssues: mappedIssues,
+          localizationItems: overview.localization_items ?? [],
+          euComplianceRate: overview.eu_compliance_rate_pct,
+          euMissingCount: overview.eu_missing_count,
+          vatStatusLabel: overview.vat_status_label,
+          currencySymbol: overview.context.currency_symbol,
+        });
+        setPendingCounts(
+          overview.kpis.pending_total_count,
+          overview.kpis.pending_l2_count,
+          overview.kpis.urgent_ad_stop_count,
+        );
+      })
+      .catch(() => {
+        // 保留当前快照
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeStoreId, storeHeaders, setPendingCounts]);
+
+  const activeLedger = liveState.ledger;
   const displayPending = pendingCount ?? initialPendingCount;
   const displayUrgent = urgentStopCount ?? initialUrgentStopCount;
 
   const expectedOpen =
-    ledger.baseline_count -
-    ledger.scope_excluded_count -
-    ledger.true_remediated_count +
-    ledger.newly_introduced_count;
-  const accountsBalanced = expectedOpen === ledger.current_open_count;
+    activeLedger.baseline_count -
+    activeLedger.scope_excluded_count -
+    activeLedger.true_remediated_count +
+    activeLedger.newly_introduced_count;
+  const accountsBalanced = expectedOpen === activeLedger.current_open_count;
 
   const filteredIssues = useMemo(() => {
     if (marketFilter === "ALL") {
-      return priorityIssues;
+      return liveState.priorityIssues;
     }
-    return priorityIssues.filter((item) => item.market === marketFilter);
-  }, [marketFilter, priorityIssues]);
+    return liveState.priorityIssues.filter((item) => item.market === marketFilter);
+  }, [marketFilter, liveState.priorityIssues]);
+
+  const filteredEuItems = useMemo(() => {
+    if (marketFilter === "ALL" || marketFilter === "EU") {
+      return liveState.localizationItems;
+    }
+    return liveState.localizationItems.filter((item) => item.target_market === marketFilter);
+  }, [marketFilter, liveState.localizationItems]);
 
   const visibleIssues = showAllIssues ? filteredIssues : filteredIssues.slice(0, 5);
   const topThreeCompetitors = useMemo(() => competitors.slice(0, 3), [competitors]);
 
-  const aboveFloor = netProfitPct >= netProfitFloorPct;
+  const aboveFloor = liveState.netProfitPct >= liveState.netProfitFloorPct;
+  const isEuStore = activeStoreId === "str_momcozy_eu" && liveState.localizationItems.length > 0;
 
   return (
     <div className="space-y-5">
       {/* 顶部标题区 */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-3xl font-semibold text-on-cream tracking-tight">
-            经营概览
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-3xl font-semibold text-on-cream tracking-tight">
+              经营概览
+            </h1>
+            {isEuStore ? (
+              <span className="px-3 py-0.5 rounded-pill bg-store-green text-secondary-80 font-mono text-xs font-semibold whitespace-nowrap">
+                欧元计价 EUR € · 含 VAT / IOSS
+              </span>
+            ) : null}
+          </div>
           <p className="text-sm text-on-cream-muted font-mono tabular-nums">
-            {storeLabel} · 更新于 {updatedTimeLabel}
+            {liveState.storeLabel} · 更新于 {updatedTimeLabel}
           </p>
         </div>
 
-        <Link
-          href="/approvals"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-pill bg-primary text-on-primary text-sm font-semibold hover:bg-primary-30 transition-colors motion-fast whitespace-nowrap"
-        >
-          <span>去处理待确认</span>
-          <span className="font-mono tabular-nums">({displayPending})</span>
-          <StitchIcon name="arrowRight" size={14} />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="tablist"
+            aria-label="经营概览视图切换"
+            className="inline-flex items-center gap-1 p-1 rounded-pill bg-cream-soft border border-hairline-cream"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cockpitTab === "overview"}
+              onClick={() => setCockpitTab("overview")}
+              className={[
+                "px-4 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
+                cockpitTab === "overview"
+                  ? "bg-store-green text-on-store-green"
+                  : "text-on-cream-muted hover:text-on-cream",
+              ].join(" ")}
+            >
+              经营总览
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cockpitTab === "finance"}
+              onClick={() => setCockpitTab("finance")}
+              className={[
+                "px-4 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
+                cockpitTab === "finance"
+                  ? "bg-store-green text-on-store-green"
+                  : "text-on-cream-muted hover:text-on-cream",
+              ].join(" ")}
+            >
+              利润与回款对账
+            </button>
+          </div>
+
+          <Link
+            href="/approvals"
+            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-pill bg-primary text-on-primary text-sm font-semibold hover:bg-primary-30 transition-colors motion-fast whitespace-nowrap"
+          >
+            <span>去处理待确认</span>
+            <span className="font-mono tabular-nums">({displayPending})</span>
+            <StitchIcon name="arrowRight" size={14} />
+          </Link>
+        </div>
       </header>
+
+      {cockpitTab === "finance" ? (
+        <FinanceReconciliationPanel />
+      ) : (
+        <>
 
       {/* 4 等高 3 行 KPI 卡 */}
       <section
@@ -125,22 +251,22 @@ export function CockpitView({
         <article className="h-full rounded-card bg-cream-soft border border-hairline-cream p-5 grid grid-rows-[auto_1fr_auto] gap-2">
           <div className="text-xs font-medium text-on-cream-muted">今日净销售额</div>
           <div className="font-mono text-3xl font-semibold text-on-cream tabular-nums tracking-tight self-center">
-            {netRevenueDisplay}
+            {liveState.netRevenueDisplay}
           </div>
           <div className="text-xs font-mono font-medium text-primary tabular-nums">
-            {netRevenueDeltaLabel}
+            {liveState.netRevenueDeltaLabel}
           </div>
         </article>
 
         <article className="h-full rounded-card bg-cream-soft border border-hairline-cream p-5 grid grid-rows-[auto_1fr_auto] gap-2">
           <div className="text-xs font-medium text-on-cream-muted">广告后真实净利</div>
           <div className="font-mono text-3xl font-semibold text-primary tabular-nums tracking-tight self-center">
-            {netProfitPct.toFixed(1)}%
+            {liveState.netProfitPct.toFixed(1)}%
           </div>
           <div className="text-xs font-mono tabular-nums text-on-cream-muted">
             {aboveFloor
-              ? `高于 ${netProfitFloorPct.toFixed(0)}% 底线 · 正常`
-              : `低于 ${netProfitFloorPct.toFixed(0)}% 底线 · 需关注`}
+              ? `高于 ${liveState.netProfitFloorPct.toFixed(0)}% 底线 · 正常`
+              : `低于 ${liveState.netProfitFloorPct.toFixed(0)}% 底线 · 需关注`}
           </div>
         </article>
 
@@ -157,10 +283,10 @@ export function CockpitView({
         <article className="h-full rounded-card bg-cream-soft border border-hairline-cream p-5 grid grid-rows-[auto_1fr_auto] gap-2">
           <div className="text-xs font-medium text-on-cream-muted">近 7 天真修好问题</div>
           <div className="font-mono text-3xl font-semibold text-on-cream tabular-nums tracking-tight self-center">
-            {remediatedCount} 项
+            {liveState.remediatedCount} 项
           </div>
           <div className="text-xs text-on-cream-muted font-mono tabular-nums">
-            当前剩余 {ledger.current_open_count} 项待处理
+            当前剩余 {activeLedger.current_open_count} 项待处理
           </div>
         </article>
       </section>
@@ -175,9 +301,9 @@ export function CockpitView({
             问题清理真实进度（不把重复剔除算作功劳）
           </div>
           <div className="font-mono text-xs text-neutral-90/90 tabular-nums">
-            原有 {ledger.baseline_count} 项 → 合并重复 {ledger.scope_excluded_count} → 真实修好{" "}
-            {ledger.true_remediated_count} → 新发现 {ledger.newly_introduced_count} → 现存{" "}
-            {ledger.current_open_count} 项
+            原有 {activeLedger.baseline_count} 项 → 合并重复 {activeLedger.scope_excluded_count} → 真实修好{" "}
+            {activeLedger.true_remediated_count} → 新发现 {activeLedger.newly_introduced_count} → 现存{" "}
+            {activeLedger.current_open_count} 项
           </div>
         </div>
 
@@ -544,6 +670,80 @@ export function CockpitView({
           </section>
         </div>
       </div>
+
+      {/* 欧洲站专属：欧盟多市场本地化体检表（Screen 11） */}
+      {isEuStore ? (
+        <section className="rounded-lg bg-cream border border-hairline-cream overflow-hidden">
+          <div className="px-5 py-4 bg-cream-soft border-b border-hairline-cream flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-on-cream">
+                欧洲多市场本地化体检表
+              </h2>
+              <p className="text-xs text-on-cream-muted mt-0.5">
+                自动核查欧盟 CE 资质、电源插头制式、VAT 含税价与多语种说明 · 合规率{" "}
+                <span className="font-mono tabular-nums font-semibold">
+                  {liveState.euComplianceRate ?? 94.8}%
+                </span>
+                （缺项 {liveState.euMissingCount ?? 14} 个 · 税率口径 {liveState.vatStatusLabel ?? "已对齐"}）
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-pill bg-store-green text-secondary-80 font-mono text-xs font-semibold whitespace-nowrap">
+              欧元计价 EUR €
+            </span>
+          </div>
+          <div className="overflow-x-auto workbench-scroll">
+            <table className="w-full text-left border-collapse min-w-[680px] text-sm">
+              <thead className="bg-cream-soft/60 border-b border-hairline-cream text-xs text-on-cream-muted">
+                <tr>
+                  <th className="py-3 px-5 font-semibold">商品与货号</th>
+                  <th className="py-3 px-4 font-semibold whitespace-nowrap">目标市场</th>
+                  <th className="py-3 px-4 font-semibold whitespace-nowrap">本地化与合规状态</th>
+                  <th className="py-3 px-4 font-semibold">主要问题 / 说明</th>
+                  <th className="py-3 px-5 font-semibold text-right whitespace-nowrap">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline-cream">
+                {filteredEuItems.map((row) => (
+                  <tr key={row.sku}>
+                    <td className="py-3.5 px-5">
+                      <div className="font-semibold text-on-cream">{row.product_name}</div>
+                      <div className="font-mono text-xs text-on-cream-muted tabular-nums">
+                        {row.sku} · {row.price_display}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 text-xs whitespace-nowrap">{row.market_label}</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span
+                        className={[
+                          "inline-flex px-3 py-0.5 rounded-pill text-xs font-semibold border whitespace-nowrap",
+                          row.compliance_status === "BLOCKED"
+                            ? "bg-error-soft text-error border-error/40"
+                            : row.compliance_status === "READY"
+                              ? "bg-primary-20 text-primary-80 border-primary-40"
+                              : "bg-gold text-on-gold border-gold",
+                        ].join(" ")}
+                      >
+                        {row.status_label}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-on-cream-muted">{row.issue_note}</td>
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <Link
+                        href="/catalog"
+                        className="inline-flex px-3.5 py-1.5 rounded-pill bg-primary text-on-primary text-xs font-semibold whitespace-nowrap hover:bg-primary-30"
+                      >
+                        {row.action_label}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+        </>
+      )}
     </div>
   );
 }

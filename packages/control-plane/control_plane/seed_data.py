@@ -11,10 +11,204 @@ from schemas.contracts import DenominatorAuditRecord, GateCode
 MOMCOZY_TENANT_ID = "tnt_momcozy"
 MOMCOZY_BRAND_ID = "brd_momcozy"
 MOMCOZY_STORE_ID = "str_momcozy_us"
+MOMCOZY_US_STORE_ID = MOMCOZY_STORE_ID
+MOMCOZY_EU_STORE_ID = "str_momcozy_eu"
+MOMCOZY_UK_STORE_ID = "str_momcozy_uk"
+MOMCOZY_CA_STORE_ID = "str_momcozy_ca"
 MOMCOZY_DOMAIN = "momcozy-us.myshopify.com"
 MOMCOZY_DISPLAY_NAME = "Momcozy · US Store"
 SNAPSHOT_VERSION = "Ledger Snapshot v2.4.1"
 SNAPSHOT_TIMESTAMP = "2026-12-30T15:00:00Z"
+
+CURRENCY_SYMBOL_BY_CODE: dict[str, str] = {
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "CAD": "CA$",
+}
+
+
+def build_momcozy_stores() -> list[dict[str, Any]]:
+    """Return the 4 physically isolated Momcozy stores under tnt_momcozy / brd_momcozy."""
+    return [
+        {
+            "store_id": MOMCOZY_US_STORE_ID,
+            "slug": "momcozy-us",
+            "tenant_id": MOMCOZY_TENANT_ID,
+            "brand_id": MOMCOZY_BRAND_ID,
+            "myshopify_domain": "momcozy-us.myshopify.com",
+            "display_name": "Momcozy 美国站",
+            "market_code": "US",
+            "market_label": "美国",
+            "currency_code": "USD",
+            "currency_symbol": "$",
+            "market_pill": "美国 · USD ($)",
+            "store_status": "ACTIVE",
+            "badge": "运行中",
+            "timezone": "America/New_York",
+            "is_benchmark_store": True,
+            "product_count": 1284,
+            "tax_regime": "US_SALES_TAX",
+            "locales": ["en-US"],
+            "compliance_tags": ["FDA", "CPC", "ASTM"],
+            "summary_note": "北美旗舰基准店，已接入全量 30 项指标与 48h/7d 复核闭环",
+            "primary_route": "/cockpit",
+            "credentials_blob": b"\x01placeholder-us-envelope-blob",
+            "dek_key_id": "kms-key-placeholder-v1",
+        },
+        {
+            "store_id": MOMCOZY_EU_STORE_ID,
+            "slug": "momcozy-eu",
+            "tenant_id": MOMCOZY_TENANT_ID,
+            "brand_id": MOMCOZY_BRAND_ID,
+            "myshopify_domain": "momcozy-eu.myshopify.com",
+            "display_name": "Momcozy 欧洲站",
+            "market_code": "EU",
+            "market_label": "欧洲",
+            "currency_code": "EUR",
+            "currency_symbol": "€",
+            "market_pill": "欧洲 · EUR (€)",
+            "store_status": "ACTIVE",
+            "badge": "准备就绪",
+            "timezone": "Europe/Berlin",
+            "is_benchmark_store": False,
+            "product_count": 846,
+            "tax_regime": "EU_VAT_IOSS",
+            "locales": ["de-DE", "fr-FR", "it-IT", "es-ES"],
+            "compliance_tags": ["VAT/IOSS", "CE", "WEEE", "DE/FR/IT/ES"],
+            "summary_note": "覆盖 DE/FR/IT/ES 四语站，含 VAT/IOSS 含税口径与 CE 合规核验",
+            "primary_route": "/catalog",
+            "credentials_blob": b"\x02placeholder-eu-envelope-blob",
+            "dek_key_id": "kms-eu-placeholder-v1",
+        },
+        {
+            "store_id": MOMCOZY_UK_STORE_ID,
+            "slug": "momcozy-uk",
+            "tenant_id": MOMCOZY_TENANT_ID,
+            "brand_id": MOMCOZY_BRAND_ID,
+            "myshopify_domain": "momcozy-uk.myshopify.com",
+            "display_name": "Momcozy 英国站",
+            "market_code": "UK",
+            "market_label": "英国",
+            "currency_code": "GBP",
+            "currency_symbol": "£",
+            "market_pill": "英国 · GBP (£)",
+            "store_status": "READ_ONLY",
+            "badge": "准备就绪",
+            "timezone": "Europe/London",
+            "is_benchmark_store": False,
+            "product_count": 512,
+            "tax_regime": "UK_VAT_GBP",
+            "locales": ["en-GB"],
+            "compliance_tags": ["UKCA", "英标插头", "UK VAT"],
+            "summary_note": "英国独立只读巡检模式，核验 UKCA 标志与 BS 1363 英标插头说明",
+            "primary_route": "/cockpit",
+            "credentials_blob": b"\x03placeholder-uk-envelope-blob",
+            "dek_key_id": "kms-uk-placeholder-v1",
+        },
+        {
+            "store_id": MOMCOZY_CA_STORE_ID,
+            "slug": "momcozy-ca",
+            "tenant_id": MOMCOZY_TENANT_ID,
+            "brand_id": MOMCOZY_BRAND_ID,
+            "myshopify_domain": "momcozy-ca.myshopify.com",
+            "display_name": "Momcozy 加拿大站",
+            "market_code": "CA",
+            "market_label": "加拿大",
+            "currency_code": "CAD",
+            "currency_symbol": "CA$",
+            "market_pill": "加拿大 · CAD (CA$)",
+            "store_status": "PROVISIONING",
+            "badge": "筹备中",
+            "timezone": "America/Toronto",
+            "is_benchmark_store": False,
+            "product_count": 0,
+            "tax_regime": "CA_GST_HST_CAD",
+            "locales": ["en-CA", "fr-CA"],
+            "compliance_tags": ["EN/FR双语", "GST/HST", "Health Canada"],
+            "summary_note": "筹备开站中，通过 /launchpad 完成 6 步硬门禁检查后正式解锁",
+            "primary_route": "/launchpad",
+            "credentials_blob": b"\x04placeholder-ca-envelope-blob",
+            "dek_key_id": "kms-ca-placeholder-v1",
+        },
+    ]
+
+
+MOMCOZY_STORES_BY_ID: dict[str, dict[str, Any]] = {
+    item["store_id"]: item for item in build_momcozy_stores()
+}
+
+
+def store_badge_for_status(store_id: str, store_status: str) -> str:
+    """Derive plain-Chinese store badge preserving exact Wave 4 seeded labels."""
+    if store_status == "PROVISIONING":
+        return "筹备中"
+    if store_status == "PAUSED":
+        return "已暂停"
+    if store_status == "DECOMMISSIONED":
+        return "已下线"
+    if store_status == "READ_ONLY":
+        return "准备就绪"
+    if store_id == MOMCOZY_EU_STORE_ID:
+        return "准备就绪"
+    return "运行中"
+
+
+def get_momcozy_store_meta(tenant_id: str, store_id: str) -> dict[str, Any] | None:
+    if tenant_id != MOMCOZY_TENANT_ID:
+        return None
+    meta = MOMCOZY_STORES_BY_ID.get(store_id)
+    return copy.deepcopy(meta) if meta is not None else None
+
+
+def build_store_denominator(tenant_id: str, store_id: str) -> DenominatorAuditRecord:
+    """Return balanced per-store baseline denominator record."""
+    if tenant_id == MOMCOZY_TENANT_ID:
+        if store_id == MOMCOZY_US_STORE_ID:
+            return build_momcozy_benchmark_denominator()
+        if store_id == MOMCOZY_EU_STORE_ID:
+            return DenominatorAuditRecord(
+                tenant_id=tenant_id,
+                store_id=store_id,
+                audit_scope="catalog_governance",
+                baseline_count=214,
+                scope_excluded_count=110,
+                true_remediated_count=76,
+                newly_introduced_count=9,
+                current_open_count=37,
+            )
+        if store_id == MOMCOZY_UK_STORE_ID:
+            return DenominatorAuditRecord(
+                tenant_id=tenant_id,
+                store_id=store_id,
+                audit_scope="catalog_governance",
+                baseline_count=128,
+                scope_excluded_count=64,
+                true_remediated_count=48,
+                newly_introduced_count=5,
+                current_open_count=21,
+            )
+        if store_id == MOMCOZY_CA_STORE_ID:
+            return DenominatorAuditRecord(
+                tenant_id=tenant_id,
+                store_id=store_id,
+                audit_scope="catalog_governance",
+                baseline_count=42,
+                scope_excluded_count=12,
+                true_remediated_count=18,
+                newly_introduced_count=2,
+                current_open_count=14,
+            )
+    return DenominatorAuditRecord(
+        tenant_id=tenant_id,
+        store_id=store_id,
+        audit_scope="catalog_governance",
+        baseline_count=0,
+        scope_excluded_count=0,
+        true_remediated_count=0,
+        newly_introduced_count=0,
+        current_open_count=0,
+    )
 
 
 def _all_green_gates(details: dict[GateCode, str]) -> list[dict[str, Any]]:
@@ -812,6 +1006,144 @@ def build_g1_g11_matrix() -> list[dict[str, Any]]:
     ]
 
 
+def _build_eu_scqa_overview() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "P1",
+            "title": "法国站 SKU-EU-WM02 缺少 CE 认证被阻断上架",
+            "situation": "欧洲站覆盖 DE/FR/IT/ES 四语市场（846 款在管商品）",
+            "complication": "SKU-EU-WM02（€59.90）尚未上传法国合规 CE 与 DoC 编号",
+            "question": "如何在零合规风险下恢复法国站主力温奶器销售？",
+            "answer": "补齐 CE 编号及法语警示标签后再走人工审批放行",
+            "impact_usd": 14200,
+            "impact_label": "€14,200",
+            "evidence_grade": "R",
+            "horizon": "Now",
+            "linked_proposal_id": None,
+        },
+        {
+            "id": "P2",
+            "title": "德国站 SKU-EU-S12P 缺少德语 FAQ 与欧标插头说明",
+            "situation": "德国站贡献欧洲市场 44% 销售额，退货率高于均值 1.6pp",
+            "complication": "SKU-EU-S12P（€139.00）详情页缺德语常见问题及 CEE 7/16 插头标注",
+            "question": "如何快速降低因插头规格与清洗误解导致的退货？",
+            "answer": "补齐 6 组德语 FAQ 与 220V 欧标插头标注，纳入 48h 延迟复核",
+            "impact_usd": 9800,
+            "impact_label": "€9,800",
+            "evidence_grade": "E",
+            "horizon": "Now",
+            "linked_proposal_id": None,
+        },
+        {
+            "id": "P3",
+            "title": "EU VAT/IOSS 含税价格与退税口径核验",
+            "situation": "欧盟订单需按目的地国家 VAT/IOSS 含税价结算",
+            "complication": "意/西小语种活动页仍有 4 处未注明含税说明（inkl. MwSt. / TVA incluse）",
+            "question": "如何避免结账页税费突变导致弃购？",
+            "answer": "统一四语含税标注并与支付对账自动校验",
+            "impact_usd": 6400,
+            "impact_label": "€6,400",
+            "evidence_grade": "R",
+            "horizon": "Next",
+            "linked_proposal_id": None,
+        },
+    ]
+
+
+def _build_uk_scqa_overview() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "P1",
+            "title": "英国站电热配件补齐 UKCA 与 BS 1363 英标插头说明",
+            "situation": "英国站处于只读巡检模式（512 款在管商品，GBP 结算）",
+            "complication": "6 款温奶与充电款主图缺少英标三脚插头清晰标识",
+            "question": "如何在不触碰线上店铺前提下完成上线整改清单？",
+            "answer": "先输出 UKCA 与英标插头整改草稿，待解除只读后提交审批",
+            "impact_usd": 8200,
+            "impact_label": "£8,200",
+            "evidence_grade": "R",
+            "horizon": "Now",
+            "linked_proposal_id": None,
+        },
+        {
+            "id": "P2",
+            "title": "UK VAT 含税展示与 £ 退货时效核验",
+            "situation": "英国本地仓支持 30 天无理由退货",
+            "complication": "2 个套装页仍沿用北美 USD 口径示例图",
+            "question": "如何统一 £ 价格展示与 20% UK VAT 发票说明？",
+            "answer": "替换为英国本地英镑价格卡与退货地址指引",
+            "impact_usd": 4900,
+            "impact_label": "£4,900",
+            "evidence_grade": "E",
+            "horizon": "Next",
+            "linked_proposal_id": None,
+        },
+    ]
+
+
+def _build_ca_scqa_overview() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "P1",
+            "title": "加拿大站完成 /launchpad 6 步硬门禁检查",
+            "situation": "加拿大站处于筹备中（CAD 结算，EN/FR 双语市场）",
+            "complication": "尚未通过第 5 步模拟下单压测与双语政策页全量检查",
+            "question": "如何安全完成开站移交并切换至运行中？",
+            "answer": "前往 /launchpad 补齐 GST/HST 税率、EN/FR 安全声明与下单压测",
+            "impact_usd": 6500,
+            "impact_label": "CA$6,500",
+            "evidence_grade": "R",
+            "horizon": "Now",
+            "linked_proposal_id": None,
+        },
+    ]
+
+
+def _build_store_events(store_id: str) -> list[dict[str, Any]]:
+    if store_id == MOMCOZY_EU_STORE_ID:
+        return [
+            {
+                "event_id": "EVT-EU-1230-01",
+                "severity": "P0",
+                "category": "COMPLIANCE_BLOCK",
+                "title": "法国站 SKU-EU-WM02 缺 CE 认证已被拦截",
+                "detail": "欧盟合规门禁要求补齐 CE DoC 编号与法语警示语后方可生成上架草稿。",
+                "timestamp": "2026-12-30T14:30:00Z",
+            },
+            {
+                "event_id": "EVT-EU-1230-02",
+                "severity": "ROUTINE",
+                "category": "LOCALIZATION",
+                "title": "德国站 SKU-EU-S12P 德语 FAQ 补全进入 48h 观察",
+                "detail": "DE/FR/IT/ES 四语站 VAT/IOSS 含税价格口径已同步核验。",
+                "timestamp": "2026-12-30T11:00:00Z",
+            },
+        ]
+    if store_id == MOMCOZY_UK_STORE_ID:
+        return [
+            {
+                "event_id": "EVT-UK-1230-01",
+                "severity": "ROUTINE",
+                "category": "READ_ONLY_AUDIT",
+                "title": "英国站只读巡检完成：512 款商品完成 UKCA 检查",
+                "detail": "共发现 6 款需补充英标插头（BS 1363）说明，未执行任何写入操作。",
+                "timestamp": "2026-12-30T12:10:00Z",
+            },
+        ]
+    if store_id == MOMCOZY_CA_STORE_ID:
+        return [
+            {
+                "event_id": "EVT-CA-1230-01",
+                "severity": "ROUTINE",
+                "category": "LAUNCHPAD",
+                "title": "加拿大站筹备中：等待 /launchpad 第 5 步模拟下单压测",
+                "detail": "已完成 EN/FR 双语策略校验与 GST/HST 税费配置草稿。",
+                "timestamp": "2026-12-30T10:20:00Z",
+            },
+        ]
+    return []
+
+
 def build_cockpit_overview(
     *,
     tenant_id: str,
@@ -824,29 +1156,183 @@ def build_cockpit_overview(
     """Assemble the GET /api/v2/cockpit/overview payload for the active tenant/store."""
     pending = [p for p in proposals if p.get("status") == "WAITING_APPROVAL"]
     pending_l2 = [p for p in pending if p.get("autonomy_level") == "L2"]
-    is_momcozy = tenant_id == MOMCOZY_TENANT_ID and store_id == MOMCOZY_STORE_ID
+    is_us = tenant_id == MOMCOZY_TENANT_ID and store_id == MOMCOZY_US_STORE_ID
+    store_meta = get_momcozy_store_meta(tenant_id, store_id)
 
-    if denominator_record is None and is_momcozy:
-        denominator_record = build_momcozy_benchmark_denominator().model_dump()
-    elif denominator_record is None:
-        denominator_record = DenominatorAuditRecord(
-            tenant_id=tenant_id,
-            store_id=store_id,
-            audit_scope="catalog_governance",
-            baseline_count=0,
-            scope_excluded_count=0,
-            true_remediated_count=0,
-            newly_introduced_count=0,
-            current_open_count=0,
-        ).model_dump()
+    if denominator_record is None:
+        denominator_record = build_store_denominator(tenant_id, store_id).model_dump()
 
-    scqa_rows = build_scqa_overview() if is_momcozy else []
-    competitors = build_competitor_geo() if is_momcozy else []
-    geo_avg = (
-        round(sum(c["geo_share_pct"] for c in competitors) / len(competitors), 1)
-        if competitors
-        else 0.0
-    )
+    if is_us:
+        scqa_rows = build_scqa_overview()
+        competitors = build_competitor_geo()
+        geo_avg = round(sum(c["geo_share_pct"] for c in competitors) / len(competitors), 1)
+        return {
+            "snapshot_version": SNAPSHOT_VERSION,
+            "snapshot_timestamp": SNAPSHOT_TIMESTAMP,
+            "context": {
+                "tenant_id": tenant_id,
+                "store_id": store_id,
+                "brand_id": brand_id or MOMCOZY_BRAND_ID,
+                "myshopify_domain": myshopify_domain or MOMCOZY_DOMAIN,
+                "display_name": MOMCOZY_DISPLAY_NAME,
+                "currency_code": "USD",
+                "currency_symbol": "$",
+                "market_code": "US",
+                "store_status": "ACTIVE",
+                "badge": "运行中",
+                "locales": ["en-US"],
+                "tax_regime": "US_SALES_TAX",
+                "product_count": 1284,
+            },
+            "kpis": {
+                "net_revenue": {
+                    "value": "$184,920.50",
+                    "amount": 184920.50,
+                    "delta_pct": "+14.2%",
+                    "gmv": "$201,400",
+                    "gmv_amount": 201400.0,
+                    "currency_code": "USD",
+                },
+                "margins": {
+                    "cm1_pct": "64.2%",
+                    "cm2_pct": "45.8%",
+                    "cm3_pct": "28.4%",
+                    "cm3_value": 0.284,
+                    "cm3_floor_pct": "28.0%",
+                    "cm3_floor_value": 0.280,
+                    "healthy": True,
+                },
+                "audit_360": {
+                    "tech_cro_score": 84,
+                    "seo_aeo_geo_score": 76,
+                    "scale": 100,
+                    "webmcp_ready": True,
+                    "webmcp_label": "WebMCP 就绪",
+                },
+                "rework_and_queue": {
+                    "rework_rate_pct": "0.8%",
+                    "rework_sla_label": "<1.0%",
+                    "pending_count": len(pending),
+                    "pending_l2_count": len(pending_l2),
+                },
+            },
+            "denominator_audit": denominator_record,
+            "scqa_total_usd": sum(item["impact_usd"] for item in scqa_rows),
+            "scqa_overview": scqa_rows,
+            "competitor_geo_summary": {
+                "momcozy_rank": 2,
+                "momcozy_share_pct": 34.2,
+                "leader_brand": "Elvie",
+                "leader_share_pct": 38.6,
+                "industry_avg_pct": geo_avg,
+            },
+            "competitor_geo": competitors,
+            "today_events": build_today_events(),
+            "metrics_dictionary": build_metrics_dictionary(),
+            "g1_g11_matrix": build_g1_g11_matrix(),
+        }
+
+    if store_meta is not None:
+        currency_code = store_meta["currency_code"]
+        currency_symbol = store_meta["currency_symbol"]
+        if store_id == MOMCOZY_EU_STORE_ID:
+            net_rev_amt, gmv_amt, delta_pct = 96420.00, 112800.00, "+9.6%"
+            cm1_pct, cm2_pct, cm3_pct, cm3_val = "62.8%", "44.1%", "29.2%", 0.292
+            tech_score, seo_score, rework_pct = 81, 74, "0.6%"
+            scqa_rows = _build_eu_scqa_overview()
+            competitors = [
+                {"rank": 1, "brand": "Elvie EU", "geo_share_pct": 31.4, "schema_score": 88, "webmcp_ready": True, "is_self": False},
+                {"rank": 2, "brand": "Momcozy EU", "geo_share_pct": 28.6, "schema_score": 74, "webmcp_ready": True, "is_self": True},
+                {"rank": 3, "brand": "Medela EU", "geo_share_pct": 26.8, "schema_score": 80, "webmcp_ready": False, "is_self": False},
+            ]
+        elif store_id == MOMCOZY_UK_STORE_ID:
+            net_rev_amt, gmv_amt, delta_pct = 54310.00, 61900.00, "+6.1%"
+            cm1_pct, cm2_pct, cm3_pct, cm3_val = "63.4%", "45.2%", "30.1%", 0.301
+            tech_score, seo_score, rework_pct = 83, 72, "0.4%"
+            scqa_rows = _build_uk_scqa_overview()
+            competitors = [
+                {"rank": 1, "brand": "Elvie UK", "geo_share_pct": 39.2, "schema_score": 90, "webmcp_ready": True, "is_self": False},
+                {"rank": 2, "brand": "Momcozy UK", "geo_share_pct": 29.5, "schema_score": 71, "webmcp_ready": False, "is_self": True},
+            ]
+        else:
+            net_rev_amt, gmv_amt, delta_pct = 0.00, 0.00, "0.0%"
+            cm1_pct, cm2_pct, cm3_pct, cm3_val = "0.0%", "0.0%", "0.0%", 0.0
+            tech_score, seo_score, rework_pct = 62, 58, "0.0%"
+            scqa_rows = _build_ca_scqa_overview()
+            competitors = []
+
+        geo_avg = (
+            round(sum(c["geo_share_pct"] for c in competitors) / len(competitors), 1)
+            if competitors
+            else 0.0
+        )
+        return {
+            "snapshot_version": SNAPSHOT_VERSION,
+            "snapshot_timestamp": SNAPSHOT_TIMESTAMP,
+            "context": {
+                "tenant_id": tenant_id,
+                "store_id": store_id,
+                "brand_id": brand_id or store_meta["brand_id"],
+                "myshopify_domain": myshopify_domain or store_meta["myshopify_domain"],
+                "display_name": store_meta["display_name"],
+                "currency_code": currency_code,
+                "currency_symbol": currency_symbol,
+                "market_code": store_meta["market_code"],
+                "store_status": store_meta["store_status"],
+                "badge": store_meta["badge"],
+                "locales": list(store_meta["locales"]),
+                "tax_regime": store_meta["tax_regime"],
+                "product_count": store_meta["product_count"],
+                "compliance_tags": list(store_meta["compliance_tags"]),
+                "primary_route": store_meta["primary_route"],
+            },
+            "kpis": {
+                "net_revenue": {
+                    "value": f"{currency_symbol}{net_rev_amt:,.2f}",
+                    "amount": net_rev_amt,
+                    "delta_pct": delta_pct,
+                    "gmv": f"{currency_symbol}{gmv_amt:,.0f}",
+                    "gmv_amount": gmv_amt,
+                    "currency_code": currency_code,
+                },
+                "margins": {
+                    "cm1_pct": cm1_pct,
+                    "cm2_pct": cm2_pct,
+                    "cm3_pct": cm3_pct,
+                    "cm3_value": cm3_val,
+                    "cm3_floor_pct": "28.0%",
+                    "cm3_floor_value": 0.280,
+                    "healthy": cm3_val >= 0.280 if net_rev_amt > 0 else False,
+                },
+                "audit_360": {
+                    "tech_cro_score": tech_score,
+                    "seo_aeo_geo_score": seo_score,
+                    "scale": 100,
+                    "webmcp_ready": store_id == MOMCOZY_EU_STORE_ID,
+                    "webmcp_label": "WebMCP 就绪" if store_id == MOMCOZY_EU_STORE_ID else "筹备待接入",
+                },
+                "rework_and_queue": {
+                    "rework_rate_pct": rework_pct,
+                    "rework_sla_label": "<1.0%",
+                    "pending_count": len(pending),
+                    "pending_l2_count": len(pending_l2),
+                },
+            },
+            "denominator_audit": denominator_record,
+            "scqa_total_usd": sum(item["impact_usd"] for item in scqa_rows),
+            "scqa_overview": scqa_rows,
+            "competitor_geo_summary": {
+                "momcozy_rank": 2 if competitors else None,
+                "momcozy_share_pct": next((c["geo_share_pct"] for c in competitors if c["is_self"]), 0.0),
+                "leader_brand": competitors[0]["brand"] if competitors else None,
+                "leader_share_pct": competitors[0]["geo_share_pct"] if competitors else 0.0,
+                "industry_avg_pct": geo_avg,
+            },
+            "competitor_geo": competitors,
+            "today_events": _build_store_events(store_id),
+            "metrics_dictionary": build_metrics_dictionary(),
+            "g1_g11_matrix": build_g1_g11_matrix(),
+        }
 
     return {
         "snapshot_version": SNAPSHOT_VERSION,
@@ -854,53 +1340,53 @@ def build_cockpit_overview(
         "context": {
             "tenant_id": tenant_id,
             "store_id": store_id,
-            "brand_id": brand_id or (MOMCOZY_BRAND_ID if is_momcozy else None),
-            "myshopify_domain": myshopify_domain or (MOMCOZY_DOMAIN if is_momcozy else None),
-            "display_name": MOMCOZY_DISPLAY_NAME if is_momcozy else f"{tenant_id} / {store_id}",
+            "brand_id": brand_id,
+            "myshopify_domain": myshopify_domain,
+            "display_name": f"{tenant_id} / {store_id}",
         },
         "kpis": {
             "net_revenue": {
-                "value": "$184,920.50" if is_momcozy else "$0.00",
-                "amount": 184920.50 if is_momcozy else 0.0,
-                "delta_pct": "+14.2%" if is_momcozy else "0.0%",
-                "gmv": "$201,400" if is_momcozy else "$0",
-                "gmv_amount": 201400.0 if is_momcozy else 0.0,
+                "value": "$0.00",
+                "amount": 0.0,
+                "delta_pct": "0.0%",
+                "gmv": "$0",
+                "gmv_amount": 0.0,
             },
             "margins": {
-                "cm1_pct": "64.2%" if is_momcozy else "0.0%",
-                "cm2_pct": "45.8%" if is_momcozy else "0.0%",
-                "cm3_pct": "28.4%" if is_momcozy else "0.0%",
-                "cm3_value": 0.284 if is_momcozy else 0.0,
+                "cm1_pct": "0.0%",
+                "cm2_pct": "0.0%",
+                "cm3_pct": "0.0%",
+                "cm3_value": 0.0,
                 "cm3_floor_pct": "28.0%",
                 "cm3_floor_value": 0.280,
-                "healthy": is_momcozy,
+                "healthy": False,
             },
             "audit_360": {
-                "tech_cro_score": 84 if is_momcozy else 0,
-                "seo_aeo_geo_score": 76 if is_momcozy else 0,
+                "tech_cro_score": 0,
+                "seo_aeo_geo_score": 0,
                 "scale": 100,
-                "webmcp_ready": is_momcozy,
-                "webmcp_label": "WebMCP 就绪" if is_momcozy else "待接入",
+                "webmcp_ready": False,
+                "webmcp_label": "待接入",
             },
             "rework_and_queue": {
-                "rework_rate_pct": "0.8%" if is_momcozy else "0.0%",
+                "rework_rate_pct": "0.0%",
                 "rework_sla_label": "<1.0%",
                 "pending_count": len(pending),
                 "pending_l2_count": len(pending_l2),
             },
         },
         "denominator_audit": denominator_record,
-        "scqa_total_usd": sum(item["impact_usd"] for item in scqa_rows),
-        "scqa_overview": scqa_rows,
+        "scqa_total_usd": 0,
+        "scqa_overview": [],
         "competitor_geo_summary": {
-            "momcozy_rank": 2 if is_momcozy else None,
-            "momcozy_share_pct": 34.2 if is_momcozy else 0.0,
-            "leader_brand": "Elvie" if is_momcozy else None,
-            "leader_share_pct": 38.6 if is_momcozy else 0.0,
-            "industry_avg_pct": geo_avg,
+            "momcozy_rank": None,
+            "momcozy_share_pct": 0.0,
+            "leader_brand": None,
+            "leader_share_pct": 0.0,
+            "industry_avg_pct": 0.0,
         },
-        "competitor_geo": competitors,
-        "today_events": build_today_events() if is_momcozy else [],
+        "competitor_geo": [],
+        "today_events": [],
         "metrics_dictionary": build_metrics_dictionary(),
         "g1_g11_matrix": build_g1_g11_matrix(),
     }

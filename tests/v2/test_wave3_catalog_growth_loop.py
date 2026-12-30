@@ -371,10 +371,17 @@ class TestWave3CatalogGrowthControlPlaneLoop(unittest.TestCase):
             dup_merge = await _req(app, "POST", "/api/v2/catalog/recipes/merge", headers=_headers(CTX_US), json_body={})
             self.assertEqual(dup_merge.status_code, 409)
 
-            # Cross-store isolation: EU cannot see US catalog data or revert US merge
+            # Cross-store isolation: EU returns EU-isolated SKUs (no US SKU leak) and cannot revert US merge;
+            # an unseeded store context remains completely empty.
             eu_cat = await _req(app, "GET", "/api/v2/catalog/overview", headers=_headers(CTX_EU))
             self.assertEqual(eu_cat.status_code, 200)
-            self.assertEqual(eu_cat.json()["sku_audits"], [])
+            eu_skus = {item["sku"] for item in eu_cat.json()["sku_audits"]}
+            self.assertIn("SKU-EU-S12P", eu_skus)
+            self.assertNotIn("SKU-MC-S12P", eu_skus)
+            unseeded_headers = {"x-tenant-id": "tnt_unseeded", "x-store-id": "str_unseeded_isolated"}
+            empty_cat = await _req(app, "GET", "/api/v2/catalog/overview", headers=unseeded_headers)
+            self.assertEqual(empty_cat.status_code, 200)
+            self.assertEqual(empty_cat.json()["sku_audits"], [])
             eu_rev = await _req(app, "POST", "/api/v2/catalog/recipes/revert", headers=_headers(CTX_EU))
             self.assertEqual(eu_rev.status_code, 404)
 
@@ -511,10 +518,20 @@ class TestWave3CatalogGrowthControlPlaneLoop(unittest.TestCase):
             self.assertTrue(rolled.json()["hash_verified"])
             self.assertEqual(rolled.json()["rollback_mutation"]["after_state_hash"], before_hash)
 
-            # Cross-store isolation on growth overview
+            # Cross-store isolation on growth overview: EU sees EU-isolated campaigns only; unseeded stays empty
             eu_growth = await _req(app, "GET", "/api/v2/growth/overview", headers=_headers(CTX_EU))
             self.assertEqual(eu_growth.status_code, 200)
-            self.assertEqual(eu_growth.json()["ad_campaigns"], [])
+            eu_camp_ids = {item["campaign_id"] for item in eu_growth.json()["ad_campaigns"]}
+            self.assertIn("CMP-EU-META-DE", eu_camp_ids)
+            self.assertNotIn("CMP-META-089", eu_camp_ids)
+            empty_growth = await _req(
+                app,
+                "GET",
+                "/api/v2/growth/overview",
+                headers={"x-tenant-id": "tnt_unseeded", "x-store-id": "str_unseeded_isolated"},
+            )
+            self.assertEqual(empty_growth.status_code, 200)
+            self.assertEqual(empty_growth.json()["ad_campaigns"], [])
 
         asyncio.run(_run())
 

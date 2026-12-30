@@ -24,7 +24,14 @@ from .repository import (
     ControlPlaneRepository,
     NotFoundError,
 )
-from .seed_data import MOMCOZY_STORE_ID, MOMCOZY_TENANT_ID
+from .seed_data import (
+    MOMCOZY_CA_STORE_ID,
+    MOMCOZY_EU_STORE_ID,
+    MOMCOZY_STORE_ID,
+    MOMCOZY_TENANT_ID,
+    MOMCOZY_UK_STORE_ID,
+    get_momcozy_store_meta,
+)
 
 
 def _ensure_operators_path() -> None:
@@ -313,6 +320,291 @@ def _momcozy_funnel_steps() -> list[dict[str, Any]]:
     ]
 
 
+def _eu_certs() -> list[dict[str, Any]]:
+    return [
+        {"cert_type": "CE", "certificate_id": "CE-MC-EU-2026-01", "market": "EU", "expires_at": _FUTURE_EXPIRY.isoformat()},
+    ]
+
+
+def _uk_certs() -> list[dict[str, Any]]:
+    return [
+        {"cert_type": "UKCA", "certificate_id": "UKCA-MC-2026-01", "market": "UK", "expires_at": _FUTURE_EXPIRY.isoformat()},
+    ]
+
+
+def _ca_certs() -> list[dict[str, Any]]:
+    return [
+        {"cert_type": "HEALTH_CANADA", "certificate_id": "HC-MC-2026-01", "market": "CA", "expires_at": _FUTURE_EXPIRY.isoformat()},
+    ]
+
+
+def _eu_catalog_skus() -> list[dict[str, Any]]:
+    return [
+        {
+            "sku": "SKU-EU-S12P",
+            "product_name": "Momcozy S12 Pro 欧洲双边吸奶器 (DE)",
+            "product_type": "穿戴吸奶器",
+            "entity_gid": "gid://shopify/Product/9142090101",
+            "price": "139.00",
+            "inventory_quantity": 220,
+            "title": "Momcozy S12 Pro Tragbare Milchpumpe (DE/EUR)",
+            "description": "Double wearable breast pump for DE/FR/IT/ES with food-grade silicone and EU 220V charger.",
+            "target_markets": ["EU"],
+            "certifications": _eu_certs(),
+            "specs": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "EU CEE 7/16"},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "EU CEE 7/16"},
+            "required_specs": ["material", "bpa_free", "plug_type"],
+            "metafields": [{"namespace": "custom", "key": "vat_ioss_note", "value": "DE 19% inkl. MwSt. / German FAQ pending"}],
+            "exceptions": [],
+            "market_tags": ["DE", "FR", "IT", "ES", "VAT/IOSS"],
+            "display_note": "德国站 €139.00 含税，需补充德语 FAQ 与欧标插头说明",
+            "suggested_action": "补充德语 FAQ 与插头说明",
+            "force_status": "WARNING",
+            "force_status_label": "待补本地化",
+            "force_cta_label": "补德语FAQ",
+        },
+        {
+            "sku": "SKU-EU-WM02",
+            "product_name": "Momcozy WM02 便携温奶器 (FR)",
+            "product_type": "哺育配件",
+            "entity_gid": "gid://shopify/Product/9142090102",
+            "price": "59.90",
+            "inventory_quantity": 95,
+            "title": "Momcozy WM02 Chauffe-biberon Portable (FR)",
+            "description": "Portable bottle warmer prepared for France market pending CE declaration upload.",
+            "target_markets": ["EU"],
+            "certifications": [],
+            "specs": {"material": "food-grade silicone", "bpa_free": True},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True},
+            "required_specs": ["material", "bpa_free"],
+            "metafields": [{"namespace": "custom", "key": "vat_ioss_note", "value": "FR 20% TVA incluse / CE missing"}],
+            "exceptions": [],
+            "market_tags": ["FR", "VAT/IOSS", "缺CE"],
+            "display_note": "法国站 €59.90 缺少 CE 认证与 DoC 编号，已拦截禁止上架",
+            "suggested_action": "上传 CE 认证后再审",
+        },
+        {
+            "sku": "SKU-EU-B12",
+            "product_name": "Momcozy B12 泛欧恒温温奶器 (DE/FR/IT/ES)",
+            "product_type": "哺育配件",
+            "entity_gid": "gid://shopify/Product/9142090103",
+            "price": "189.00",
+            "inventory_quantity": 180,
+            "title": "Momcozy B12 Pan-EU Bottle Warmer Bundle",
+            "description": "Pan-EU certified bottle warmer bundle with DE/FR/IT/ES manuals and VAT/IOSS inclusive pricing.",
+            "target_markets": ["EU"],
+            "certifications": _eu_certs(),
+            "specs": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "EU Type C"},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "EU Type C"},
+            "required_specs": ["material", "bpa_free", "plug_type"],
+            "metafields": [{"namespace": "custom", "key": "vat_ioss_note", "value": "Pan-EU VAT/IOSS inclusive; DE/FR/IT/ES ready"}],
+            "exceptions": [],
+            "market_tags": ["DE", "FR", "IT", "ES", "CE", "VAT/IOSS"],
+            "display_note": "泛欧四语与 CE/VAT 口径齐全，€189.00 就绪可建草稿",
+            "suggested_action": "生成草稿",
+        },
+    ]
+
+
+def _uk_catalog_skus() -> list[dict[str, Any]]:
+    return [
+        {
+            "sku": "SKU-UK-S12P",
+            "product_name": "Momcozy S12 Pro 英国版吸奶器",
+            "product_type": "穿戴吸奶器",
+            "entity_gid": "gid://shopify/Product/9242090101",
+            "price": "119.00",
+            "inventory_quantity": 140,
+            "title": "Momcozy S12 Pro Wearable Breast Pump UK",
+            "description": "UKCA ready wearable breast pump with BS 1363 UK 3-pin plug adapter.",
+            "target_markets": ["UK"],
+            "certifications": _uk_certs(),
+            "specs": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "UK BS 1363"},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True, "plug_type": "UK BS 1363"},
+            "required_specs": ["material", "bpa_free", "plug_type"],
+            "metafields": [{"namespace": "custom", "key": "uk_compliance", "value": "UKCA + BS 1363 UK Plug + 20% UK VAT"}],
+            "exceptions": [],
+            "market_tags": ["UK", "UKCA", "英标插头"],
+            "display_note": "英国站 £119.00（只读巡检），已附 UKCA 与英标插头说明",
+            "suggested_action": "查看详情",
+        },
+        {
+            "sku": "SKU-UK-B12",
+            "product_name": "Momcozy B12 英国温奶器套装",
+            "product_type": "哺育配件",
+            "entity_gid": "gid://shopify/Product/9242090102",
+            "price": "69.99",
+            "inventory_quantity": 110,
+            "title": "Momcozy B12 Portable Warmer UK",
+            "description": "Portable warmer for UK market with UK VAT inclusive GBP display.",
+            "target_markets": ["UK"],
+            "certifications": _uk_certs(),
+            "specs": {"material": "food-grade silicone", "bpa_free": True},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True},
+            "required_specs": ["material", "bpa_free", "plug_type"],
+            "metafields": [{"namespace": "custom", "key": "uk_compliance", "value": "Missing BS 1363 plug note"}],
+            "exceptions": [],
+            "market_tags": ["UK", "UKCA", "待补英标插头"],
+            "display_note": "缺少 BS 1363 英标插头核验参数，禁止生成上架草稿",
+            "suggested_action": "补全英标插头参数",
+        },
+    ]
+
+
+def _ca_catalog_skus() -> list[dict[str, Any]]:
+    return [
+        {
+            "sku": "SKU-CA-S12P",
+            "product_name": "Momcozy S12 Pro 加拿大双语版",
+            "product_type": "穿戴吸奶器",
+            "entity_gid": "gid://shopify/Product/9342090101",
+            "price": "189.00",
+            "inventory_quantity": 0,
+            "title": "Momcozy S12 Pro / Tire-lait mains libres (EN/FR)",
+            "description": "Bilingual EN/FR wearable breast pump prepared for Canada launchpad.",
+            "target_markets": ["CA"],
+            "certifications": _ca_certs(),
+            "specs": {"material": "food-grade silicone", "bpa_free": True, "bilingual_label": "EN/FR"},
+            "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True, "bilingual_label": "EN/FR"},
+            "required_specs": ["material", "bpa_free", "bilingual_label"],
+            "metafields": [{"namespace": "custom", "key": "ca_bilingual", "value": "EN/FR ready; GST/HST configured"}],
+            "exceptions": [],
+            "market_tags": ["CA", "EN/FR双语", "GST/HST"],
+            "display_note": "筹备中（CA$189.00）：已完成 EN/FR 双语安全标签核验",
+            "suggested_action": "前往开站向导",
+        },
+    ]
+
+
+def _eu_campaigns() -> list[dict[str, Any]]:
+    return [
+        {
+            "campaign_id": "CMP-EU-META-DE",
+            "channel": "Meta",
+            "campaign_name": "Meta DE · S12 Pro 德语场景组 (SKU-EU-S12P)",
+            "sku": "SKU-EU-S12P",
+            "spend_7d_usd": 6800.0,
+            "platform_roas": 3.25,
+            "real_net_margin_ratio": 0.258,
+            "inventory_days": 3.2,
+            "stock_units": 96,
+        },
+        {
+            "campaign_id": "CMP-EU-GOOGLE-FR",
+            "channel": "Google",
+            "campaign_name": "Google FR · 温奶器搜索词 (SKU-EU-WM02)",
+            "sku": "SKU-EU-WM02",
+            "spend_7d_usd": 2400.0,
+            "platform_roas": 2.90,
+            "real_net_margin_ratio": 0.212,
+            "inventory_days": 0.0,
+            "stock_units": 0,
+        },
+        {
+            "campaign_id": "CMP-EU-TIKTOK-PANEU",
+            "channel": "TikTok",
+            "campaign_name": "TikTok IT/ES · B12 泛欧套装 (SKU-EU-B12)",
+            "sku": "SKU-EU-B12",
+            "spend_7d_usd": 4100.0,
+            "platform_roas": 3.68,
+            "real_net_margin_ratio": 0.326,
+            "inventory_days": 22.0,
+            "stock_units": 180,
+        },
+    ]
+
+
+def _uk_campaigns() -> list[dict[str, Any]]:
+    return [
+        {
+            "campaign_id": "CMP-UK-GOOGLE-S12P",
+            "channel": "Google",
+            "campaign_name": "Google UK · S12 Pro 英站核心词",
+            "sku": "SKU-UK-S12P",
+            "spend_7d_usd": 3900.0,
+            "platform_roas": 3.55,
+            "real_net_margin_ratio": 0.312,
+            "inventory_days": 16.0,
+            "stock_units": 140,
+        },
+    ]
+
+
+def _ca_campaigns() -> list[dict[str, Any]]:
+    return [
+        {
+            "campaign_id": "CMP-CA-DRAFT-ENFR",
+            "channel": "Meta",
+            "campaign_name": "Meta CA · EN/FR 双语冷启动预演组",
+            "sku": "SKU-CA-S12P",
+            "spend_7d_usd": 0.0,
+            "platform_roas": 0.0,
+            "real_net_margin_ratio": 0.30,
+            "inventory_days": 0.0,
+            "stock_units": 0,
+        },
+    ]
+
+
+def _store_catalog_skus(tenant_id: str, store_id: str) -> list[dict[str, Any]]:
+    if tenant_id != MOMCOZY_TENANT_ID:
+        return []
+    if store_id == MOMCOZY_STORE_ID:
+        return _momcozy_catalog_skus()
+    if store_id == MOMCOZY_EU_STORE_ID:
+        return _eu_catalog_skus()
+    if store_id == MOMCOZY_UK_STORE_ID:
+        return _uk_catalog_skus()
+    if store_id == MOMCOZY_CA_STORE_ID:
+        return _ca_catalog_skus()
+    return []
+
+
+def _store_campaigns(tenant_id: str, store_id: str) -> list[dict[str, Any]]:
+    if tenant_id != MOMCOZY_TENANT_ID:
+        return []
+    if store_id == MOMCOZY_STORE_ID:
+        return _momcozy_campaigns()
+    if store_id == MOMCOZY_EU_STORE_ID:
+        return _eu_campaigns()
+    if store_id == MOMCOZY_UK_STORE_ID:
+        return _uk_campaigns()
+    if store_id == MOMCOZY_CA_STORE_ID:
+        return _ca_campaigns()
+    return []
+
+
+def _eu_voc_clusters() -> list[dict[str, Any]]:
+    return [
+        {
+            "cluster_id": "VOC-EU-DE-PLUG",
+            "sku": "SKU-EU-S12P",
+            "product_name": "S12 Pro (DE)",
+            "issue_phrase": "缺少德语 FAQ 与欧标插头说明",
+            "review_count": 21,
+            "category": "misunderstanding",
+            "sample_quotes": ("EU Stecker oder UK Stecker nicht klar beschrieben.",),
+            "root_cause_plain": "德国站详情页未显著注明 CEE 7/16 欧标插头与 220V 参数",
+            "current_pdp_copy": "Standard charger included.",
+            "suggested_pdp_copy": "Enthält CEE 7/16 EU-Stecker (220–240V) und deutschsprachige FAQ für Pflege & Größenwahl.",
+            "estimated_monthly_saving_usd": 3100.0,
+        },
+        {
+            "cluster_id": "VOC-EU-FR-CE",
+            "sku": "SKU-EU-WM02",
+            "product_name": "WM02 (FR)",
+            "issue_phrase": "CE 合规标识未展示",
+            "review_count": 8,
+            "category": "hardware_defect",
+            "sample_quotes": ("Pas de mention CE visible sur la fiche.",),
+            "root_cause_plain": "法国站缺少 CE 认证文件，需转合规团队补充后重审",
+            "current_pdp_copy": "Portable warmer.",
+            "suggested_pdp_copy": "不适用改稿，需上传 CE DoC。",
+            "estimated_monthly_saving_usd": 0.0,
+        },
+    ]
+
+
 def _momcozy_voc_clusters() -> list[dict[str, Any]]:
     return [
         {
@@ -488,7 +780,8 @@ class CatalogGrowthService:
             active_bundle = copy.deepcopy(self._active_recipe_by_store.get(self._store_key(ctx)))
 
         pending_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL"))
-        if not is_momcozy:
+        store_meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
+        if store_meta is None:
             return {
                 "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
                 "pending_count": pending_count,
@@ -499,6 +792,97 @@ class CatalogGrowthService:
                 ],
                 "duplicate_clusters": [],
                 "sku_audits": [],
+                "image_audits": [],
+                "active_recipe": None,
+                "attribute_rows_sha256": _rows_sha256(rows),
+                "attribute_rows_count": len(rows),
+            }
+
+        currency_code = str(store_meta["currency_code"])
+        currency_symbol = str(store_meta["currency_symbol"])
+        if not is_momcozy:
+            sku_audits = []
+            blocked_or_warn = 0
+            for record in _store_catalog_skus(ctx.tenant_id, ctx.store_id):
+                audit = self._run_sku_compliance(ctx, record)
+                mf_sizes = audit.get("metafield_byte_sizes") or {}
+                mf_bytes = max(mf_sizes.values(), default=0)
+                blocking = audit.get("blocking_violations") or []
+                if not audit["passed"]:
+                    catalog_status = "BLOCKED"
+                    status_label = "禁止上架"
+                    cta_label = "补认证后再审"
+                    blocked_or_warn += 1
+                elif record.get("force_status"):
+                    catalog_status = str(record["force_status"])
+                    status_label = str(record.get("force_status_label") or "待补本地化")
+                    cta_label = str(record.get("force_cta_label") or "查看详情")
+                    blocked_or_warn += 1
+                else:
+                    catalog_status = "READY_TO_DRAFT"
+                    status_label = "可上架"
+                    cta_label = "生成草稿"
+                sku_audits.append(
+                    {
+                        "sku": record["sku"],
+                        "product_name": record["product_name"],
+                        "product_type": record["product_type"],
+                        "entity_gid": record["entity_gid"],
+                        "currency_code": currency_code,
+                        "currency_symbol": currency_symbol,
+                        "price_label": f"{currency_symbol}{float(record['price']):.2f}",
+                        "inventory_quantity": record["inventory_quantity"],
+                        "metafield_kb": round(mf_bytes / 1024.0, 1),
+                        "metafield_limit_kb": 128,
+                        "catalog_status": catalog_status,
+                        "status_label": status_label,
+                        "market_tags": list(record.get("market_tags") or []),
+                        "display_note": record["display_note"],
+                        "suggested_action": record["suggested_action"],
+                        "cta_label": cta_label,
+                        "compliance_passed": audit["passed"],
+                        "applied_exceptions": audit.get("waived_violations") or [],
+                        "blocking_findings": blocking,
+                        "required_specs": list(record["required_specs"]),
+                        "current_specs": copy.deepcopy(record["specs"]),
+                    }
+                )
+            prod_count = int(store_meta["product_count"])
+            return {
+                "context": {
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "currency_code": currency_code,
+                    "currency_symbol": currency_symbol,
+                    "tax_regime": store_meta["tax_regime"],
+                    "locales": list(store_meta["locales"]),
+                },
+                "pending_count": pending_count,
+                "summary_cards": [
+                    {
+                        "key": "total_products",
+                        "label": "在管商品总数",
+                        "value": f"{prod_count:,} 个",
+                        "count": prod_count,
+                        "hint": store_meta["summary_note"],
+                    },
+                    {
+                        "key": "blocked_or_warn",
+                        "label": "待整改或补参数",
+                        "value": f"{blocked_or_warn} 个",
+                        "count": blocked_or_warn,
+                        "hint": "含缺认证与待补本地化" if blocked_or_warn else "当前无阻断项",
+                    },
+                    {
+                        "key": "duplicate_groups",
+                        "label": "可合并重复属性",
+                        "value": "0 组",
+                        "count": 0,
+                        "hint": f"{store_meta['market_pill']} 口径隔离核验",
+                    },
+                ],
+                "duplicate_clusters": [],
+                "sku_audits": sku_audits,
                 "image_audits": [],
                 "active_recipe": None,
                 "attribute_rows_sha256": _rows_sha256(rows),
@@ -785,9 +1169,10 @@ class CatalogGrowthService:
         *,
         overrides: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not self._is_momcozy(ctx):
+        store_meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
+        if store_meta is None:
             raise NotFoundError(f"SKU '{sku}' not found in active store context")
-        record = next((item for item in _momcozy_catalog_skus() if item["sku"] == sku), None)
+        record = next((item for item in _store_catalog_skus(ctx.tenant_id, ctx.store_id) if item["sku"] == sku), None)
         if record is None:
             raise NotFoundError(f"SKU '{sku}' not found in active store context")
 
@@ -799,12 +1184,13 @@ class CatalogGrowthService:
                 f"商品 {sku} 体检未通过，已拦截生成草稿（严禁编造缺失参数）：{codes}"
             )
 
+        currency_symbol = str(store_meta["currency_symbol"])
         merged_specs = copy.deepcopy(record["specs"])
         if overrides and overrides.get("supplied_specs"):
             merged_specs.update(overrides["supplied_specs"])
         final_title = (overrides or {}).get("title") or record["title"]
         final_price = (overrides or {}).get("price")
-        price_label = f"${float(final_price if final_price is not None else record['price']):.2f}"
+        price_label = f"{currency_symbol}{float(final_price if final_price is not None else record['price']):.2f}"
 
         proposal_id = f"PROP-DRAFT-{sku.split('-')[-1]}-{uuid.uuid4().hex[:4].upper()}"
         proposal_payload = {
@@ -880,7 +1266,8 @@ class CatalogGrowthService:
         repo: ControlPlaneRepository,
     ) -> dict[str, Any]:
         pending_count = len(repo.list_proposals(ctx, status="WAITING_APPROVAL"))
-        if not self._is_momcozy(ctx):
+        store_meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
+        if store_meta is None:
             return {
                 "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
                 "pending_count": pending_count,
@@ -890,6 +1277,119 @@ class CatalogGrowthService:
                 "voc_summary": None,
                 "voc_cards": [],
                 "isolated_defect_clusters": [],
+            }
+
+        if not self._is_momcozy(ctx):
+            currency_code = str(store_meta["currency_code"])
+            currency_symbol = str(store_meta["currency_symbol"])
+            campaigns = _store_campaigns(ctx.tenant_id, ctx.store_id)
+            ad_eval = evaluate_ad_campaigns(
+                {
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "campaigns": campaigns,
+                }
+            )
+            if ctx.store_id == MOMCOZY_EU_STORE_ID:
+                voc_eval = analyze_voc_misunderstandings(
+                    {
+                        "tenant_id": ctx.tenant_id,
+                        "store_id": ctx.store_id,
+                        "window_days": 14,
+                        "total_negative_reviews": 68,
+                        "clusters": _eu_voc_clusters(),
+                    }
+                )
+                funnel_eval = localize_conversion_drop(
+                    {
+                        "tenant_id": ctx.tenant_id,
+                        "store_id": ctx.store_id,
+                        "sku": "SKU-EU-S12P",
+                        "product_name": "S12 Pro (DE)",
+                        "period_label": "近 7 天",
+                        "steps": [
+                            {"step_order": 1, "label": "进站流量", "metric_value_label": "+3.1%", "delta_pct": 3.1, "note_plain": "德国/法国自然流量稳步增长"},
+                            {"step_order": 2, "label": "详情页转化", "metric_value_label": "-12.4%", "delta_pct": -12.4, "note_plain": "缺少德语 FAQ 与插头说明造成流失"},
+                            {"step_order": 3, "label": "加购率", "metric_value_label": "-1.2%", "delta_pct": -1.2, "note_plain": "小幅波动"},
+                            {"step_order": 4, "label": "VAT 含税结账成功率", "metric_value_label": "97.8%", "delta_pct": None, "is_rate_absolute": True, "note_plain": "IOSS/VAT 含税结算通道健康"},
+                            {"step_order": 5, "label": "客单价", "metric_value_label": "€139.00", "delta_pct": None, "is_rate_absolute": True, "note_plain": "EUR 含税口径稳定"},
+                        ],
+                    }
+                )
+                kpis = [
+                    {"key": "platform_roas", "label": "广告平台宣称回报", "value": "3.28x", "hint": "DE/FR/IT/ES 汇总"},
+                    {"key": "real_mer", "label": "实收总回报", "value": "2.31x", "hint": "按 EU VAT/IOSS 净收入核算"},
+                    {"key": "avoidable_spend_7d", "label": "近 7 天可止损浪费", "value": "€2,400", "hint": "法国缺 CE 广告组"},
+                    {"key": "fixable_voc", "label": "可靠改文案挽回差评", "value": f"{voc_eval.fixable_count_label} ({voc_eval.fixable_ratio_label})", "hint": "德语插头说明与 FAQ"},
+                ]
+                voc_summary = {
+                    "window_days": voc_eval.window_days,
+                    "total_negative_reviews": voc_eval.total_negative_reviews,
+                    "fixable_count": voc_eval.fixable_count,
+                    "fixable_ratio": voc_eval.fixable_ratio,
+                    "fixable_ratio_pct": voc_eval.fixable_ratio_pct,
+                    "fixable_count_label": voc_eval.fixable_count_label,
+                    "fixable_ratio_label": voc_eval.fixable_ratio_label,
+                    "isolated_defect_count": voc_eval.isolated_defect_count,
+                }
+                voc_cards = [c.model_dump(mode="json") for c in voc_eval.misunderstanding_clusters]
+                isolated = [c.model_dump(mode="json") for c in voc_eval.isolated_defect_clusters]
+                funnel_dump = funnel_eval.model_dump(mode="json")
+            elif ctx.store_id == MOMCOZY_UK_STORE_ID:
+                kpis = [
+                    {"key": "platform_roas", "label": "广告平台宣称回报", "value": "3.55x", "hint": "英国站只读口径"},
+                    {"key": "real_mer", "label": "实收总回报", "value": "2.48x", "hint": "含 UK VAT 净收口径"},
+                    {"key": "avoidable_spend_7d", "label": "近 7 天可止损浪费", "value": "£0", "hint": "当前无断货浪费组"},
+                    {"key": "fixable_voc", "label": "可靠改文案挽回差评", "value": "6 条 (18.2%)", "hint": "英标插头说明提醒"},
+                ]
+                voc_summary = None
+                voc_cards = []
+                isolated = []
+                funnel_dump = None
+            else:
+                kpis = [
+                    {"key": "platform_roas", "label": "广告平台宣称回报", "value": "0.00x", "hint": "筹备中暂未投放"},
+                    {"key": "real_mer", "label": "实收总回报", "value": "0.00x", "hint": "CAD 口径待开站"},
+                    {"key": "avoidable_spend_7d", "label": "近 7 天可止损浪费", "value": "CA$0", "hint": "完成 /launchpad 后启用"},
+                    {"key": "fixable_voc", "label": "可靠改文案挽回差评", "value": "0 条 (0.0%)", "hint": "EN/FR 双语冷启动阶段"},
+                ]
+                voc_summary = None
+                voc_cards = []
+                isolated = []
+                funnel_dump = None
+
+            serialized_campaigns = []
+            for d in ad_eval.decisions:
+                row = d.model_dump(mode="json")
+                row["currency_code"] = currency_code
+                row["currency_symbol"] = currency_symbol
+                row["spend_7d_label"] = f"{currency_symbol}{round(d.spend_7d_usd):,.0f}"
+                serialized_campaigns.append(row)
+            return {
+                "context": {
+                    "tenant_id": ctx.tenant_id,
+                    "store_id": ctx.store_id,
+                    "currency_code": currency_code,
+                    "currency_symbol": currency_symbol,
+                    "tax_regime": store_meta["tax_regime"],
+                    "locales": list(store_meta["locales"]),
+                },
+                "pending_count": pending_count,
+                "kpis": kpis,
+                "ad_campaigns": serialized_campaigns,
+                "ad_summary": {
+                    "p0_count": ad_eval.p0_count,
+                    "p1_count": ad_eval.p1_count,
+                    "p2_count": ad_eval.p2_count,
+                    "margin_floor_pct_label": ad_eval.margin_floor_pct_label,
+                    "total_spend_7d_usd": ad_eval.total_spend_7d_usd,
+                    "currency_code": currency_code,
+                },
+                "funnel_localization": funnel_dump,
+                "voc_summary": voc_summary,
+                "voc_cards": voc_cards,
+                "all_misunderstanding_clusters": voc_cards,
+                "isolated_defect_clusters": isolated,
             }
 
         ad_eval = evaluate_ad_campaigns(

@@ -1,5 +1,47 @@
 """财务与毛利护栏算子域。"""
 
+from .engine import (
+    DEFAULT_CM3_FLOOR_PCT,
+    AutoDiscountRule,
+    CmWaterfallInput,
+    CmWaterfallResult,
+    CouponRule,
+    DiscrepancyOrderItem,
+    FreeGiftRule,
+    FullFinanceReconciliationInput,
+    PaymentChannelInput,
+    PaymentChannelReconciliation,
+    PaymentReconciliationInput,
+    PaymentReconciliationResult,
+    PromoCombinationScenario,
+    PromoStackingInput,
+    PromoStackingResult,
+    WaterfallRow,
+    compute_cm_waterfall,
+    reconcile_dual_payments,
+    simulate_promo_stacking,
+)
 from .operator import FinanceOpsOperator
 
-__all__ = ["FinanceOpsOperator"]
+__all__ = [
+    "DEFAULT_CM3_FLOOR_PCT",
+    "AutoDiscountRule",
+    "CmWaterfallInput",
+    "CmWaterfallResult",
+    "CouponRule",
+    "DiscrepancyOrderItem",
+    "FinanceOpsOperator",
+    "FreeGiftRule",
+    "FullFinanceReconciliationInput",
+    "PaymentChannelInput",
+    "PaymentChannelReconciliation",
+    "PaymentReconciliationInput",
+    "PaymentReconciliationResult",
+    "PromoCombinationScenario",
+    "PromoStackingInput",
+    "PromoStackingResult",
+    "WaterfallRow",
+    "compute_cm_waterfall",
+    "reconcile_dual_payments",
+    "simulate_promo_stacking",
+]

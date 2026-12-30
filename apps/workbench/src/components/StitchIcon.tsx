@@ -22,7 +22,17 @@ export type StitchIconName =
   | "search"
   | "chevronDown"
   | "image"
-  | "message";
+  | "message"
+  | "moon"
+  | "sun"
+  | "download"
+  | "sync"
+  | "truck"
+  | "repeat"
+  | "rocket"
+  | "arrowLeft"
+  | "book"
+  | "plus";
 
 interface StitchIconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: StitchIconName;
@@ -198,6 +208,84 @@ function renderPath(name: StitchIconName) {
     case "message":
       return (
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      );
+    case "moon":
+      return <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />;
+    case "sun":
+      return (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <line x1="12" y1="2" x2="12" y2="5" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+          <line x1="4.93" y1="4.93" x2="7.05" y2="7.05" />
+          <line x1="16.95" y1="16.95" x2="19.07" y2="19.07" />
+          <line x1="2" y1="12" x2="5" y2="12" />
+          <line x1="19" y1="12" x2="22" y2="12" />
+          <line x1="4.93" y1="19.07" x2="7.05" y2="16.95" />
+          <line x1="16.95" y1="7.05" x2="19.07" y2="4.93" />
+        </>
+      );
+    case "download":
+      return (
+        <>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </>
+      );
+    case "sync":
+      return (
+        <>
+          <polyline points="23 4 23 10 17 10" />
+          <polyline points="1 20 1 14 7 14" />
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+        </>
+      );
+    case "truck":
+      return (
+        <>
+          <rect x="1" y="3" width="15" height="13" />
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+          <circle cx="5.5" cy="18.5" r="2.5" />
+          <circle cx="18.5" cy="18.5" r="2.5" />
+        </>
+      );
+    case "repeat":
+      return (
+        <>
+          <polyline points="17 1 21 5 17 9" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <polyline points="7 23 3 19 7 15" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </>
+      );
+    case "rocket":
+      return (
+        <>
+          <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+          <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+        </>
+      );
+    case "arrowLeft":
+      return (
+        <>
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </>
+      );
+    case "book":
+      return (
+        <>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </>
+      );
+    case "plus":
+      return (
+        <>
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </>
       );
   }
 }

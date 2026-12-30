@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { MarketCode } from "@/lib/types";
+import { MobileBottomNav } from "./MobileBottomNav";
 import { StitchIcon, type StitchIconName } from "./StitchIcon";
 import { useWorkbenchState, WorkbenchProvider } from "./WorkbenchContext";
 
@@ -21,13 +21,6 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/growth", label: "广告与评价", icon: "growth" },
   { href: "/routines", label: "自动巡检", icon: "routines" },
   { href: "/governance", label: "安全与规则", icon: "governance" },
-];
-
-const MARKET_OPTIONS: { code: MarketCode; label: string }[] = [
-  { code: "ALL", label: "全部" },
-  { code: "US", label: "美" },
-  { code: "EU", label: "欧" },
-  { code: "UK", label: "英" },
 ];
 
 interface AppShellProps {
@@ -56,14 +49,29 @@ export function AppShell({
 
 function AppShellFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { marketFilter, setMarketFilter, pendingCount, setPendingCounts } =
-    useWorkbenchState();
+  const isStandaloneLaunchpad = pathname?.startsWith("/launchpad");
+  const {
+    marketFilter,
+    setMarketFilter,
+    marketOptions,
+    pendingCount,
+    setPendingCounts,
+    stores,
+    activeStore,
+    setActiveStoreId,
+    storeHeaders,
+    theme,
+    toggleTheme,
+  } = useWorkbenchState();
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const storeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (isStandaloneLaunchpad) {
+      return;
+    }
     let active = true;
-    fetch("/api/v2/proposals", { cache: "no-store" })
+    fetch("/api/v2/proposals", { cache: "no-store", headers: storeHeaders })
       .then((res) => (res.ok ? res.json() : null))
       .then(
         (
@@ -96,7 +104,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [pathname, setPendingCounts]);
+  }, [isStandaloneLaunchpad, pathname, setPendingCounts, storeHeaders]);
 
   useEffect(() => {
     if (!storeMenuOpen) {
@@ -115,11 +123,20 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [storeMenuOpen]);
 
+  // 独立全屏建站向导：隐藏侧栏、顶栏与手机底栏
+  if (isStandaloneLaunchpad) {
+    return (
+      <div className="min-h-screen bg-cream text-on-cream overflow-x-hidden">
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-cream text-on-cream flex">
-      {/* 固定左侧深林绿导航栏（精确 232px） */}
+    <div className="min-h-screen bg-cream text-on-cream flex overflow-x-hidden">
+      {/* 固定左侧深林绿导航栏（桌面端精确 232px，手机端隐藏） */}
       <aside
-        className="fixed inset-y-0 left-0 z-30 w-[232px] shrink-0 bg-store-green text-on-store-green border-r border-hairline flex flex-col"
+        className="hidden md:flex fixed inset-y-0 left-0 z-30 w-[232px] shrink-0 bg-store-green text-on-store-green border-r border-hairline flex-col"
         style={{ width: "232px" }}
       >
         <div className="px-5 py-6 border-b border-hairline">
@@ -185,39 +202,100 @@ function AppShellFrame({ children }: { children: ReactNode }) {
       </aside>
 
       {/* 主内容区域 */}
-      <div
-        className="flex-1 min-w-0 flex flex-col"
-        style={{ paddingLeft: "232px" }}
-      >
-        <header className="sticky top-0 z-20 bg-cream border-b border-hairline-cream px-6 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* 左侧：站点切换按钮 + 全部/美/欧/英 */}
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
+      <div className="flex-1 min-w-0 flex flex-col md:pl-[232px] pb-24 md:pb-0">
+        <header className="sticky top-0 z-20 bg-cream border-b border-hairline-cream px-4 md:px-6 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* 左侧：多店铺防串店切换器 + 市场筛选 */}
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
               <div className="relative" ref={storeMenuRef}>
                 <button
                   type="button"
                   onClick={() => setStoreMenuOpen((open) => !open)}
                   aria-expanded={storeMenuOpen}
+                  data-testid="store-switcher-button"
                   className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-pill bg-store-green text-on-store-green border border-hairline text-xs font-medium cursor-pointer whitespace-nowrap hover:bg-forest-elevated transition-colors motion-fast"
                 >
                   <StitchIcon name="storefront" size={13} className="text-gold shrink-0" />
-                  <span className="whitespace-nowrap">Momcozy 美国站</span>
+                  <span className="whitespace-nowrap">
+                    {activeStore.display_name} ({activeStore.market_label})
+                  </span>
                   <StitchIcon name="chevronDown" size={13} className="text-neutral-70 shrink-0" />
                 </button>
 
                 {storeMenuOpen ? (
-                  <div className="absolute left-0 mt-2 w-60 rounded-card bg-cream border border-hairline-cream p-2 shadow-lg z-30 space-y-1">
-                    <div className="px-3 py-2 rounded-sm bg-cream-soft">
-                      <div className="text-xs font-semibold text-on-cream">
-                        Momcozy 美国站（当前）
-                      </div>
-                      <div className="font-mono text-[11px] text-on-cream-muted tabular-nums mt-0.5">
-                        momcozy-us.myshopify.com
-                      </div>
+                  <div
+                    role="menu"
+                    aria-label="多店铺安全切换"
+                    className="absolute left-0 mt-2 w-[312px] sm:w-[360px] rounded-card bg-cream border border-store-green p-3 shadow-xl z-40 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-cream">
+                        <StitchIcon name="lock" size={13} className="text-primary shrink-0" />
+                        <span>多店铺安全切换（防串店误操作）</span>
+                      </span>
                     </div>
-                    <div className="px-3 py-1.5 text-[11px] text-on-cream-muted">
-                      仅展示当前站点数据，防止多店误操作。
+
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {stores.map((store) => {
+                        const selected = store.store_id === activeStore.store_id;
+                        return (
+                          <button
+                            key={store.store_id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setActiveStoreId(store.store_id);
+                              setStoreMenuOpen(false);
+                            }}
+                            className={[
+                              "w-full text-left px-3 py-2.5 rounded-card border cursor-pointer transition-colors motion-fast space-y-0.5",
+                              selected
+                                ? "bg-store-green text-on-store-green border-gold"
+                                : "bg-cream-soft text-on-cream border-hairline-cream hover:border-store-green",
+                            ].join(" ")}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold">
+                                {store.display_name}
+                              </span>
+                              <span
+                                className={[
+                                  "px-2 py-0.5 rounded-pill text-[10px] font-semibold whitespace-nowrap",
+                                  selected
+                                    ? "bg-gold text-on-gold"
+                                    : store.status_code === "ACTIVE"
+                                      ? "bg-primary-20 text-primary-80"
+                                      : "bg-cream text-on-cream-muted border border-hairline-cream",
+                                ].join(" ")}
+                              >
+                                {selected ? "当前选中" : store.status_label}
+                              </span>
+                            </div>
+                            <div
+                              className={[
+                                "font-mono text-[11px] tabular-nums",
+                                selected ? "text-neutral-90/85" : "text-on-cream-muted",
+                              ].join(" ")}
+                            >
+                              {store.market_label} · {store.tax_note}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
+
+                    <div className="rounded-sm bg-cream-soft border border-hairline-cream px-3 py-2 text-[11px] text-on-cream-muted leading-relaxed">
+                      各站点商品、库存与审批记录完全隔离，切换站点不会影响其他站点线上数据。
+                    </div>
+
+                    <Link
+                      href="/launchpad"
+                      onClick={() => setStoreMenuOpen(false)}
+                      className="flex items-center justify-center gap-1.5 w-full min-h-[40px] px-4 py-2 rounded-pill bg-primary text-on-primary text-xs font-semibold hover:bg-primary-30 transition-colors motion-fast whitespace-nowrap"
+                    >
+                      <StitchIcon name="plus" size={14} />
+                      <span>新建 / 接入独立站</span>
+                    </Link>
                   </div>
                 ) : null}
               </div>
@@ -225,9 +303,9 @@ function AppShellFrame({ children }: { children: ReactNode }) {
               <div
                 role="group"
                 aria-label="站点市场筛选"
-                className="inline-flex items-center gap-1 p-1 rounded-pill bg-cream-soft border border-hairline-cream"
+                className="inline-flex items-center gap-1 p-1 rounded-pill bg-cream-soft border border-hairline-cream overflow-x-auto max-w-full"
               >
-                {MARKET_OPTIONS.map((opt) => {
+                {marketOptions.map((opt) => {
                   const selected = marketFilter === opt.code;
                   return (
                     <button
@@ -236,7 +314,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
                       onClick={() => setMarketFilter(opt.code)}
                       aria-pressed={selected}
                       className={[
-                        "px-3 py-1 rounded-pill text-xs font-medium transition-colors motion-fast cursor-pointer whitespace-nowrap",
+                        "px-2.5 sm:px-3 py-1 rounded-pill text-xs font-medium transition-colors motion-fast cursor-pointer whitespace-nowrap",
                         selected
                           ? "bg-primary text-on-primary"
                           : "text-on-cream-muted hover:text-on-cream hover:bg-hairline-cream/60",
@@ -249,14 +327,27 @@ function AppShellFrame({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            {/* 右侧：系统正常 + 负责人 */}
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-cream-soft border border-hairline-cream text-xs text-on-cream whitespace-nowrap">
+            {/* 右侧：日夜主题切换 + 系统正常 + 负责人 */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                data-testid="theme-toggle-pill"
+                aria-label={theme === "light" ? "切换夜间暗色" : "切换暖白日间"}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer hover:border-store-green transition-colors motion-fast whitespace-nowrap"
+              >
+                <StitchIcon name={theme === "light" ? "moon" : "sun"} size={13} className="text-gold shrink-0" />
+                <span className="whitespace-nowrap">
+                  {theme === "light" ? "夜间暗色" : "暖白日间"}
+                </span>
+              </button>
+
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-cream-soft border border-hairline-cream text-xs text-on-cream whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-primary shrink-0" aria-hidden="true" />
                 <span className="whitespace-nowrap">系统正常</span>
               </span>
 
-              <div className="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-pill bg-store-green text-on-store-green border border-hairline text-xs whitespace-nowrap">
+              <div className="hidden sm:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-pill bg-store-green text-on-store-green border border-hairline text-xs whitespace-nowrap">
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold font-mono text-[11px] font-bold">
                   LC
                 </span>
@@ -266,10 +357,12 @@ function AppShellFrame({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-6 py-6 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 md:px-6 py-5 md:py-6 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>
+
+      <MobileBottomNav />
     </div>
   );
 }

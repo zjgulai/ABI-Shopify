@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from .context import (
     RequestTenantStoreContext,
+    normalize_store_id,
     reset_tenant_store_context,
     set_tenant_store_context,
 )
@@ -72,10 +73,11 @@ class TenantStoreContextMiddleware:
 
         brand_id = headers.get("x-brand-id") or None
         myshopify_domain = headers.get("x-myshopify-domain") or None
+        normalized_store_id = normalize_store_id(tenant_id, store_id)
         try:
             ctx = RequestTenantStoreContext(
                 tenant_id=tenant_id,
-                store_id=store_id,
+                store_id=normalized_store_id,
                 brand_id=brand_id,
                 myshopify_domain=myshopify_domain,
             )

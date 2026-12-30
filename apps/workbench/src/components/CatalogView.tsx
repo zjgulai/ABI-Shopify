@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   CatalogHealthStatus,
   CatalogMergeResponse,
@@ -10,6 +10,7 @@ import type {
   CatalogRevertResponse,
   ProductDraftProposalResponse,
 } from "@/lib/types";
+import { MissingSpecBlockedCard } from "./StateFeedbackCards";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
@@ -42,8 +43,27 @@ interface CatalogViewProps {
 }
 
 export function CatalogView({ initialData }: CatalogViewProps) {
-  const { marketFilter, setPendingCounts } = useWorkbenchState();
+  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders } = useWorkbenchState();
   const [data, setData] = useState<CatalogOverviewPayload>(initialData);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v2/catalog/overview", { cache: "no-store", headers: storeHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: CatalogOverviewPayload | null) => {
+        if (!active || !payload) {
+          return;
+        }
+        setData(payload);
+        setPendingCounts(payload.pending_count, payload.pending_l2_count);
+      })
+      .catch(() => {
+        // 保持当前展示数据
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeStoreId, storeHeaders, setPendingCounts]);
   const [activeTab, setActiveTab] = useState<CatalogTab>("products");
   const [productFilter, setProductFilter] = useState<ProductFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,7 +116,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
     try {
       const res = await fetch("/api/v2/catalog/recipes/merge", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({ actor_id: "l.chen@momcozy.ops" }),
       });
       const payload = (await res.json()) as CatalogMergeResponse & { detail?: string };
@@ -132,7 +152,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
     try {
       const res = await fetch("/api/v2/catalog/recipes/revert", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({ actor_id: "l.chen@momcozy.ops" }),
       });
       const payload = (await res.json()) as CatalogRevertResponse & { detail?: string };
@@ -170,7 +190,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
         `/api/v2/catalog/products/${encodeURIComponent(product.sku)}/draft-proposal`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             actor_id: "l.chen@momcozy.ops",
             material_name: "已核验面料与配件",
@@ -249,7 +269,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
         `/api/v2/catalog/products/${encodeURIComponent(specProduct.sku)}/draft-proposal`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify(bodyPayload),
         },
       );
@@ -773,14 +793,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
               <span className="text-on-cream">我已核对尺寸、容量与实测包装清单一致</span>
             </label>
 
-            {specError ? (
-              <div
-                role="alert"
-                className="rounded-card bg-error-soft border border-error p-3 text-error font-medium"
-              >
-                {specError}
-              </div>
-            ) : null}
+            {specError ? <MissingSpecBlockedCard detail={specError} /> : null}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline-cream">

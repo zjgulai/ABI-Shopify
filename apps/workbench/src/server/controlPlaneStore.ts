@@ -51,6 +51,13 @@ import {
   createSeedProposals,
   createSeedReviewClusters,
 } from "./seedData";
+import {
+  STORE_EU_LOCALIZATION_ITEMS,
+  findStoreSummary,
+  formatMoney,
+  normalizeStoreId,
+  toStoreContext,
+} from "./wave4SeedData";
 
 export class ControlPlaneHttpError extends Error {
   readonly status: number;
@@ -81,6 +88,7 @@ interface GrowthScopeState {
 
 interface StoreState {
   proposals: Map<string, ProposalRecord>;
+  seededStoreScopes: Set<string>;
   ledgerMutations: LedgerMutationRecord[];
   waitpoints: WaitpointRecord[];
   idempotencyIndex: Map<string, ApproveProposalResponse>;
@@ -91,7 +99,7 @@ interface StoreState {
   proposalSeq: number;
 }
 
-const GLOBAL_STORE_KEY = "__abiShopifyControlPlaneStoreV3";
+const GLOBAL_STORE_KEY = "__abiShopifyControlPlaneStoreV4";
 
 type GlobalWithStore = typeof globalThis & {
   [GLOBAL_STORE_KEY]?: StoreState;
@@ -143,8 +151,12 @@ function createInitialState(): StoreState {
       created_at: prop.created_at,
     });
   }
+  const seededStoreScopes = new Set<string>([
+    `${DEFAULT_STORE_CONTEXT.tenant_id}::${DEFAULT_STORE_CONTEXT.store_id}`,
+  ]);
   return {
     proposals,
+    seededStoreScopes,
     ledgerMutations: [],
     waitpoints,
     idempotencyIndex: new Map<string, ApproveProposalResponse>(),
@@ -154,6 +166,77 @@ function createInitialState(): StoreState {
     growthByScope: new Map<string, GrowthScopeState>(),
     proposalSeq: 850,
   };
+}
+
+function normalizeCtx(ctx: StoreIsolationContext): StoreIsolationContext {
+  const normalizedId = normalizeStoreId(ctx.store_id);
+  return toStoreContext(normalizedId, {
+    tenant_id: ctx.tenant_id,
+    brand_id: ctx.brand_id,
+    myshopify_domain:
+      normalizedId === normalizeStoreId(ctx.store_id) && ctx.store_id === normalizedId
+        ? ctx.myshopify_domain
+        : undefined,
+  });
+}
+
+function ensureStoreSeeded(ctx: StoreIsolationContext): void {
+  const state = getState();
+  const key = scopeKey(ctx);
+  if (state.seededStoreScopes.has(key)) {
+    return;
+  }
+  state.seededStoreScopes.add(key);
+  const summary = findStoreSummary(ctx.store_id);
+  const symbol = summary?.currency_symbol ?? "$";
+  const prefix =
+    ctx.store_id === "str_momcozy_eu"
+      ? "EU"
+      : ctx.store_id === "str_momcozy_uk"
+        ? "UK"
+        : ctx.store_id === "str_momcozy_ca"
+          ? "CA"
+          : "US";
+  const market: "US" | "EU" | "UK" | "CA" =
+    prefix === "EU" || prefix === "UK" || prefix === "CA" ? prefix : "US";
+
+  const base = createSeedProposals().slice(0, 3);
+  base.forEach((prop, idx) => {
+    const localized: ProposalRecord = {
+      ...prop,
+      proposal_id: `PROP-${prefix}-2026-0${idx + 1}`,
+      tenant_id: ctx.tenant_id,
+      store_id: ctx.store_id,
+      market,
+      title:
+        prefix === "EU" && idx === 0
+          ? "德国站 S12 Pro 补充德语常见问题与欧标插头说明"
+          : prefix === "EU" && idx === 1
+            ? "法国站便携温奶器补充 CE 资质编号与 220V 标注"
+            : prop.title.replace("V1 Pro", `${ctx.display_name} V1 Pro`),
+      plain_title:
+        prefix === "EU" && idx === 0
+          ? "德国站 S12 Pro 补充德语常见问题与欧标插头说明"
+          : prefix === "EU" && idx === 1
+            ? "法国站便携温奶器补充 CE 资质编号与 220V 标注"
+            : prop.plain_title,
+      plain_impact_label: (prop.plain_impact_label ?? "").replaceAll("$", symbol),
+    };
+    state.proposals.set(makeKey(ctx.tenant_id, ctx.store_id, localized.proposal_id), localized);
+    state.waitpoints.push({
+      waitpoint_id: randomUUID(),
+      tenant_id: ctx.tenant_id,
+      store_id: ctx.store_id,
+      proposal_id: localized.proposal_id,
+      mutation_id: null,
+      waitpoint_type: "APPROVAL",
+      status: "WAITING",
+      expires_at: localized.waitpoint_expires_at,
+      resolved_by: null,
+      resumed_at: null,
+      created_at: localized.created_at,
+    });
+  });
 }
 
 function getState(): StoreState {
@@ -169,16 +252,128 @@ function getCatalogState(ctx: StoreIsolationContext): CatalogScopeState {
   const key = scopeKey(ctx);
   let catalog = state.catalogByScope.get(key);
   if (!catalog) {
-    catalog = {
-      totalProductsCount: 1284,
-      basePendingAttentionCount: 21,
-      baseDuplicateGroupCount: 18,
-      mergeApplied: false,
-      lastMergeProposalId: null,
-      products: createSeedCatalogProducts(),
-      recipes: createSeedDuplicateRecipes(),
-      images: createSeedImageCompliance(),
-    };
+    if (ctx.store_id === "str_momcozy_eu") {
+      catalog = {
+        totalProductsCount: 846,
+        basePendingAttentionCount: 14,
+        baseDuplicateGroupCount: 11,
+        mergeApplied: false,
+        lastMergeProposalId: null,
+        products: [
+          {
+            sku: "SKU-EU-S12P",
+            title: "Momcozy S12 Pro（德国站）",
+            market: "DE",
+            product_type: "主推在售",
+            price_display: "€139.00",
+            health_status: "READY_FOR_DRAFT",
+            status_label: "需补全",
+            issue_note: "详情页缺少德语常见问题与电源欧标插头说明（含 VAT）",
+            detail_summary: "欧盟 VAT / IOSS 含税价已对齐，补充德语常见问题与欧标 220V 说明后即可送审。",
+            missing_fields: ["德语常见问题说明"],
+            linked_proposal_id: null,
+          },
+          {
+            sku: "SKU-EU-WM02",
+            title: "便携温奶器（法国站）",
+            market: "FR",
+            product_type: "新品待审",
+            price_display: "€59.90",
+            health_status: "BLOCKED_MISSING_SPEC",
+            status_label: "禁止上架",
+            issue_note: "缺少欧盟 CE 电气安全资质编号与 220V 标注",
+            detail_summary: "法国电器类母婴用品须补全 CE 安全编号与 220V 电压说明，才允许生成草稿。",
+            missing_fields: ["欧盟 CE 电气安全资质编号", "220V 欧标电压标注"],
+            linked_proposal_id: null,
+          },
+          {
+            sku: "SKU-EU-B12",
+            title: "产后哺乳礼盒（全欧洲）",
+            market: "EU",
+            product_type: "新品待审",
+            price_display: "€189.00",
+            health_status: "READY_FOR_DRAFT",
+            status_label: "可上架",
+            issue_note: "VAT 含税价、德法双语与尺码单位换算全通过",
+            detail_summary: "欧洲多市场本地化体检全部通过，可一键生成下架草稿送审。",
+            missing_fields: [],
+            linked_proposal_id: null,
+          },
+          {
+            sku: "SKU-EU-M05",
+            title: "M5 轻音吸奶器（意大利站）",
+            market: "IT",
+            product_type: "在售商品",
+            price_display: "€169.00",
+            health_status: "NORMAL",
+            status_label: "体检通过",
+            issue_note: "含税价 €169.00 与 CE 标识正常，建议核对意语洗护说明",
+            detail_summary: "意大利站主推款式，库存与 VAT 税率口径对齐。",
+            missing_fields: [],
+            linked_proposal_id: null,
+          },
+          {
+            sku: "SKU-EU-P07",
+            title: "U 型孕妇护腰枕（西班牙站）",
+            market: "ES",
+            product_type: "在售商品",
+            price_display: "€54.90",
+            health_status: "NORMAL",
+            status_label: "体检通过",
+            issue_note: "西班牙含税价、面料说明与合规标签正常",
+            detail_summary: "西班牙站常青单品，退货率低于欧洲均值。",
+            missing_fields: [],
+            linked_proposal_id: null,
+          },
+        ],
+        recipes: createSeedDuplicateRecipes().slice(0, 4),
+        images: createSeedImageCompliance().map((img) => ({
+          ...img,
+          sku: img.sku.replace("SKU-MC-", "SKU-EU-"),
+        })),
+      };
+    } else if (ctx.store_id === "str_momcozy_uk") {
+      catalog = {
+        totalProductsCount: 612,
+        basePendingAttentionCount: 9,
+        baseDuplicateGroupCount: 7,
+        mergeApplied: false,
+        lastMergeProposalId: null,
+        products: createSeedCatalogProducts().map((p) => ({
+          ...p,
+          market: "UK" as const,
+          price_display: p.price_display.replace("$", "£"),
+        })),
+        recipes: createSeedDuplicateRecipes().slice(0, 3),
+        images: createSeedImageCompliance(),
+      };
+    } else if (ctx.store_id === "str_momcozy_ca") {
+      catalog = {
+        totalProductsCount: 18,
+        basePendingAttentionCount: 2,
+        baseDuplicateGroupCount: 0,
+        mergeApplied: false,
+        lastMergeProposalId: null,
+        products: createSeedCatalogProducts().slice(0, 4).map((p) => ({
+          ...p,
+          market: "CA" as const,
+          price_display: p.price_display.replace("$", "CAD $"),
+        })),
+        recipes: [],
+        images: createSeedImageCompliance().slice(0, 3),
+      };
+    } else {
+      catalog = {
+        totalProductsCount: 1284,
+        basePendingAttentionCount: 21,
+        baseDuplicateGroupCount: 18,
+        mergeApplied: false,
+        lastMergeProposalId: null,
+        products: createSeedCatalogProducts(),
+        recipes: createSeedDuplicateRecipes(),
+        images: createSeedImageCompliance(),
+      };
+    }
     state.catalogByScope.set(key, catalog);
   }
   return catalog;
@@ -189,8 +384,12 @@ function getGrowthState(ctx: StoreIsolationContext): GrowthScopeState {
   const key = scopeKey(ctx);
   let growth = state.growthByScope.get(key);
   if (!growth) {
+    const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
     growth = {
-      adGroups: createSeedAdGroups(),
+      adGroups: createSeedAdGroups().map((g) => ({
+        ...g,
+        spend_7d_display: g.spend_7d_display.replace("$", symbol),
+      })),
       conversionSteps: createSeedConversionSteps(),
       reviewClusters: createSeedReviewClusters(),
     };
@@ -199,10 +398,36 @@ function getGrowthState(ctx: StoreIsolationContext): GrowthScopeState {
   return growth;
 }
 
-function validateContext(ctx: StoreIsolationContext): void {
-  if (!ctx.tenant_id.trim() || !ctx.store_id.trim()) {
+function validateContext(ctx: StoreIsolationContext): StoreIsolationContext {
+  if (!ctx.tenant_id?.trim() || !ctx.store_id?.trim()) {
     throw new ControlPlaneHttpError(400, "Missing required tenant_id or store_id isolation context");
   }
+  const normalized = normalizeCtx(ctx);
+  ensureStoreSeeded(normalized);
+  return normalized;
+}
+
+export function addProposalToStore(ctx: StoreIsolationContext, proposal: ProposalRecord): void {
+  const normalized = validateContext(ctx);
+  registerProposal(normalized, {
+    ...proposal,
+    tenant_id: normalized.tenant_id,
+    store_id: normalized.store_id,
+  });
+}
+
+export function getPendingCountsForStore(ctx: StoreIsolationContext): {
+  total: number;
+  l2: number;
+  l3: number;
+  urgentAdStop: number;
+} {
+  const normalized = validateContext(ctx);
+  return countPending(normalized);
+}
+
+export function generateProposalId(prefix: string): string {
+  return nextProposalId(prefix);
 }
 
 function listScopedProposals(ctx: StoreIsolationContext): ProposalRecord[] {
@@ -264,16 +489,45 @@ function nextProposalId(prefix: string): string {
   return `${prefix}-${state.proposalSeq}`;
 }
 
-export function getOverview(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): CockpitOverviewPayload {
-  validateContext(ctx);
+export function getOverview(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): CockpitOverviewPayload {
+  const ctx = validateContext(rawCtx);
   const pending = countPending(ctx);
+  const isEu = ctx.store_id === "str_momcozy_eu";
+  const isUk = ctx.store_id === "str_momcozy_uk";
+  const isCa = ctx.store_id === "str_momcozy_ca";
+  const symbol = isEu ? "€" : isUk ? "£" : isCa ? "CAD $" : "$";
+  const scale = isEu ? 0.68 : isUk ? 0.42 : isCa ? 0.12 : 1;
 
-  const scqaTotal = SEED_SCQA_ROWS.reduce((acc, row) => acc + row.expected_value_usd, 0);
+  const netRevenue = Math.round(184920 * scale);
+  const gmv = Math.round(201400 * scale);
+  const cm3Pct = isEu ? 29.1 : isUk ? 28.6 : isCa ? 28.2 : 28.4;
+
+  const scqaRows = SEED_SCQA_ROWS.map((row) => ({
+    ...row,
+    expected_value_usd: Math.round(row.expected_value_usd * scale),
+    expected_value_display: formatMoney(Math.round(row.expected_value_usd * scale), symbol),
+    plain_title: isEu
+      ? row.plain_title?.replace("S12 Pro 赠品套件", "德国站 S12 Pro 欧标说明").replace("德国站", "法国站")
+      : row.plain_title,
+  }));
+  const scqaTotal = scqaRows.reduce((acc, row) => acc + row.expected_value_usd, 0);
   const geoAvg =
     SEED_COMPETITOR_GEO.reduce((acc, item) => acc + item.geo_citation_share_pct, 0) /
     SEED_COMPETITOR_GEO.length;
 
-  const ledger = { ...SEED_DENOMINATOR_LEDGER, tenant_id: ctx.tenant_id, store_id: ctx.store_id };
+  const ledger = isEu
+    ? {
+        ...SEED_DENOMINATOR_LEDGER,
+        tenant_id: ctx.tenant_id,
+        store_id: ctx.store_id,
+        baseline_count: 214,
+        scope_excluded_count: 120,
+        true_remediated_count: 68,
+        newly_introduced_count: 6,
+        current_open_count: 32,
+        is_balanced: true,
+      }
+    : { ...SEED_DENOMINATOR_LEDGER, tenant_id: ctx.tenant_id, store_id: ctx.store_id };
   const expectedOpen =
     ledger.baseline_count -
     ledger.scope_excluded_count -
@@ -288,17 +542,17 @@ export function getOverview(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT):
     api_rate_remaining_pct: 86,
     egress_whitelist_ok: true,
     kpis: {
-      net_revenue_usd: 184920,
-      net_revenue_display: "$184,920",
-      net_revenue_delta_pct: "较昨日 +14.2%",
-      gmv_usd: 201400,
-      gmv_display: "$201,400",
-      cm1_pct: 64.2,
-      cm2_pct: 45.8,
-      cm3_pct: 28.4,
+      net_revenue_usd: netRevenue,
+      net_revenue_display: formatMoney(netRevenue, symbol),
+      net_revenue_delta_pct: isEu ? "较昨日 +11.6%" : isUk ? "较昨日 +9.4%" : isCa ? "筹备测试中" : "较昨日 +14.2%",
+      gmv_usd: gmv,
+      gmv_display: formatMoney(gmv, symbol),
+      cm1_pct: isEu ? 65.1 : 64.2,
+      cm2_pct: isEu ? 46.6 : 45.8,
+      cm3_pct: cm3Pct,
       cm3_guardrail_pct: 28.0,
-      tech_cro_score: 84,
-      seo_aeo_geo_score: 76,
+      tech_cro_score: isEu ? 86 : 84,
+      seo_aeo_geo_score: isEu ? 79 : 76,
       webmcp_ready: true,
       rework_rate_pct: 0.8,
       rework_target_label: "<1.0%",
@@ -308,13 +562,17 @@ export function getOverview(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT):
       urgent_ad_stop_count: pending.urgentAdStop,
     },
     denominator_ledger: ledger,
-    scqa_rows: clone(SEED_SCQA_ROWS),
+    scqa_rows: clone(scqaRows),
     scqa_total_usd: scqaTotal,
     competitor_geo: clone(SEED_COMPETITOR_GEO),
     geo_market_avg_pct: Number(geoAvg.toFixed(1)),
     today_events: clone(SEED_TODAY_EVENTS),
+    localization_items: isEu ? clone(STORE_EU_LOCALIZATION_ITEMS) : undefined,
+    eu_compliance_rate_pct: isEu ? 94.8 : undefined,
+    eu_missing_count: isEu ? 14 : undefined,
+    vat_status_label: isEu ? "已对齐" : undefined,
     tabs: {
-      scqa_overview: clone(SEED_SCQA_ROWS),
+      scqa_overview: clone(scqaRows),
       metrics_dictionary: clone(SEED_METRICS_DICTIONARY),
       competitor_geo: clone(SEED_COMPETITOR_GEO),
       g1_g11_matrix: clone(SEED_G1_G11_MATRIX),
@@ -322,8 +580,8 @@ export function getOverview(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT):
   };
 }
 
-export function listProposals(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): ProposalsListResponse {
-  validateContext(ctx);
+export function listProposals(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): ProposalsListResponse {
+  const ctx = validateContext(rawCtx);
   const items = listScopedProposals(ctx);
   const counts = countPending(ctx);
   return {
@@ -339,21 +597,24 @@ export function listProposals(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT
 
 export function getProposal(
   proposalId: string,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): ProposalRecord {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   return clone(getScopedProposal(ctx, proposalId));
 }
 
 export function approveProposal(
   proposalId: string,
   body: ApproveProposalRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): ApproveProposalResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
+  if (!body || typeof body !== "object" || typeof body.idempotency_key !== "string") {
+    throw new ControlPlaneHttpError(400, "缺少有效的 idempotency_key 提交凭证");
+  }
   const key = body.idempotency_key.trim();
   if (!key) {
-    throw new ControlPlaneHttpError(400, "缺少提交凭证，请重试");
+    throw new ControlPlaneHttpError(400, "idempotency_key 不能为空白字符");
   }
 
   const state = getState();
@@ -512,13 +773,13 @@ export function approveProposal(
 export function rejectProposal(
   proposalId: string,
   body: RejectProposalRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): RejectProposalResponse {
-  validateContext(ctx);
-  if (body.mode !== "REJECT" && body.mode !== "RETURN_FOR_REWRITE") {
+  const ctx = validateContext(rawCtx);
+  if (!body || typeof body !== "object" || (body.mode !== "REJECT" && body.mode !== "RETURN_FOR_REWRITE")) {
     throw new ControlPlaneHttpError(400, "操作类型无效");
   }
-  const comment = body.comment.trim();
+  const comment = typeof body.comment === "string" ? body.comment.trim() : "";
   if (body.mode === "RETURN_FOR_REWRITE" && !comment) {
     throw new ControlPlaneHttpError(400, "打回重写必须填写修改意见");
   }
@@ -568,12 +829,15 @@ export function rejectProposal(
 export function rollbackMutation(
   mutationId: string,
   body: RollbackMutationRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): RollbackMutationResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
+  if (!body || typeof body !== "object" || typeof body.idempotency_key !== "string") {
+    throw new ControlPlaneHttpError(400, "缺少有效的 idempotency_key 撤回凭证");
+  }
   const key = body.idempotency_key.trim();
   if (!key) {
-    throw new ControlPlaneHttpError(400, "缺少撤回凭证，请重试");
+    throw new ControlPlaneHttpError(400, "idempotency_key 不能为空白字符");
   }
 
   const state = getState();
@@ -678,8 +942,8 @@ export function rollbackMutation(
   return response;
 }
 
-export function listLedger(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): LedgerListResponse {
-  validateContext(ctx);
+export function listLedger(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): LedgerListResponse {
+  const ctx = validateContext(rawCtx);
   const state = getState();
   const items = state.ledgerMutations.filter(
     (m) => m.tenant_id === ctx.tenant_id && m.store_id === ctx.store_id,
@@ -704,9 +968,9 @@ export function listLedger(ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): 
 /* ---------- Screen 3: Catalog BFF Store ---------- */
 
 export function getCatalogOverview(
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): CatalogOverviewPayload {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
   const counts = countPending(ctx);
   const draftedCount = catalog.products.filter((p) => p.health_status === "DRAFT_SENT").length;
@@ -730,9 +994,9 @@ export function getCatalogOverview(
 
 export function mergeCatalogRecipes(
   body: CatalogMergeRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): CatalogMergeResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
   const state = getState();
 
@@ -854,9 +1118,9 @@ export function mergeCatalogRecipes(
 
 export function revertCatalogRecipes(
   body: CatalogRevertRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): CatalogRevertResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
   const state = getState();
 
@@ -901,9 +1165,9 @@ export function revertCatalogRecipes(
 export function createProductDraftProposal(
   sku: string,
   body: ProductDraftProposalRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): ProductDraftProposalResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
   const product = catalog.products.find((p) => p.sku.toUpperCase() === sku.trim().toUpperCase());
   if (!product) {
@@ -1030,18 +1294,19 @@ export function createProductDraftProposal(
 /* ---------- Screen 4: Growth & Reviews BFF Store ---------- */
 
 export function getGrowthOverview(
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): GrowthOverviewPayload {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
   const growth = getGrowthState(ctx);
   const counts = countPending(ctx);
+  const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
   return {
     context: ctx,
     kpis: {
-      blended_roas_display: "3.42x",
+      blended_roas_display: ctx.store_id === "str_momcozy_eu" ? "3.68x" : "3.42x",
       weak_group_roas_display: "2.18x",
-      monthly_savings_display: "$4,820",
-      pending_reviews_display: "86 条",
+      monthly_savings_display: `${symbol}${ctx.store_id === "str_momcozy_eu" ? "3,240" : "4,820"}`,
+      pending_reviews_display: ctx.store_id === "str_momcozy_eu" ? "54 条" : "86 条",
     },
     ad_groups: clone(growth.adGroups),
     conversion_steps: clone(growth.conversionSteps),
@@ -1053,9 +1318,17 @@ export function getGrowthOverview(
 
 export function createAdActionProposal(
   body: AdActionProposalRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): AdActionProposalResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
+  if (
+    !body ||
+    typeof body.ad_group_id !== "string" ||
+    !body.ad_group_id.trim() ||
+    (body.action !== "pause" && body.action !== "reduce" && body.action !== "scale")
+  ) {
+    throw new ControlPlaneHttpError(400, "缺少有效的广告组编号或操作动作");
+  }
   const growth = getGrowthState(ctx);
   const adGroup = growth.adGroups.find((g) => g.ad_group_id === body.ad_group_id);
   if (!adGroup) {
@@ -1162,9 +1435,12 @@ export function createAdActionProposal(
 
 export function createVocRewriteProposal(
   body: VocRewriteProposalRequest,
-  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+  rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): VocRewriteProposalResponse {
-  validateContext(ctx);
+  const ctx = validateContext(rawCtx);
+  if (!body || typeof body.cluster_id !== "string" || !body.cluster_id.trim()) {
+    throw new ControlPlaneHttpError(400, "缺少有效的差评主题编号");
+  }
   const growth = getGrowthState(ctx);
   const cluster = growth.reviewClusters.find((c) => c.cluster_id === body.cluster_id);
   if (!cluster) {

@@ -1,15 +1,17 @@
-"""FastAPI 控制面应用入口（Wave 2：驾驶舱、提案审批、WAL 与补偿回滚）。"""
+"""FastAPI 控制面应用入口（Wave 2-4：多站点、驾驶舱、审批 WAL、开站、巡检、履约、复购与 SOP 治理）。"""
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .catalog_growth_service import CatalogGrowthService
 from .context import require_tenant_store_context
+from .lifecycle_service import LifecycleService
 from .middleware import TenantStoreContextMiddleware
 from .repository import (
     ControlPlaneError,
@@ -74,20 +76,91 @@ class VocRewriteProposalRequest(BaseModel):
     custom_after_copy: str | None = None
 
 
+class LaunchpadModeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    mode: Literal["new_store", "migration"]
+
+
+class RoutineToggleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    enabled: bool | None = None
+
+
+class RoutineDryRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sample_payload: dict[str, Any] | None = None
+
+
+class ReverifyTickRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    advance_hours: float = Field(default=0.0, ge=0.0)
+    observations: dict[str, dict[str, Any]] | None = None
+
+
+class OrderActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    action: str = Field(min_length=1)
+    note: str = Field(default="")
+
+
+class RetentionActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    action_key: str = Field(min_length=1)
+    title: str | None = None
+    note: str = Field(default="")
+
+
+async def _parse_json_object_body(request: Request) -> dict[str, Any]:
+    raw_bytes = await request.body()
+    if not raw_bytes or not raw_bytes.strip():
+        raise HTTPException(status_code=400, detail="Request body must be a JSON object")
+    try:
+        parsed = json.loads(raw_bytes)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="Malformed JSON request body") from exc
+    if not isinstance(parsed, dict):
+        raise HTTPException(status_code=400, detail="Request body must be a JSON object")
+    return parsed
+
+
+async def _parse_idempotency_body(request: Request, model_cls: type[BaseModel]) -> Any:
+    raw_obj = await _parse_json_object_body(request)
+    idem = raw_obj.get("idempotency_key")
+    if not isinstance(idem, str) or not idem.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="idempotency_key must be a non-blank string",
+        )
+    try:
+        return model_cls.model_validate(raw_obj)
+    except ValidationError as exc:
+        first_msg = exc.errors()[0].get("msg", "Invalid payload") if exc.errors() else "Invalid payload"
+        raise HTTPException(status_code=400, detail=f"Invalid request payload: {first_msg}") from exc
+
+
 def create_app(
     *,
     repository: ControlPlaneRepository | None = None,
     database_url: str | None = None,
     catalog_growth_service: CatalogGrowthService | None = None,
+    lifecycle_service: LifecycleService | None = None,
 ) -> FastAPI:
     repo = repository or create_repository(database_url or os.getenv("DATABASE_URL"))
     cg_service = catalog_growth_service or CatalogGrowthService()
+    lc_service = lifecycle_service or LifecycleService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
-        version="2.0.0-alpha.3",
+        version="2.0.0-alpha.4",
     )
     application.state.repository = repo
     application.state.catalog_growth_service = cg_service
+    application.state.lifecycle_service = lc_service
     application.add_middleware(TenantStoreContextMiddleware)
 
     def _run_repo(fn: Any) -> Any:
@@ -111,6 +184,11 @@ def create_app(
             **ctx.model_dump(),
             "pg_rls_settings": ctx.pg_rls_settings(),
         }
+
+    @application.get("/api/v2/stores")
+    async def list_stores() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_stores_overview(ctx, repo))
 
     @application.get("/api/v2/cockpit/overview")
     async def cockpit_overview() -> dict[str, Any]:
@@ -136,9 +214,10 @@ def create_app(
     @application.post("/api/v2/proposals/{proposal_id}/approve")
     async def approve_proposal(
         proposal_id: str,
-        payload: ApproveProposalRequest,
+        request: Request,
     ) -> dict[str, Any]:
         ctx = require_tenant_store_context()
+        payload: ApproveProposalRequest = await _parse_idempotency_body(request, ApproveProposalRequest)
         return _run_repo(
             lambda: repo.approve_proposal(
                 ctx,
@@ -179,9 +258,10 @@ def create_app(
     @application.post("/api/v2/ledger/{mutation_id}/rollback")
     async def rollback_mutation(
         mutation_id: str,
-        payload: RollbackMutationRequest,
+        request: Request,
     ) -> dict[str, Any]:
         ctx = require_tenant_store_context()
+        payload: RollbackMutationRequest = await _parse_idempotency_body(request, RollbackMutationRequest)
         return _run_repo(
             lambda: repo.rollback_mutation(
                 ctx,
@@ -254,6 +334,147 @@ def create_app(
                 custom_after_copy=payload.custom_after_copy,
             )
         )
+
+    @application.get("/api/v2/finance/reconciliation")
+    async def finance_reconciliation(
+        period: str = Query(default="month"),
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_finance_reconciliation(ctx, period=period))
+
+    @application.get("/api/v2/launchpad/state")
+    async def launchpad_state() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_launchpad_state(ctx, repo))
+
+    @application.post("/api/v2/launchpad/mode")
+    async def launchpad_mode(payload: LaunchpadModeRequest) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.set_launchpad_mode(ctx, repo, payload.mode))
+
+    @application.post("/api/v2/launchpad/run-step5-e2e")
+    async def launchpad_run_step5_e2e() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.run_step5_e2e(ctx, repo))
+
+    @application.post("/api/v2/launchpad/complete")
+    async def launchpad_complete() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.complete_launchpad(ctx, repo))
+
+    @application.get("/api/v2/routines/overview")
+    async def routines_overview(
+        tier: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_routines_overview(ctx, repo, tier=tier))
+
+    @application.post("/api/v2/routines/reverify/tick")
+    async def routines_reverify_tick(
+        payload: ReverifyTickRequest | None = None,
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        req = payload or ReverifyTickRequest()
+        return _run_repo(
+            lambda: lc_service.run_reverify_tick(
+                ctx,
+                repo,
+                advance_hours=req.advance_hours,
+                observations=req.observations,
+            )
+        )
+
+    @application.post("/api/v2/routines/{routine_id}/toggle")
+    async def routines_toggle(
+        routine_id: str,
+        payload: RoutineToggleRequest | None = None,
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        enabled = payload.enabled if payload is not None else None
+        return _run_repo(lambda: lc_service.toggle_routine(ctx, routine_id, enabled=enabled))
+
+    @application.post("/api/v2/routines/{routine_id}/dry-run")
+    async def routines_dry_run(
+        routine_id: str,
+        payload: RoutineDryRunRequest | None = None,
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        sample = payload.sample_payload if payload is not None else None
+        return _run_repo(
+            lambda: lc_service.dry_run_routine(ctx, repo, routine_id, sample_payload=sample)
+        )
+
+    @application.get("/api/v2/fulfillment/overview")
+    async def fulfillment_overview() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_fulfillment_overview(ctx))
+
+    @application.post("/api/v2/fulfillment/orders/{order_id}/action")
+    async def fulfillment_order_action(
+        order_id: str,
+        payload: OrderActionRequest,
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(
+            lambda: lc_service.apply_order_action(
+                ctx,
+                order_id,
+                action=payload.action,
+                note=payload.note,
+            )
+        )
+
+    @application.post("/api/v2/fulfillment/clearance/{sku}/propose")
+    async def fulfillment_clearance_propose(sku: str) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.propose_clearance(ctx, repo, sku))
+
+    @application.post("/api/v2/fulfillment/returns/{category}/route")
+    async def fulfillment_returns_route(category: str) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.route_return_category(ctx, repo, category))
+
+    @application.get("/api/v2/retention/overview")
+    async def retention_overview() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_retention_overview(ctx))
+
+    @application.post("/api/v2/retention/actions")
+    async def retention_actions(payload: RetentionActionRequest) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(
+            lambda: lc_service.create_retention_action_proposal(
+                ctx,
+                repo,
+                action_key=payload.action_key,
+                title=payload.title,
+                note=payload.note,
+            )
+        )
+
+    @application.get("/api/v2/governance/overview")
+    async def governance_overview() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.get_governance_overview(ctx, repo))
+
+    @application.post("/api/v2/governance/exceptions")
+    async def governance_create_exception(request: Request) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        raw_obj = await _parse_json_object_body(request)
+        return _run_repo(lambda: lc_service.create_governance_exception(ctx, repo, raw_obj))
+
+    @application.post("/api/v2/governance/sync-sources")
+    async def governance_sync_sources() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.sync_governance_sources(ctx))
+
+    @application.get("/api/v2/governance/sop-search")
+    async def governance_sop_search(
+        q: str = Query(default=""),
+        group: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        require_tenant_store_context()
+        return _run_repo(lambda: lc_service.search_governance_sop(q=q, group=group))
 
     return application
 

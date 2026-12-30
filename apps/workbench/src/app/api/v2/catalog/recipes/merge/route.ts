@@ -1,23 +1,22 @@
 import { NextResponse } from "next/server";
-import type { CatalogMergeRequest } from "@/lib/types";
 import {
   resolveRequestStoreContext,
   submitCatalogRecipeMerge,
 } from "@/server/controlPlaneClient";
-import { handleRouteError } from "@/server/routeHelpers";
+import {
+  handleRouteError,
+  optionalTrimmedString,
+  parseJsonObjectBody,
+} from "@/server/routeHelpers";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const ctx = resolveRequestStoreContext(request.headers);
-    let body: CatalogMergeRequest = {};
-    try {
-      body = (await request.json()) as CatalogMergeRequest;
-    } catch {
-      body = {};
-    }
-    const data = await submitCatalogRecipeMerge(body, ctx);
+    const raw = await parseJsonObjectBody(request, { allowEmpty: true });
+    const actorId = optionalTrimmedString(raw, "actor_id");
+    const data = await submitCatalogRecipeMerge({ actor_id: actorId }, ctx);
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
     return handleRouteError(error);

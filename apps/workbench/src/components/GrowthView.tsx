@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   AdActionProposalResponse,
   AdGroupProfitRow,
@@ -9,10 +9,11 @@ import type {
   ReviewThemeCluster,
   VocRewriteProposalResponse,
 } from "@/lib/types";
+import { RetentionSubPanel } from "./RetentionSubPanel";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
-type GrowthTab = "ads" | "reviews" | "funnel";
+type GrowthTab = "ads" | "reviews" | "funnel" | "retention";
 
 interface GrowthNotice {
   tone: "success" | "error";
@@ -36,11 +37,30 @@ function verdictPillStyle(tone: AdGroupProfitRow["verdict_tone"]): string {
 }
 
 export function GrowthView({ initialData }: GrowthViewProps) {
-  const { marketFilter, setPendingCounts } = useWorkbenchState();
+  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders } = useWorkbenchState();
   const [data, setData] = useState<GrowthOverviewPayload>(initialData);
   const [activeTab, setActiveTab] = useState<GrowthTab>("ads");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<GrowthNotice | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v2/growth/overview", { cache: "no-store", headers: storeHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: GrowthOverviewPayload | null) => {
+        if (!active || !payload) {
+          return;
+        }
+        setData(payload);
+        setPendingCounts(payload.pending_count, payload.pending_l2_count);
+      })
+      .catch(() => {
+        // 保持当前展示数据
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeStoreId, storeHeaders, setPendingCounts]);
 
   const visibleAdGroups = useMemo(() => {
     if (marketFilter === "ALL") {
@@ -55,7 +75,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
     try {
       const res = await fetch("/api/v2/growth/proposals/ad-action", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({
           ad_group_id: group.ad_group_id,
           action: group.recommended_action,
@@ -95,7 +115,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
     try {
       const res = await fetch("/api/v2/growth/proposals/voc-rewrite", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({
           cluster_id: cluster.cluster_id,
           actor_id: "l.chen@momcozy.ops",
@@ -205,7 +225,27 @@ export function GrowthView({ initialData }: GrowthViewProps) {
         >
           转化下滑排查
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "retention"}
+          onClick={() => setActiveTab("retention")}
+          className={[
+            "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap",
+            activeTab === "retention"
+              ? "bg-store-green text-on-store-green border-store-green"
+              : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
+          ].join(" ")}
+        >
+          复购、订阅与邮件流
+        </button>
       </div>
+
+      {activeTab === "retention" ? (
+        <RetentionSubPanel />
+      ) : (
+        <>
 
       {/* 4 等高 KPI 卡 */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -520,6 +560,8 @@ export function GrowthView({ initialData }: GrowthViewProps) {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

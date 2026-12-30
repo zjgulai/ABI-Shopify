@@ -21,7 +21,7 @@ export type LedgerVerifyStatus =
   | "FAILED"
   | "ROLLED_BACK";
 
-export type MarketCode = "ALL" | "US" | "EU" | "UK";
+export type MarketCode = "ALL" | "US" | "EU" | "UK" | "CA" | "DE" | "FR" | "IT" | "ES";
 export type HorizonTag = "Now" | "Next" | "Later";
 export type RejectMode = "REJECT" | "RETURN_FOR_REWRITE";
 
@@ -31,6 +31,43 @@ export interface StoreIsolationContext {
   store_id: string;
   myshopify_domain: string;
   display_name: string;
+  currency_code?: string;
+  currency_symbol?: string;
+  tax_label?: string;
+}
+
+export interface StoreSummary {
+  store_id: string;
+  slug: string;
+  tenant_id: string;
+  brand_id: string;
+  myshopify_domain: string;
+  display_name: string;
+  currency_code: string;
+  currency_symbol: string;
+  status_label: string;
+  status_code: "ACTIVE" | "READY" | "PROVISIONING";
+  sku_count_label: string;
+  tax_note: string;
+  market_label: string;
+  isolation_note: string;
+}
+
+export interface StoresListResponse {
+  active_store_id: string;
+  stores: StoreSummary[];
+}
+
+export interface LocalizationCheckItem {
+  sku: string;
+  product_name: string;
+  price_display: string;
+  target_market: Exclude<MarketCode, "ALL">;
+  market_label: string;
+  compliance_status: "NEEDS_INFO" | "BLOCKED" | "READY";
+  status_label: string;
+  issue_note: string;
+  action_label: string;
 }
 
 export interface KpiSummary {
@@ -156,10 +193,15 @@ export interface CockpitOverviewPayload {
   kpis: KpiSummary;
   denominator_ledger: DenominatorLedgerSnapshot;
   scqa_rows: ScqaRow[];
+  priority_issues?: PriorityIssueRow[];
   scqa_total_usd: number;
   competitor_geo: CompetitorGeoItem[];
   geo_market_avg_pct: number;
   today_events: TodayEventItem[];
+  localization_items?: LocalizationCheckItem[];
+  eu_compliance_rate_pct?: number;
+  eu_missing_count?: number;
+  vat_status_label?: string;
   tabs: {
     scqa_overview: ScqaRow[];
     metrics_dictionary: MetricDictionaryItem[];
@@ -597,4 +639,462 @@ export interface VocRewriteProposalResponse {
   growth: GrowthOverviewPayload;
   pending_count: number;
   pending_l2_count: number;
+}
+
+/* ---------- Screen 12: Finance Reconciliation ---------- */
+
+export type FinancePeriod = "today" | "7d" | "month";
+
+export interface ProfitWaterfallRow {
+  step_key: string;
+  label: string;
+  amount_display: string;
+  ratio_label: string;
+  note: string;
+  is_floor_row?: boolean;
+}
+
+export interface PaymentChannelRow {
+  channel_id: string;
+  channel_name: string;
+  sub_label: string;
+  orders_captured_display: string;
+  bank_settled_display: string;
+  variance_display: string;
+  status: "MATCHED" | "TIMING_DIFF";
+  status_label: string;
+}
+
+export interface DiscrepancyOrderItem {
+  order_id: string;
+  channel_name: string;
+  refund_amount_display: string;
+  reason: string;
+  expected_settle_label: string;
+}
+
+export interface PromoStackingCheckItem {
+  rule_id: string;
+  name: string;
+  combined_discount_label: string;
+  estimated_profit_pct: string;
+  status: "SAFE" | "BLOCKED";
+  status_label: string;
+  note: string;
+}
+
+export interface FinanceReconciliationPayload {
+  context: StoreIsolationContext;
+  period: FinancePeriod;
+  period_label: string;
+  synced_at_label: string;
+  currency_symbol: string;
+  above_floor: boolean;
+  floor_badge_label: string;
+  waterfall_rows: ProfitWaterfallRow[];
+  payment_channels: PaymentChannelRow[];
+  discrepancy_orders: DiscrepancyOrderItem[];
+  reconcile_summary_text: string;
+  promo_checks: PromoStackingCheckItem[];
+}
+
+/* ---------- Screen 13: Launchpad ---------- */
+
+export type LaunchpadMode = "new_store" | "migration";
+
+export interface LaunchpadStepItem {
+  step_number: number;
+  title: string;
+  status: "DONE" | "ACTIVE" | "LOCKED";
+  status_label: string;
+}
+
+export interface LaunchpadChecklistItem {
+  item_id: string;
+  title: string;
+  detail: string;
+  status: "PASS" | "ATTENTION";
+  status_label: string;
+  action_label?: string;
+}
+
+export interface LaunchpadSafetyItem {
+  item_id: string;
+  title: string;
+  status_label: string;
+  detail: string;
+}
+
+export interface LaunchpadE2EResult {
+  passed: boolean;
+  ran_at: string;
+  summary: string;
+  steps: CheckoutCheckStep[];
+}
+
+export interface LaunchpadStatePayload {
+  context: StoreIsolationContext;
+  mode: LaunchpadMode;
+  store_status: "PROVISIONING" | "ACTIVE";
+  store_status_label: string;
+  completed_steps: number;
+  total_steps: number;
+  steps: LaunchpadStepItem[];
+  step4_checklist: LaunchpadChecklistItem[];
+  redirect_rule_count: number;
+  redirect_check_summary: string;
+  redirect_all_valid: boolean;
+  safety_checks: LaunchpadSafetyItem[];
+  step5_e2e_result: LaunchpadE2EResult | null;
+  step6_unlocked: boolean;
+}
+
+export interface LaunchpadModeRequest {
+  mode: LaunchpadMode;
+}
+
+export interface LaunchpadRunE2EResponse {
+  passed: boolean;
+  result: LaunchpadE2EResult;
+  state: LaunchpadStatePayload;
+}
+
+export interface LaunchpadCompleteResponse {
+  unlocked: boolean;
+  store_status: "ACTIVE" | "PROVISIONING";
+  message: string;
+  state: LaunchpadStatePayload;
+}
+
+/* ---------- Screen 05: Routines & Reverify ---------- */
+
+export type RoutineTier = "REALTIME" | "DAILY" | "WEEKLY" | "MONTHLY";
+
+export interface RoutineItem {
+  routine_id: string;
+  tier: RoutineTier;
+  tier_label: string;
+  title: string;
+  trigger_desc: string;
+  action_desc: string;
+  enabled: boolean;
+  last_run_label: string;
+  last_result_label: string;
+}
+
+export interface PostLaunchTrackItem {
+  track_id: string;
+  title: string;
+  sku_code: string;
+  day_label: string;
+  metric_summary: string;
+  status: "TARGET_MET" | "WAITING_REVIEW" | "VERIFIED_DONE" | "ROLLBACK_SUGGESTED";
+  status_label: string;
+  due_now: boolean;
+}
+
+export interface RoutinesOverviewPayload {
+  context: StoreIsolationContext;
+  total_count: number;
+  enabled_count: number;
+  realtime_count: number;
+  daily_count: number;
+  weekly_count: number;
+  monthly_count: number;
+  intercepted_today_count: number;
+  post_launch_count: number;
+  routines: RoutineItem[];
+  post_launch_items: PostLaunchTrackItem[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface RoutineToggleRequest {
+  enabled?: boolean;
+}
+
+export interface RoutineToggleResponse {
+  routine: RoutineItem;
+  overview: RoutinesOverviewPayload;
+}
+
+export interface RoutineDryRunResponse {
+  routine_id: string;
+  status: "PROPOSAL_READY" | "ALL_CLEAR" | "BLOCKED_STALE_SOURCE";
+  summary: string;
+  detail: string;
+  proposal_id: string | null;
+  pending_count: number;
+  pending_l2_count: number;
+  overview: RoutinesOverviewPayload;
+}
+
+export interface ReverifyTickResponse {
+  processed_count: number;
+  settled_count: number;
+  summary: string;
+  denominator_balanced: boolean;
+  overview: RoutinesOverviewPayload;
+}
+
+/* ---------- Screen 15: Fulfillment & Returns ---------- */
+
+export interface AbnormalOrderItem {
+  object_id: string;
+  object_kind: "ORDER" | "WAREHOUSE_SLA" | "CLEARANCE_SKU";
+  title: string;
+  subtitle: string;
+  risk_type_label: string;
+  risk_tone: "HIGH" | "WARN" | "INFO";
+  situation_summary: string;
+  suggestion: string;
+  action_label: string;
+  handled_status: string | null;
+  sku?: string;
+}
+
+export interface ReturnLoopBucket {
+  category_key: "buyer_expectation" | "quality_defect" | "suspected_abuse";
+  title: string;
+  share_label: string;
+  order_count: number;
+  sample_reason: string;
+  action_label: string;
+  routed_status: string | null;
+}
+
+export interface FulfillmentOverviewPayload {
+  context: StoreIsolationContext;
+  kpis: {
+    high_risk_orders_count: number;
+    high_risk_savings_display: string;
+    overdue_3pl_count: number;
+    aged_clearance_sku_count: number;
+    aged_capital_display: string;
+    return_rate_display: string;
+    recoverable_share_display: string;
+  };
+  items: AbnormalOrderItem[];
+  return_total_count: number;
+  return_buckets: ReturnLoopBucket[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface OrderActionRequest {
+  action:
+    | "verify_release"
+    | "hold_review"
+    | "escalate_3pl"
+    | "HOLD"
+    | "RELEASE"
+    | "VERIFY"
+    | "ESCALATE_3PL";
+  note?: string;
+}
+
+export interface OrderActionResponse {
+  item: AbnormalOrderItem;
+  message: string;
+  overview?: FulfillmentOverviewPayload;
+  order_id?: string;
+  action?: string;
+  note?: string;
+  updated_at?: string;
+}
+
+export interface ClearanceProposeResponse {
+  item: AbnormalOrderItem;
+  proposal_id: string;
+  message: string;
+  overview: FulfillmentOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface ReturnRouteResponse {
+  bucket: ReturnLoopBucket;
+  proposal_id: string | null;
+  message: string;
+  overview?: FulfillmentOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+  category?: string;
+  action_type?: string;
+}
+
+/* ---------- Screen 16: Retention, Subscription & Email Flows ---------- */
+
+export interface RetentionCohortItem {
+  cohort_id: string;
+  title: string;
+  size_label: string;
+  stage_label: string;
+  opportunity_summary: string;
+  action_label: string;
+  action_type: "consumable_recall" | "postpartum_bundle" | "skip_winback";
+  estimated_revenue_usd: number;
+  pending_proposal_id: string | null;
+}
+
+export interface RetentionFlowItem {
+  flow_id: string;
+  title: string;
+  status_label: string;
+  status_tone: "GOOD" | "OPTIMIZE";
+  metrics_summary: string;
+  hint_text: string;
+  action_label?: string;
+  pending_proposal_id: string | null;
+}
+
+export interface RetentionOverviewPayload {
+  context: StoreIsolationContext;
+  kpis: {
+    repeat_share_display: string;
+    repeat_delta_label: string;
+    active_subscribers_display: string;
+    subscriber_revenue_display: string;
+    flow_revenue_display: string;
+    flow_share_label: string;
+    upsell_aov_display: string;
+    upsell_attach_label: string;
+  };
+  cohorts: RetentionCohortItem[];
+  flows: RetentionFlowItem[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface RetentionActionRequest {
+  action_type?: "consumable_recall" | "postpartum_bundle" | "skip_winback" | "upsell_optimize";
+  target_id?: string;
+  action_key?: string;
+  title?: string;
+  note?: string;
+}
+
+export interface RetentionActionResponse {
+  proposal_id: string;
+  message: string;
+  overview?: RetentionOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+  status?: string;
+  action_key?: string;
+}
+
+/* ---------- Screen 06 & 17: Governance, SOP & Compliance ---------- */
+
+export interface SecurityCardItem {
+  card_id: string;
+  title: string;
+  value_display: string;
+  detail: string;
+}
+
+export interface WhitelistExceptionItem {
+  exception_id: string;
+  scope_label: string;
+  field_rule: string;
+  expires_at: string;
+  expires_display: string;
+  is_expiring_soon: boolean;
+  note: string;
+}
+
+export interface DataSourceFreshnessItem {
+  source_id: string;
+  name: string;
+  synced_label: string;
+  status_label: string;
+  is_stale: boolean;
+}
+
+export interface SopLibraryItem {
+  sop_id: string;
+  code: string;
+  group_key: "setup" | "growth" | "review" | "emergency";
+  group_label: string;
+  title: string;
+  bound_summary: string;
+  action_label: string;
+  kind: "NODE" | "LOOP";
+}
+
+export interface ComplianceRuleItem {
+  rule_id: string;
+  source_type: "PLATFORM" | "EMPIRICAL";
+  source_label: string;
+  badge_label: string;
+  title: string;
+  summary: string;
+  group_key: "setup" | "growth" | "review" | "emergency";
+}
+
+export interface GovernanceOverviewPayload {
+  context: StoreIsolationContext;
+  security_cards: SecurityCardItem[];
+  stores: StoreSummary[];
+  exceptions: WhitelistExceptionItem[];
+  sources: DataSourceFreshnessItem[];
+  sop_items: SopLibraryItem[];
+  compliance_rules: ComplianceRuleItem[];
+  basis_counts: {
+    platform_count: number;
+    empirical_count: number;
+    guardrail_count: number;
+    total_count: number;
+  };
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface AddExceptionRequest {
+  scope_label?: string;
+  field_rule?: string;
+  expires_at: string;
+  note?: string;
+  tenant_id?: string;
+  store_id?: string;
+  entity_selector?: Record<string, unknown>;
+  rule_code?: string;
+  target_field?: string;
+  reason_code?: string;
+  approved_by?: string;
+}
+
+export interface AddExceptionResponse {
+  exception: WhitelistExceptionItem;
+  overview?: GovernanceOverviewPayload;
+  entity_selector?: Record<string, unknown>;
+  rule_code?: string;
+  target_field?: string;
+  reason_code?: string;
+  approved_by?: string;
+  expires_at?: string;
+}
+
+export interface SyncSourcesResponse {
+  synced_at: string;
+  summary: string;
+  sources: DataSourceFreshnessItem[];
+}
+
+export interface SopBasisSummary {
+  platform_regulation_count: number;
+  store_empirical_count: number;
+  operational_guardrail_count: number;
+  total_basis_count: number;
+}
+
+export interface SopSearchResponse {
+  query: string;
+  group: string;
+  sop_items: SopLibraryItem[];
+  compliance_rules: ComplianceRuleItem[];
+  total_matches: number;
+  items?: Array<Record<string, unknown>>;
+  featured_basis_cards?: Array<Record<string, unknown>>;
+  basis_summary?: SopBasisSummary;
 }

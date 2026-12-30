@@ -5,9 +5,25 @@ from __future__ import annotations
 import re
 from contextvars import ContextVar, Token
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _MYSHOPIFY_DOMAIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
+
+MOMCOZY_STORE_SLUG_ALIASES: dict[str, str] = {
+    "momcozy-us": "str_momcozy_us",
+    "momcozy-eu": "str_momcozy_eu",
+    "momcozy-uk": "str_momcozy_uk",
+    "momcozy-ca": "str_momcozy_ca",
+}
+
+
+def normalize_store_id(tenant_id: str, store_id: str) -> str:
+    """Normalize known Momcozy store slugs to canonical store IDs ONLY for tnt_momcozy."""
+    cleaned_tenant = tenant_id.strip() if isinstance(tenant_id, str) else ""
+    cleaned_store = store_id.strip() if isinstance(store_id, str) else ""
+    if cleaned_tenant == "tnt_momcozy":
+        return MOMCOZY_STORE_SLUG_ALIASES.get(cleaned_store, cleaned_store)
+    return cleaned_store
 
 
 class RequestTenantStoreContext(BaseModel):
@@ -19,6 +35,20 @@ class RequestTenantStoreContext(BaseModel):
     store_id: str = Field(min_length=1)
     brand_id: str | None = None
     myshopify_domain: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_momcozy_store_alias(cls, data: object) -> object:
+        if isinstance(data, dict):
+            raw_tenant = data.get("tenant_id")
+            raw_store = data.get("store_id")
+            if isinstance(raw_tenant, str) and isinstance(raw_store, str):
+                normalized = normalize_store_id(raw_tenant, raw_store)
+                if normalized != raw_store.strip():
+                    updated = dict(data)
+                    updated["store_id"] = normalized
+                    return updated
+        return data
 
     @field_validator("brand_id")
     @classmethod
