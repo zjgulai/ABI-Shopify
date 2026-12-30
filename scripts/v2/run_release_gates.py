@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 5 unified 5-gate release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 6 unified 5-gate release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -52,6 +52,8 @@ FROZEN_PATHSPECS = (
     "deploy/nginx",
     "scripts/deploy_shopify_kb.sh",
     "docs/deployment",
+    "apps/workbench/package.json",
+    "apps/workbench/package-lock.json",
 )
 
 DUAL_PYTHONPATH = os.pathsep.join(
@@ -128,9 +130,11 @@ LITERAL_APP_SECRET_PATTERNS = (
     ("shpat-prefix", re.compile(r"shpat_", re.IGNORECASE)),
     ("shpss-prefix", re.compile(r"shpss_", re.IGNORECASE)),
     ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
+    ("sk-prefix", re.compile(r"\bsk-", re.IGNORECASE)),
+    ("bearer-prefix", re.compile(r"Bearer\s+")),
 )
 
-EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git"}
+EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git", ".venv-v2"}
 TEXT_SUFFIXES = {
     ".ts",
     ".tsx",
@@ -151,6 +155,8 @@ TEXT_SUFFIXES = {
     ".conf",
     ".toml",
     ".txt",
+    ".dockerfile",
+    ".example",
 }
 
 
@@ -384,7 +390,7 @@ def _run_gate1() -> GateResult:
     ds_files = [
         str(p.relative_to(REPO_ROOT))
         for p in REPO_ROOT.rglob(".DS_Store")
-        if ".git" not in p.parts
+        if not any(part in EXCLUDED_DIRS for part in p.parts)
     ]
     checks.append(
         CheckResult(
@@ -486,7 +492,7 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     )
 
     # tests/v2 grouped by wave
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5")
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -577,7 +583,7 @@ def _run_gate3() -> GateResult:
     pem_files = [
         str(p.relative_to(REPO_ROOT))
         for p in REPO_ROOT.rglob("*.pem")
-        if ".git" not in p.parts and "node_modules" not in p.parts
+        if not any(part in EXCLUDED_DIRS or part in {".venv", "venv"} for part in p.parts)
     ]
     if pem_files:
         secret_hits.extend([f"PEM_FILE:{f}" for f in pem_files])
@@ -699,6 +705,69 @@ def _run_gate3() -> GateResult:
         )
     )
 
+    # 4b. 5 hardened Dockerfiles check
+    t0 = time.monotonic()
+    df_dir = DEPLOY_V2_ROOT / "dockerfiles"
+    df_services = ("workbench", "control-plane", "orchestrator", "sandbox", "egress")
+    df_issues: list[str] = []
+    for svc in df_services:
+        df_path = df_dir / f"{svc}.Dockerfile"
+        if not df_path.is_file():
+            df_issues.append(f"{svc}:missing")
+            continue
+        df_text = df_path.read_text(encoding="utf-8")
+        from_lines = [
+            re.match(r"^FROM\s+(?:--platform=\S+\s+)?(\S+)", line.strip(), flags=re.IGNORECASE)
+            for line in df_text.splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        bases = [m.group(1) for m in from_lines if m is not None]
+        if len(bases) < 2:
+            df_issues.append(f"{svc}:not-multistage")
+        for ref in bases:
+            if ":" not in ref or ref.rsplit(":", 1)[1].strip().lower() in ("", "latest"):
+                df_issues.append(f"{svc}:unpinned-base:{ref}")
+        user_lines = [
+            line.strip()
+            for line in df_text.splitlines()
+            if re.match(r"^USER\s+", line.strip(), flags=re.IGNORECASE)
+        ]
+        if not user_lines or user_lines[-1].split(None, 1)[1].strip() != "10001:10001":
+            df_issues.append(f"{svc}:non-10001-user")
+        if not re.search(r"^HEALTHCHECK\s+", df_text, flags=re.MULTILINE | re.IGNORECASE):
+            df_issues.append(f"{svc}:missing-healthcheck")
+        for label, pat in (*REAL_SECRET_PATTERNS, *LITERAL_APP_SECRET_PATTERNS):
+            if pat.search(df_text):
+                df_issues.append(f"{svc}:secret-literal:{label}")
+    checks.append(
+        CheckResult(
+            "dockerfiles_5_hardening",
+            len(df_issues) == 0,
+            "5/5 Dockerfiles pinned + USER 10001:10001 + HEALTHCHECK + 0 secrets" if not df_issues else str(df_issues[:8]),
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 4c. Shadow preflight offline dry-run
+    t0 = time.monotonic()
+    preflight_script = REPO_ROOT / "scripts" / "v2" / "shadow_preflight.py"
+    if not preflight_script.is_file():
+        checks.append(CheckResult("shadow_preflight_dry_run", False, f"Missing {preflight_script}", (time.monotonic() - t0) * 1000))
+    else:
+        pr = _run([sys.executable, str(preflight_script), "--offline-dry-run"], timeout=60)
+        pr_out = pr.stdout.strip()
+        pf_ok = pr.returncode == 0 and "GO" in pr_out
+        verdict_lines = [ln.strip() for ln in pr_out.splitlines() if "VERDICT:" in ln]
+        summary_line = verdict_lines[-1] if verdict_lines else (pr_out.splitlines()[-1] if pr_out else pr.stderr.strip()[:200])
+        checks.append(
+            CheckResult(
+                "shadow_preflight_dry_run",
+                pf_ok,
+                summary_line if pf_ok else f"rc={pr.returncode} out={summary_line}",
+                (time.monotonic() - t0) * 1000,
+            )
+        )
+
     # 5. apps/ zero pure white / gradients / as any / jargon
     t0 = time.monotonic()
     style_hits: list[str] = []
@@ -780,16 +849,38 @@ def _smoke_next_mode(base_url: str, mode_name: str) -> tuple[list[CheckResult], 
     if code_get == 200 and code_ok == 200 and code_bad == 422:
         sm = json.loads(body_get)
         dr = json.loads(body_ok)
+        dc = sm.get("decision_cards") or {}
+        pm_raw = sm.get("pricing_matrix") or []
+        pm_norm = [
+            {
+                "role": row.get("role"),
+                "sku": row.get("sku"),
+                "cost_and_fulfillment_display": row.get("cost_and_fulfillment_display"),
+                "breakeven_display": row.get("breakeven_display"),
+                "target_price_display": row.get("target_price_display"),
+                "after_coupon_price_display": row.get("after_coupon_price_display"),
+                "net_margin_pct": row.get("net_margin_pct"),
+                "net_margin_display": row.get("net_margin_display"),
+                "below_floor": row.get("below_floor"),
+            }
+            for row in pm_raw
+            if isinstance(row, dict)
+        ]
+        main_row = next((r for r in pm_norm if r.get("role") == "MAIN"), pm_norm[0] if pm_norm else {})
         evidence["strategy_media"] = {
-            "opportunity_band": (sm.get("decision_cards") or {}).get("opportunity_band_display"),
-            "breakeven_and_target": (sm.get("decision_cards") or {}).get("breakeven_and_target_display"),
-            "main_net_margin": ((sm.get("pricing_matrix") or [{}])[0]).get("net_margin_pct"),
-            "main_net_margin_display": ((sm.get("pricing_matrix") or [{}])[0]).get("net_margin_display"),
+            "opportunity_band": dc.get("opportunity_band_display"),
+            "breakeven_and_target": dc.get("breakeven_and_target_display"),
+            "breakeven_price": dc.get("breakeven_price"),
+            "target_price": dc.get("target_price"),
+            "cm3_floor_pct": dc.get("cm3_floor_pct"),
+            "main_net_margin": main_row.get("net_margin_pct"),
+            "main_net_margin_display": main_row.get("net_margin_display"),
+            "pricing_matrix": pm_norm,
             "draft_status": dr.get("draft_status"),
             "pending_count_after": dr.get("pending_count"),
         }
         s14_ok = (
-            len(sm.get("pricing_matrix", [])) == 4
+            len(pm_raw) == 4
             and len(sm.get("main_images", [])) == 9
             and len(sm.get("short_videos", [])) == 3
             and dr.get("draft_status") == "DRAFT"
@@ -864,7 +955,7 @@ def _smoke_next_mode(base_url: str, mode_name: str) -> tuple[list[CheckResult], 
     return checks, evidence
 
 
-def _run_gate4(engines: dict[str, str]) -> GateResult:
+def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
     next_bin = WORKBENCH_ROOT / "node_modules" / ".bin" / "next"
@@ -971,6 +1062,8 @@ def _run_gate4(engines: dict[str, str]) -> GateResult:
     lp_ce = lp_ev.get("sop_ce", {})
     sa_ord = sa_ev.get("order_action", {})
     lp_ord = lp_ev.get("order_action", {})
+    sa_sm = sa_ev.get("strategy_media", {})
+    lp_sm = lp_ev.get("strategy_media", {})
     ce_parity = (
         isinstance(sa_ce.get("item_count"), int)
         and sa_ce.get("item_count", 0) > 0
@@ -982,11 +1075,22 @@ def _run_gate4(engines: dict[str, str]) -> GateResult:
         and sa_ord.get("order_id") == "#MC-98421"
         and lp_ord.get("order_id") == "#MC-98421"
     )
+    sa_cm3 = sa_sm.get("main_net_margin")
+    lp_cm3 = lp_sm.get("main_net_margin")
+    cm3_parity = (
+        sa_cm3 == 29.4
+        and lp_cm3 == 29.4
+        and sa_sm.get("opportunity_band") == lp_sm.get("opportunity_band")
+        and sa_sm.get("breakeven_and_target") == lp_sm.get("breakeven_and_target")
+        and len(sa_sm.get("pricing_matrix") or []) == 4
+        and sa_sm.get("pricing_matrix") == lp_sm.get("pricing_matrix")
+    )
+    cm3_diff = round(abs(float(sa_cm3 or 0.0) - float(lp_cm3 or 0.0)), 2)
     checks.append(
         CheckResult(
             "dual_mode_parity",
-            ce_parity and ord_parity,
-            f"sop_ce standalone={sa_ce} live_proxy={lp_ce} | order={sa_ord.get('order_id')}/{lp_ord.get('order_id')}",
+            ce_parity and ord_parity and cm3_parity,
+            f"main_cm3={sa_cm3}/{lp_cm3} (diff={cm3_diff}pp) matrix_match={sa_sm.get('pricing_matrix') == lp_sm.get('pricing_matrix')} | sop_ce={sa_ce.get('item_count')}/{lp_ce.get('item_count')} | order={sa_ord.get('order_id')}/{lp_ord.get('order_id')}",
             (time.monotonic() - t0) * 1000,
         )
     )
@@ -1030,13 +1134,102 @@ def _run_gate4(engines: dict[str, str]) -> GateResult:
         )
     )
 
+    native_browser_ev: dict[str, Any] = {"enabled": native_browser}
+    if native_browser:
+        t0 = time.monotonic()
+        nb_report_path = Path("/tmp/abi_w6_artifacts/browser_e2e_report.json")
+        nb_script = REPO_ROOT / "scripts" / "v2" / "verify_browser_e2e.py"
+        r = _run(
+            [
+                sys.executable,
+                str(nb_script),
+                "--artifacts-dir",
+                "/tmp/abi_w6_artifacts",
+                "--report-json",
+                str(nb_report_path),
+            ],
+            env=_env_with_pythonpath(DUAL_PYTHONPATH),
+            timeout=240,
+        )
+        nb_ok = False
+        nb_detail = (r.stdout + r.stderr).strip()[-300:]
+        if r.returncode == 0 and nb_report_path.is_file():
+            rep = json.loads(nb_report_path.read_text(encoding="utf-8"))
+            renders = rep.get("renders") or []
+            flows = rep.get("interactive_flows") or []
+            ck = rep.get("checkout_e2e") or {}
+            ck_ps = ck.get("pricing_summary") or {}
+            renders_passed = sum(1 for item in renders if item.get("passed"))
+            flows_passed = sum(1 for item in flows if item.get("passed"))
+            overflow_count = sum(
+                1
+                for item in renders
+                if int((item.get("metrics") or {}).get("scrollWidth", 0))
+                > int((item.get("metrics") or {}).get("innerWidth", 0))
+                or any(str(f).startswith("horizontal_overflow:") for f in (item.get("failures") or []))
+            )
+            console_err_count = sum(int(item.get("console_error_count", 0)) for item in renders)
+            page_err_count = sum(int(item.get("page_error_count", 0)) for item in renders)
+            sidebar_wrap_count = sum(
+                sum(
+                    1
+                    for link in ((item.get("metrics") or {}).get("navHeights") or [])
+                    if int(link.get("clientHeight", 0)) > 44
+                )
+                for item in renders
+                if str(item.get("mode", "")).startswith("desktop_")
+            )
+            ck_ok = (
+                ck.get("runner") == "playwright_chromium"
+                and ck.get("passed") is True
+                and float(ck_ps.get("total_error", 99.0)) == 0.0
+                and int(ck_ps.get("js_error_count", -1)) == 0
+            )
+            nb_ok = (
+                bool(rep.get("passed"))
+                and len(renders) == 32
+                and renders_passed == 32
+                and overflow_count == 0
+                and console_err_count == 0
+                and page_err_count == 0
+                and sidebar_wrap_count == 0
+                and len(flows) == 4
+                and flows_passed == 4
+                and ck_ok
+            )
+            native_browser_ev = {
+                "enabled": True,
+                "passed": nb_ok,
+                "renders_passed": renders_passed,
+                "renders_total": len(renders),
+                "horizontal_overflow_count": overflow_count,
+                "console_error_count": console_err_count,
+                "page_error_count": page_err_count,
+                "desktop_sidebar_wrap_count": sidebar_wrap_count,
+                "interactive_flows_passed": flows_passed,
+                "interactive_flows_total": len(flows),
+                "checkout_e2e_runner": ck.get("runner"),
+                "checkout_e2e_passed": ck.get("passed"),
+                "checkout_e2e_total_error": ck_ps.get("total_error"),
+                "checkout_e2e_js_error_count": ck_ps.get("js_error_count"),
+                "checkout_e2e_duration_ms": ck.get("duration_ms"),
+                "duration_ms": rep.get("duration_ms"),
+            }
+            nb_detail = (
+                f"renders={renders_passed}/{len(renders)} overflow={overflow_count} "
+                f"console_err={console_err_count} page_err={page_err_count} "
+                f"sidebar_wrap={sidebar_wrap_count} flows={flows_passed}/{len(flows)} "
+                f"checkout={ck.get('runner')}(passed={ck.get('passed')},err={ck_ps.get('total_error')},js={ck_ps.get('js_error_count')})"
+            )
+        checks.append(CheckResult("native_browser_4mode_e2e", nb_ok, nb_detail, (time.monotonic() - t0) * 1000))
+
     return GateResult(
         gate_id="Gate 4",
         title="Dual-Endpoint 4-Mode & E2E",
         passed=all(c.passed for c in checks),
         duration_ms=(time.monotonic() - t_gate) * 1000,
         checks=checks,
-        metrics={"engines": engines, "standalone": sa_ev, "live_proxy": lp_ev},
+        metrics={"engines": engines, "standalone": sa_ev, "live_proxy": lp_ev, "native_browser": native_browser_ev},
     )
 
 
@@ -1297,7 +1490,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 5 Release Gates Summary")
+    print("ABI-Shopify OS Wave 6 Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -1316,9 +1509,15 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 5 release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 6 release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
+    parser.add_argument(
+        "--native-browser",
+        action="store_true",
+        default=False,
+        help="Run real headless Chromium 4-mode + interactive flows + checkout E2E in Gate 4.",
+    )
     args = parser.parse_args(argv)
 
     t_all = time.monotonic()
@@ -1327,7 +1526,7 @@ def main(argv: list[str] | None = None) -> int:
         _run_gate1(),
         _run_gate2(engines),
         _run_gate3(),
-        _run_gate4(engines),
+        _run_gate4(engines, native_browser=args.native_browser),
         _run_gate5(),
     ]
     total_ms = (time.monotonic() - t_all) * 1000

@@ -1,6 +1,7 @@
 # ABI-Shopify OS v2 reproducible runtime dependencies
 # Offline unittest execution remains compatible with Python stdlib + installed core libs.
 fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
 pydantic>=2.7,<3.0
 pyyaml>=6.0,<7.0
 psycopg[binary]>=3.1,<4.0

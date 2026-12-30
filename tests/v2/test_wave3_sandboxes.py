@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -76,8 +77,18 @@ class TestWave3ImportsAndEngines(unittest.TestCase):
         self.assertIs(sandbox.E2EReplayReport, E2EReplayReport)
 
     def test_honest_local_engine_detection(self) -> None:
-        self.assertEqual(detect_liquid_engine(), ENGINE_PYTHON_FALLBACK)
-        self.assertEqual(detect_checkout_runner(), RUNNER_LOCAL_HTTP)
+        expected_liquid = (
+            ENGINE_RUBY_STRICT2
+            if pkg_liquid._probe_ruby_liquid() is not None
+            else ENGINE_PYTHON_FALLBACK
+        )
+        expected_checkout = (
+            RUNNER_PLAYWRIGHT
+            if importlib.util.find_spec("playwright") is not None
+            else RUNNER_LOCAL_HTTP
+        )
+        self.assertEqual(detect_liquid_engine(), expected_liquid)
+        self.assertEqual(detect_checkout_runner(), expected_checkout)
 
     def test_ruby_liquid_strict2_branch_via_mock(self) -> None:
         probe_ok = subprocess.CompletedProcess(args=["ruby"], returncode=0, stdout="5.6.0\n", stderr="")
@@ -131,10 +142,12 @@ class TestWave3ImportsAndEngines(unittest.TestCase):
         self.assertIn("LIQUID_SYNTAX_ERROR", _liquid_codes(report))
 
     def test_force_unavailable_engines_raise_explicitly(self) -> None:
-        with self.assertRaises(RuntimeError):
-            audit_liquid_template("{{ product.title }}", force_engine=ENGINE_RUBY_STRICT2)
-        with self.assertRaises(RuntimeError):
-            run_checkout_e2e_verification(CheckoutE2EScenario(force_runner=RUNNER_PLAYWRIGHT))
+        with mock.patch.object(pkg_liquid, "_probe_ruby_liquid", return_value=None):
+            with self.assertRaises(RuntimeError):
+                audit_liquid_template("{{ product.title }}", force_engine=ENGINE_RUBY_STRICT2)
+        with mock.patch.object(pkg_checkout.importlib.util, "find_spec", return_value=None):
+            with self.assertRaises(RuntimeError):
+                run_checkout_e2e_verification(CheckoutE2EScenario(force_runner=RUNNER_PLAYWRIGHT))
         with self.assertRaises(ValueError):
             audit_liquid_template("{{ product.title }}", force_engine="unknown")
         with self.assertRaises(ValueError):
@@ -167,7 +180,7 @@ class TestLiquidSandbox(unittest.TestCase):
             metafields_json=small_meta,
         )
         self.assertTrue(report.passed, msg=f"Unexpected issues: {report.issues}")
-        self.assertEqual(report.engine, ENGINE_PYTHON_FALLBACK)
+        self.assertEqual(report.engine, detect_liquid_engine())
         self.assertEqual(report.issues, [])
         self.assertLessEqual(report.render_score, report.render_score_limit)
         self.assertIn("momcozy.faq_json", report.metafield_bytes)
@@ -284,7 +297,7 @@ class TestCheckoutE2EVerifier(unittest.TestCase):
         after_threads = {t.ident for t in threading.enumerate()}
 
         self.assertTrue(report.passed, msg=f"Unexpected E2E issues: {report.issues}")
-        self.assertEqual(report.runner, RUNNER_LOCAL_HTTP)
+        self.assertEqual(report.runner, detect_checkout_runner())
         self.assertEqual(report.issues, [])
         self.assertGreaterEqual(report.duration_ms, 0.0)
         self.assertEqual(len(report.plain_verdicts), 4)

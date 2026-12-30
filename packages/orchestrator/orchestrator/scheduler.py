@@ -282,7 +282,7 @@ def _build_default_sample_payload(
     if definition.routine_id == "DL-01":
         return {"channel": "PayPal", "orders_captured": 36840, "bank_settled": 36520, "in_transit_refunds": 320}
     if definition.routine_id == "DL-08":
-        return {"promo_stack": "AUTO20+VIP10+GIFT", "final_payable": 108.0, "cm3_pct": 29.2, "cm3_floor_pct": 28.0}
+        return {"promo_stack": "AUTO20+VIP10+GIFT", "final_payable": 108.0, "cm3_pct": 29.4, "cm3_floor_pct": 28.0}
     if definition.routine_id == "RT-02":
         return {"order_id": "#MC-98421", "fraud_score": 85, "amount_usd": 1280}
     if definition.routine_id == "DL-04":

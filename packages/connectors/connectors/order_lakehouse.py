@@ -278,13 +278,17 @@ class OrderLakehouse:
         if not path.is_file():
             return []
         if self.lake_engine == "duckdb_parquet":
-            import duckdb  # type: ignore[import-not-found]
-
-            conn = duckdb.connect(":memory:")
+            conn = self._connect_duckdb()
             try:
-                rel = conn.execute("SELECT * FROM read_parquet(?)", [str(path)])
+                rel = conn.execute("SELECT * FROM read_parquet(?, hive_partitioning=false)", [str(path)])
                 cols = [desc[0] for desc in rel.description]
-                return [dict(zip(cols, row, strict=True)) for row in rel.fetchall()]
+                out: list[dict[str, Any]] = []
+                for row in rel.fetchall():
+                    item: dict[str, Any] = {}
+                    for col, val in zip(cols, row, strict=True):
+                        item[col] = _to_utc_datetime(val).isoformat() if isinstance(val, datetime) else val
+                    out.append(item)
+                return out
             finally:
                 conn.close()
         rows: list[dict[str, Any]] = []
@@ -311,14 +315,12 @@ class OrderLakehouse:
                             jfh.write(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
                         jfh.flush()
                         os.fsync(jfh.fileno())
-                    import duckdb  # type: ignore[import-not-found]
-
-                    conn = duckdb.connect(":memory:")
+                    conn = self._connect_duckdb()
                     try:
-                        conn.execute(
-                            "COPY (SELECT * FROM read_json_auto(?)) TO ? (FORMAT PARQUET)",
-                            [str(jsonl_tmp), str(tmp_path)],
-                        )
+                        conn.from_query(
+                            "SELECT * FROM read_json_auto(?, hive_partitioning=false)",
+                            params=[str(jsonl_tmp)],
+                        ).write_parquet(str(tmp_path))
                     finally:
                         conn.close()
                 finally:
@@ -333,6 +335,64 @@ class OrderLakehouse:
         except Exception:
             tmp_path.unlink(missing_ok=True)
             raise
+
+    @staticmethod
+    def _connect_duckdb() -> Any:
+        import duckdb  # type: ignore[import-not-found]
+
+        conn = duckdb.connect(":memory:")
+        conn.execute("SET TimeZone = 'UTC'")
+        return conn
+
+    def _discover_order_parquet_files(
+        self,
+        tenant_id: str,
+        store_id: str,
+        *,
+        start_dt: datetime | None = None,
+        end_dt: datetime | None = None,
+    ) -> tuple[list[str], list[str]]:
+        allowed_yms = set(_iter_ym_keys(start_dt, end_dt)) if (start_dt is not None and end_dt is not None) else None
+        files: list[str] = []
+        scanned: list[str] = []
+        for ym, part_dir in self._discover_partitions(tenant_id, store_id, allowed_yms=allowed_yms):
+            orders_path = self._table_file(part_dir, "silver_orders")
+            if orders_path.is_file():
+                files.append(str(orders_path))
+                scanned.append(f"ym={ym}")
+        return files, scanned
+
+    @staticmethod
+    def _orders_duckdb_cte(
+        parquet_files: list[str], *, tenant_id: str, store_id: str,
+        start_dt: datetime | None = None, end_dt: datetime | None = None,
+        currency_filter: str | None = None,
+    ) -> tuple[str, list[Any]]:
+        params: list[Any] = [parquet_files, tenant_id, store_id]
+        post = ["rn = 1"]
+        if start_dt is not None:
+            post.append("created_ts >= CAST(? AS TIMESTAMPTZ)")
+            params.append(start_dt.isoformat())
+        if end_dt is not None:
+            post.append("created_ts <= CAST(? AS TIMESTAMPTZ)")
+            params.append(end_dt.isoformat())
+        if currency_filter:
+            post.append("currency = ?")
+            params.append(currency_filter)
+        cte = (
+            "WITH deduped AS (SELECT tenant_id, store_id, order_id, customer_id,"
+            " CAST(created_at AS TIMESTAMPTZ) AS created_ts, UPPER(TRIM(currency)) AS currency,"
+            " CAST(subtotal_amount AS DECIMAL(18, 2)) AS subtotal_amount,"
+            " CAST(discount_amount AS DECIMAL(18, 2)) AS discount_amount,"
+            " CAST(shipping_amount AS DECIMAL(18, 2)) AS shipping_amount,"
+            " CAST(tax_amount AS DECIMAL(18, 2)) AS tax_amount,"
+            " CAST(refund_amount AS DECIMAL(18, 2)) AS refund_amount,"
+            " CAST(net_revenue AS DECIMAL(18, 2)) AS net_revenue, financial_status,"
+            " ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY CAST(created_at AS TIMESTAMPTZ) DESC) AS rn"
+            " FROM read_parquet(?, hive_partitioning=false) WHERE tenant_id = ? AND store_id = ?),"
+            f" filtered AS (SELECT * FROM deduped WHERE {' AND '.join(post)}) "
+        )
+        return cte, params
 
     def _discover_partitions(
         self,
@@ -538,39 +598,67 @@ class OrderLakehouse:
         currency: str | None = None,
     ) -> dict[str, Any]:
         """Aggregate revenue strictly from ``silver_orders`` headers (never joins lines)."""
-        headers, scanned = self.read_orders(
-            tenant_id=tenant_id,
-            store_id=store_id,
-            start_at=start_at,
-            end_at=end_at,
-        )
         currency_filter = currency.strip().upper() if currency else None
-        if currency_filter:
-            headers = [h for h in headers if h.currency == currency_filter]
-
-        subtotal = Decimal("0.00")
-        discount = Decimal("0.00")
-        shipping = Decimal("0.00")
-        tax = Decimal("0.00")
-        refund = Decimal("0.00")
-        net_rev = Decimal("0.00")
+        start_dt = _to_utc_datetime(start_at) if start_at is not None else None
+        end_dt = _to_utc_datetime(end_at) if end_at is not None else None
+        subtotal = discount = shipping = tax = refund = net_rev = Decimal("0.00")
         by_currency: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
+        order_count = 0
 
-        for header in headers:
-            subtotal += header.subtotal_amount
-            discount += header.discount_amount
-            shipping += header.shipping_amount
-            tax += header.tax_amount
-            refund += header.refund_amount
-            net_rev += header.net_revenue
-            by_currency[header.currency] += header.net_revenue
+        if self.lake_engine == "duckdb_parquet":
+            files, scanned = self._discover_order_parquet_files(
+                tenant_id, store_id, start_dt=start_dt, end_dt=end_dt
+            )
+            if files:
+                cte, params = self._orders_duckdb_cte(
+                    files, tenant_id=tenant_id, store_id=store_id,
+                    start_dt=start_dt, end_dt=end_dt, currency_filter=currency_filter,
+                )
+                conn = self._connect_duckdb()
+                try:
+                    totals = conn.execute(
+                        cte + "SELECT COUNT(*)::BIGINT,"
+                        " COALESCE(SUM(subtotal_amount), CAST(0 AS DECIMAL(18, 2))),"
+                        " COALESCE(SUM(discount_amount), CAST(0 AS DECIMAL(18, 2))),"
+                        " COALESCE(SUM(shipping_amount), CAST(0 AS DECIMAL(18, 2))),"
+                        " COALESCE(SUM(tax_amount), CAST(0 AS DECIMAL(18, 2))),"
+                        " COALESCE(SUM(refund_amount), CAST(0 AS DECIMAL(18, 2))),"
+                        " COALESCE(SUM(net_revenue), CAST(0 AS DECIMAL(18, 2))) FROM filtered",
+                        params,
+                    ).fetchone()
+                    if totals is not None:
+                        order_count = int(totals[0])
+                        subtotal, discount, shipping, tax, refund, net_rev = (_q2(Decimal(str(v))) for v in totals[1:7])
+                    for curr, curr_sum in conn.execute(
+                        cte + "SELECT currency, COALESCE(SUM(net_revenue), CAST(0 AS DECIMAL(18, 2)))"
+                        " FROM filtered GROUP BY currency ORDER BY currency",
+                        params,
+                    ).fetchall():
+                        by_currency[str(curr)] = _q2(Decimal(str(curr_sum)))
+                finally:
+                    conn.close()
+        else:
+            headers, scanned = self.read_orders(
+                tenant_id=tenant_id, store_id=store_id, start_at=start_dt, end_at=end_dt
+            )
+            if currency_filter:
+                headers = [h for h in headers if h.currency == currency_filter]
+            order_count = len(headers)
+            for header in headers:
+                subtotal += header.subtotal_amount
+                discount += header.discount_amount
+                shipping += header.shipping_amount
+                tax += header.tax_amount
+                refund += header.refund_amount
+                net_rev += header.net_revenue
+                by_currency[header.currency] += header.net_revenue
 
         return {
             "lake_engine": self.lake_engine,
             "source_table": "silver_orders",
             "tenant_id": tenant_id,
             "store_id": store_id,
-            "order_count": len(headers),
+            "order_count": order_count,
             "subtotal_amount": _q2(subtotal),
             "discount_amount": _q2(discount),
             "shipping_amount": _q2(shipping),
@@ -675,14 +763,57 @@ class OrderLakehouse:
             raise ValueError("window_days must be >= 1")
         end_dt = _to_utc_datetime(as_of) if as_of is not None else datetime.now(timezone.utc)
         start_dt = end_dt - timedelta(days=window_days)
+        order_dicts: list[dict[str, Any]] = []
+        order_ids: set[str] = set()
+        yms: set[str] = set()
+        net_rev = Decimal("0.00")
 
-        headers, scanned = self.read_orders(
-            tenant_id=tenant_id,
-            store_id=store_id,
-            start_at=start_dt,
-            end_at=end_dt,
-        )
-        net_rev = _q2(sum((h.net_revenue for h in headers), Decimal("0.00")))
+        if self.lake_engine == "duckdb_parquet":
+            files, scanned = self._discover_order_parquet_files(
+                tenant_id, store_id, start_dt=start_dt, end_dt=end_dt
+            )
+            if files:
+                cte, params = self._orders_duckdb_cte(
+                    files, tenant_id=tenant_id, store_id=store_id, start_dt=start_dt, end_dt=end_dt
+                )
+                conn = self._connect_duckdb()
+                try:
+                    sum_row = conn.execute(
+                        cte + "SELECT COALESCE(SUM(net_revenue), CAST(0 AS DECIMAL(18, 2))) FROM filtered",
+                        params,
+                    ).fetchone()
+                    if sum_row is not None:
+                        net_rev = _q2(Decimal(str(sum_row[0])))
+                    rows = conn.execute(
+                        cte + "SELECT tenant_id, store_id, order_id, customer_id, (created_ts AT TIME ZONE 'UTC'), currency,"
+                        " subtotal_amount, discount_amount, shipping_amount, tax_amount, refund_amount,"
+                        " net_revenue, financial_status FROM filtered ORDER BY created_ts ASC, order_id ASC",
+                        params,
+                    ).fetchall()
+                    for row in rows:
+                        created_utc = _to_utc_datetime(row[4])
+                        order_ids.add(str(row[2]))
+                        yms.add(ym_partition_for(created_utc))
+                        amts = [str(_q2(Decimal(str(v)))) for v in row[6:12]]
+                        order_dicts.append({
+                            "tenant_id": str(row[0]), "store_id": str(row[1]),
+                            "order_id": str(row[2]), "customer_id": str(row[3]),
+                            "created_at": created_utc.isoformat(), "currency": str(row[5]),
+                            "subtotal_amount": amts[0], "discount_amount": amts[1],
+                            "shipping_amount": amts[2], "tax_amount": amts[3],
+                            "refund_amount": amts[4], "net_revenue": amts[5],
+                            "financial_status": str(row[12]),
+                        })
+                finally:
+                    conn.close()
+        else:
+            headers, scanned = self.read_orders(
+                tenant_id=tenant_id, store_id=store_id, start_at=start_dt, end_at=end_dt
+            )
+            net_rev = _q2(sum((h.net_revenue for h in headers), Decimal("0.00")))
+            order_dicts = [h.to_storage_dict() for h in headers]
+            order_ids = {h.order_id for h in headers}
+            yms = {h.ym for h in headers}
 
         payload: dict[str, Any] = {
             "lake_engine": self.lake_engine,
@@ -694,18 +825,13 @@ class OrderLakehouse:
             "window_end": end_dt.isoformat(),
             "partitions_scanned": scanned,
             "partition_count": len(scanned),
-            "order_count": len(headers),
+            "order_count": len(order_dicts),
             "net_revenue": net_rev,
-            "orders": [h.to_storage_dict() for h in headers],
+            "orders": order_dicts,
         }
         if include_lines:
-            order_ids = {h.order_id for h in headers}
-            yms = {h.ym for h in headers}
             lines, _ = self.read_order_lines(
-                tenant_id=tenant_id,
-                store_id=store_id,
-                allowed_order_ids=order_ids,
-                allowed_yms=yms,
+                tenant_id=tenant_id, store_id=store_id, allowed_order_ids=order_ids, allowed_yms=yms
             )
             payload["lines"] = [line.to_storage_dict() for line in lines]
         return payload
@@ -723,75 +849,104 @@ class OrderLakehouse:
             raise ValueError("window_days must be >= 1")
         end_dt = _to_utc_datetime(as_of) if as_of is not None else datetime.now(timezone.utc)
         start_dt = end_dt - timedelta(days=window_days)
-
-        headers, scanned = self.read_orders(
-            tenant_id=tenant_id,
-            store_id=store_id,
-            start_at=start_dt,
-            end_at=end_dt,
-        )
-
-        by_customer: dict[str, list[SilverOrderHeader]] = defaultdict(list)
-        for header in headers:
-            by_customer[header.customer_id].append(header)
-
-        cohort_buckets: dict[str, dict[str, Any]] = {}
-        repeat_customers_total = 0
-
-        for customer_orders in by_customer.values():
-            customer_orders.sort(key=lambda h: (h.created_at, h.order_id))
-            first = customer_orders[0]
-            cohort_ym = first.ym
-            cohort_year, cohort_month = first.created_at.year, first.created_at.month
-
-            bucket = cohort_buckets.setdefault(
-                cohort_ym,
-                {
-                    "cohort_ym": cohort_ym,
-                    "cohort_size": 0,
-                    "repeat_customers": 0,
-                    "order_count": 0,
-                    "total_net_revenue": Decimal("0.00"),
-                    "month_offset_customers": defaultdict(set),
-                },
-            )
-            bucket["cohort_size"] += 1
-            bucket["order_count"] += len(customer_orders)
-            bucket["total_net_revenue"] += sum((o.net_revenue for o in customer_orders), Decimal("0.00"))
-            if len(customer_orders) >= 2:
-                bucket["repeat_customers"] += 1
-                repeat_customers_total += 1
-            for order in customer_orders:
-                offset = (order.created_at.year - cohort_year) * 12 + (order.created_at.month - cohort_month)
-                offset_label = f"M{offset}"
-                bucket["month_offset_customers"][offset_label].add(first.customer_id)
-
         cohorts: list[dict[str, Any]] = []
-        for cohort_ym in sorted(cohort_buckets.keys()):
-            b = cohort_buckets[cohort_ym]
-            size = b["cohort_size"]
-            rep = b["repeat_customers"]
-            retention = {
-                label: len(custs)
-                for label, custs in sorted(
-                    b["month_offset_customers"].items(),
-                    key=lambda item: int(item[0][1:]),
-                )
-            }
-            cohorts.append(
-                {
-                    "cohort_ym": cohort_ym,
-                    "cohort_size": size,
-                    "repeat_customers": rep,
-                    "repeat_rate": round(rep / size, 4) if size else 0.0,
-                    "order_count": b["order_count"],
-                    "total_net_revenue": _q2(b["total_net_revenue"]),
-                    "retention_by_month_offset": retention,
-                }
-            )
+        total_orders = total_customers = repeat_customers_total = 0
+        total_net_revenue = Decimal("0.00")
 
-        total_customers = len(by_customer)
-        total_net_revenue = _q2(sum((h.net_revenue for h in headers), Decimal("0.00")))
+        if self.lake_engine == "duckdb_parquet":
+            files, scanned = self._discover_order_parquet_files(
+                tenant_id, store_id, start_dt=start_dt, end_dt=end_dt
+            )
+            if files:
+                cte, params = self._orders_duckdb_cte(
+                    files, tenant_id=tenant_id, store_id=store_id, start_dt=start_dt, end_dt=end_dt
+                )
+                cust_cte = (
+                    ", cust_first AS ("
+                    " SELECT customer_id, STRFTIME(MIN(created_ts), '%Y-%m') AS cohort_ym,"
+                    " EXTRACT(YEAR FROM MIN(created_ts))::INT AS cohort_year,"
+                    " EXTRACT(MONTH FROM MIN(created_ts))::INT AS cohort_month,"
+                    " COUNT(*)::BIGINT AS cust_orders, SUM(net_revenue) AS cust_net_revenue"
+                    " FROM filtered GROUP BY customer_id)"
+                )
+                conn = self._connect_duckdb()
+                try:
+                    cohort_rows = conn.execute(
+                        cte[:-1] + cust_cte
+                        + " SELECT cohort_ym, COUNT(*)::BIGINT,"
+                        " SUM(CASE WHEN cust_orders >= 2 THEN 1 ELSE 0 END)::BIGINT,"
+                        " SUM(cust_orders)::BIGINT,"
+                        " COALESCE(SUM(cust_net_revenue), CAST(0 AS DECIMAL(18, 2)))"
+                        " FROM cust_first GROUP BY cohort_ym ORDER BY cohort_ym",
+                        params,
+                    ).fetchall()
+                    retention_map: dict[str, dict[str, int]] = defaultdict(dict)
+                    for c_ym, offset_m, retained in conn.execute(
+                        cte[:-1] + cust_cte
+                        + " SELECT cf.cohort_ym,"
+                        " ((EXTRACT(YEAR FROM f.created_ts)::INT - cf.cohort_year) * 12"
+                        " + (EXTRACT(MONTH FROM f.created_ts)::INT - cf.cohort_month)) AS m_off,"
+                        " COUNT(DISTINCT f.customer_id)::BIGINT"
+                        " FROM filtered f JOIN cust_first cf ON f.customer_id = cf.customer_id"
+                        " GROUP BY cf.cohort_ym, m_off ORDER BY cf.cohort_ym, m_off",
+                        params,
+                    ).fetchall():
+                        retention_map[str(c_ym)][f"M{int(offset_m)}"] = int(retained)
+                    for c_ym, size, rep, ord_cnt, rev_sum in cohort_rows:
+                        c_key, size_i, rep_i, ord_i = str(c_ym), int(size), int(rep), int(ord_cnt)
+                        rev_dec = _q2(Decimal(str(rev_sum)))
+                        total_customers += size_i
+                        repeat_customers_total += rep_i
+                        total_orders += ord_i
+                        total_net_revenue += rev_dec
+                        cohorts.append({
+                            "cohort_ym": c_key, "cohort_size": size_i, "repeat_customers": rep_i,
+                            "repeat_rate": round(rep_i / size_i, 4) if size_i else 0.0,
+                            "order_count": ord_i, "total_net_revenue": rev_dec,
+                            "retention_by_month_offset": retention_map.get(c_key, {}),
+                        })
+                finally:
+                    conn.close()
+        else:
+            headers, scanned = self.read_orders(
+                tenant_id=tenant_id, store_id=store_id, start_at=start_dt, end_at=end_dt
+            )
+            by_customer: dict[str, list[SilverOrderHeader]] = defaultdict(list)
+            for header in headers:
+                by_customer[header.customer_id].append(header)
+            cohort_buckets: dict[str, dict[str, Any]] = {}
+            for customer_orders in by_customer.values():
+                customer_orders.sort(key=lambda h: (h.created_at, h.order_id))
+                first = customer_orders[0]
+                cohort_ym, cohort_year, cohort_month = first.ym, first.created_at.year, first.created_at.month
+                bucket = cohort_buckets.setdefault(cohort_ym, {
+                    "cohort_size": 0, "repeat_customers": 0, "order_count": 0,
+                    "total_net_revenue": Decimal("0.00"), "month_offset_customers": defaultdict(set),
+                })
+                bucket["cohort_size"] += 1
+                bucket["order_count"] += len(customer_orders)
+                bucket["total_net_revenue"] += sum((o.net_revenue for o in customer_orders), Decimal("0.00"))
+                if len(customer_orders) >= 2:
+                    bucket["repeat_customers"] += 1
+                    repeat_customers_total += 1
+                for order in customer_orders:
+                    offset = (order.created_at.year - cohort_year) * 12 + (order.created_at.month - cohort_month)
+                    bucket["month_offset_customers"][f"M{offset}"].add(first.customer_id)
+            for cohort_ym in sorted(cohort_buckets.keys()):
+                b = cohort_buckets[cohort_ym]
+                size, rep = b["cohort_size"], b["repeat_customers"]
+                retention = {
+                    lbl: len(cs)
+                    for lbl, cs in sorted(b["month_offset_customers"].items(), key=lambda it: int(it[0][1:]))
+                }
+                cohorts.append({
+                    "cohort_ym": cohort_ym, "cohort_size": size, "repeat_customers": rep,
+                    "repeat_rate": round(rep / size, 4) if size else 0.0,
+                    "order_count": b["order_count"], "total_net_revenue": _q2(b["total_net_revenue"]),
+                    "retention_by_month_offset": retention,
+                })
+            total_orders, total_customers = len(headers), len(by_customer)
+            total_net_revenue = _q2(sum((h.net_revenue for h in headers), Decimal("0.00")))
 
         return {
             "lake_engine": self.lake_engine,
@@ -804,11 +959,11 @@ class OrderLakehouse:
             "window_end": end_dt.isoformat(),
             "partitions_scanned": scanned,
             "partition_count": len(scanned),
-            "total_orders": len(headers),
+            "total_orders": total_orders,
             "total_customers": total_customers,
             "repeat_customers": repeat_customers_total,
             "repeat_rate": round(repeat_customers_total / total_customers, 4) if total_customers else 0.0,
-            "total_net_revenue": total_net_revenue,
+            "total_net_revenue": _q2(total_net_revenue),
             "cohorts": cohorts,
         }
 

@@ -1140,6 +1140,8 @@ class InMemoryControlPlaneRepository:
             )
 
             proposal["status"] = "APPROVED_COMMITTED"
+            proposal["committed_mutation_id"] = readback_id
+            proposal["pre_commit_mutation_id"] = pre_commit_id
             proposal["updated_at"] = now_iso
             return {
                 "idempotent_replay": False,
@@ -1493,6 +1495,8 @@ class InMemoryControlPlaneRepository:
             )
 
             self._proposals[prop_key]["status"] = "APPROVED_COMMITTED"
+            self._proposals[prop_key]["committed_mutation_id"] = readback_id
+            self._proposals[prop_key]["pre_commit_mutation_id"] = pre_commit_id
             self._proposals[prop_key]["updated_at"] = now_iso
             return {
                 "idempotent_replay": False,
@@ -2237,7 +2241,28 @@ class PostgresControlPlaneRepository:
                     f"SELECT {', '.join(_PROPOSAL_COLUMNS)} FROM proposals{where_sql} ORDER BY proposal_id ASC",
                     tuple(params),
                 )
-                return [self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, r)) for r in cur.fetchall()]
+                proposals = [self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, r)) for r in cur.fetchall()]
+                if proposals:
+                    cur.execute(
+                        """
+                        SELECT DISTINCT ON (proposal_id) proposal_id, mutation_id, parent_mutation_id
+                        FROM ledger_mutations
+                        WHERE proposal_id IS NOT NULL
+                          AND verify_status IN ('READBACK_PASSED', 'VERIFIED')
+                        ORDER BY proposal_id, created_at DESC
+                        """
+                    )
+                    committed_by_pid: dict[str, tuple[str, str | None]] = {
+                        str(r[0]): (str(r[1]), str(r[2]) if r[2] is not None else None)
+                        for r in cur.fetchall()
+                    }
+                    for prop in proposals:
+                        mut_pair = committed_by_pid.get(str(prop.get("proposal_id") or ""))
+                        if mut_pair is not None:
+                            prop["committed_mutation_id"] = mut_pair[0]
+                            if mut_pair[1] is not None:
+                                prop["pre_commit_mutation_id"] = mut_pair[1]
+                return proposals
         finally:
             conn.close()
 
@@ -2253,6 +2278,22 @@ class PostgresControlPlaneRepository:
                 if row is None:
                     raise NotFoundError(f"Proposal '{proposal_id}' not found in active store context")
                 proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, row))
+                cur.execute(
+                    """
+                    SELECT mutation_id, parent_mutation_id
+                    FROM ledger_mutations
+                    WHERE proposal_id = %s
+                      AND verify_status IN ('READBACK_PASSED', 'VERIFIED')
+                    ORDER BY created_at DESC
+                    LIMIT 1
+                    """,
+                    (proposal_id,),
+                )
+                mut_row = cur.fetchone()
+                if mut_row is not None:
+                    proposal["committed_mutation_id"] = str(mut_row[0])
+                    if mut_row[1] is not None:
+                        proposal["pre_commit_mutation_id"] = str(mut_row[1])
                 cur.execute(
                     f"SELECT {', '.join(_NOTE_COLUMNS)} FROM proposal_review_notes WHERE proposal_id = %s ORDER BY created_at ASC",
                     (proposal_id,),
@@ -2324,6 +2365,9 @@ class PostgresControlPlaneRepository:
                             (proposal_id,),
                         )
                         reverify_row = cur.fetchone()
+                        proposal["committed_mutation_id"] = str(existing["mutation_id"])
+                        if pre_dict is not None:
+                            proposal["pre_commit_mutation_id"] = str(pre_dict["mutation_id"])
                         return {
                             "idempotent_replay": True,
                             "proposal": proposal,
@@ -2476,6 +2520,8 @@ class PostgresControlPlaneRepository:
                     (proposal_id,),
                 )
                 updated_proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone()))
+                updated_proposal["committed_mutation_id"] = str(readback_dict["mutation_id"])
+                updated_proposal["pre_commit_mutation_id"] = str(pre_commit_dict["mutation_id"])
 
                 return {
                     "idempotent_replay": False,
@@ -2811,14 +2857,19 @@ class PostgresControlPlaneRepository:
                             (existing_pid,),
                         )
                         reverify_row = cur.fetchone()
+                        replayed_prop = (
+                            self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, prop_row))
+                            if prop_row is not None
+                            else None
+                        )
+                        if replayed_prop is not None:
+                            replayed_prop["committed_mutation_id"] = str(existing["mutation_id"])
+                            if pre_dict is not None:
+                                replayed_prop["pre_commit_mutation_id"] = str(pre_dict["mutation_id"])
                         return {
                             "idempotent_replay": True,
                             "action_type": normalized_action,
-                            "proposal": (
-                                self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, prop_row))
-                                if prop_row is not None
-                                else None
-                            ),
+                            "proposal": replayed_prop,
                             "pre_commit_mutation": pre_dict,
                             "mutation": existing,
                             "delay_reverify_waitpoint": (
@@ -2994,6 +3045,8 @@ class PostgresControlPlaneRepository:
                     (pid,),
                 )
                 updated_proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone()))
+                updated_proposal["committed_mutation_id"] = str(readback_dict["mutation_id"])
+                updated_proposal["pre_commit_mutation_id"] = str(pre_commit_dict["mutation_id"])
 
                 return {
                     "idempotent_replay": False,

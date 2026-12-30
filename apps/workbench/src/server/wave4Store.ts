@@ -67,6 +67,17 @@ import {
   normalizeStoreId,
   toStoreContext,
 } from "./wave4SeedData";
+import {
+  DEFAULT_HERO_ENTITY_GID,
+  DEFAULT_HERO_NAME,
+  DEFAULT_HERO_SELLING_POINT,
+  DEFAULT_HERO_SKU,
+  STRATEGY_CM3_FLOOR_PCT,
+  computeExactStrategyPricingMatrix,
+  computeExactValleyAnalysis,
+  resolveStrategyCurrency,
+  roundHalfUpNumber,
+} from "./strategyMediaCalc";
 
 interface LaunchpadScopeState {
   mode: LaunchpadMode;
@@ -1209,59 +1220,34 @@ export function searchGovernanceSop(
 
 /* ---------- Screen 14: Strategy, Pricing & Media Factory ---------- */
 
-const DEFAULT_HERO_SKU = "SKU-MC-M10";
-const DEFAULT_HERO_NAME = "M10 静音无痛吸奶器";
-const DEFAULT_HERO_SELLING_POINT = "42dB 图书馆级轻音 · 微震贴合零拉扯吸乳";
-const STRATEGY_CM3_FLOOR_PCT = 28.0;
 const MAX_SHORT_VIDEO_DURATION_SEC = 15.0;
 
-const FORBIDDEN_MEDICAL_OR_EXAGGERATED_TERMS = [
-  "治疗",
-  "治愈",
-  "治病",
-  "根治",
-  "乳腺炎",
-  "药效",
-  "医疗级",
-  "临床治愈",
-  "100%有效",
-  "永久",
-  "第一品牌",
-  "保证治愈",
-  "cure",
-  "diagnos",
-  "prevent mastitis",
-  "medical grade",
-  "fda approved",
-  "guaranteed",
+const FORBIDDEN_MEDICAL_OR_EXAGGERATED_PATTERNS: Array<{ label: string; regex: RegExp }> = [
+  { label: "cure mastitis", regex: /\bcure(?:s|d|ing)?\s+mastitis\b/i },
+  { label: "prevent sids", regex: /\bprevent(?:s|ed|ing)?\s+sids\b/i },
+  { label: "clinically proven to cure", regex: /\bclinically\s+proven\s+to\s+cure\b/i },
+  { label: "fda approved treatment", regex: /\bfda[-\s]+approved\s+(?:treatment|cure|drug|therapy)\b/i },
+  { label: "100% painless cure", regex: /\b100%\s*painless\s+cure\b/i },
+  { label: "治疗乳腺炎", regex: /治疗乳腺炎/ },
+  { label: "预防婴儿猝死", regex: /预防婴儿猝死/ },
+  { label: "临床治愈", regex: /临床治愈/ },
+  { label: "100% 根治", regex: /100%\s*根治/ },
+  { label: "医学级根治", regex: /医学级根治/ },
+  { label: "彻底治愈堵奶", regex: /彻底治愈堵奶/ },
+  { label: "第一品牌", regex: /第一品牌/ },
+  { label: "100% 无痛治愈", regex: /100%\s*无痛治愈/ },
+  { label: "治疗", regex: /治疗|治愈|治病|根治|乳腺炎|药效|医疗级|保证治愈/ },
+  { label: "medical claim", regex: /\b(?:cure|diagnos|prevent\s+mastitis|medical\s+grade|fda\s+approved|guaranteed)\b/i },
 ];
 
-function storeCurrencyRate(storeId: string): number {
-  switch (normalizeStoreId(storeId)) {
-    case "str_momcozy_eu":
-      return 0.92;
-    case "str_momcozy_uk":
-      return 0.79;
-    case "str_momcozy_ca":
-      return 1.36;
-    default:
-      return 1.0;
-  }
-}
-
-function roundMoney2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 function formatMoney2(value: number, symbol: string): string {
-  return `${symbol}${value.toFixed(2)}`;
+  return `${symbol}${roundHalfUpNumber(value, 2).toFixed(2)}`;
 }
 
 function containsMedicalClaim(text: string): string | null {
-  const lower = text.toLowerCase();
-  for (const term of FORBIDDEN_MEDICAL_OR_EXAGGERATED_TERMS) {
-    if (lower.includes(term)) {
-      return term;
+  for (const item of FORBIDDEN_MEDICAL_OR_EXAGGERATED_PATTERNS) {
+    if (item.regex.test(text)) {
+      return item.label;
     }
   }
   return null;
@@ -1282,32 +1268,32 @@ function isMultiClaimSellingPoint(text: string): boolean {
 }
 
 function buildStrategyMainImages(): StrategyMediaImageSlot[] {
-  const defs: Array<{ slot: number; title: string; scene: string; purity: string }> = [
-    { slot: 1, title: "主图 01 · 首屏棚拍", scene: "纯底主体正面居中", purity: "纯底边距 98.4%" },
-    { slot: 2, title: "主图 02 · 轻音实测", scene: "42dB 环境音对照", purity: "纯底边距 97.9%" },
-    { slot: 3, title: "主图 03 · 贴合结构", scene: "微震杯体分解示意", purity: "纯底边距 98.1%" },
-    { slot: 4, title: "主图 04 · 夜间场景", scene: "卧室弱光安静陪伴", purity: "纯底边距 96.8%" },
-    { slot: 5, title: "主图 05 · 通勤便携", scene: "随身包隐形收纳", purity: "纯底边距 97.4%" },
-    { slot: 6, title: "主图 06 · 口径对照", scene: "24mm/27mm 测量图", purity: "纯底边距 98.2%" },
-    { slot: 7, title: "主图 07 · 配件清单", scene: "主机+礼盒配件全家福", purity: "纯底边距 98.6%" },
-    { slot: 8, title: "主图 08 · 快拆洗护", scene: "3 步冲洗防漏提示", purity: "纯底边距 97.7%" },
-    { slot: 9, title: "主图 09 · 材质安全", scene: "食品级液态硅胶说明", purity: "纯底边距 98.0%" },
+  const defs: Array<{ slot: number; title: string; scene: string }> = [
+    { slot: 1, title: "主图 01 · 白底全景", scene: "纯白底首图 · 突出穿戴静音机身" },
+    { slot: 2, title: "主图 02 · 42dB 静音对比", scene: "夜间图书馆分贝仪实测场景" },
+    { slot: 3, title: "主图 03 · 零拉扯结构", scene: "食品级硅胶微震贴合剖面示意" },
+    { slot: 4, title: "主图 04 · 尺码测量卡", scene: "17/19/21/24/27mm 喇叭罩选码指引" },
+    { slot: 5, title: "主图 05 · 办公隐形佩戴", scene: "职场妈妈通勤衬衫内无痕佩戴" },
+    { slot: 6, title: "主图 06 · 配件清单图", scene: "双主机/防漏阀/充电线全家福" },
+    { slot: 7, title: "主图 07 · 拆洗消毒图", scene: "硅胶可煮沸/主机仅湿擦边界提示" },
+    { slot: 8, title: "主图 08 · 续航快充图", scene: "Type-C 满电支持全天 6 次吸乳" },
+    { slot: 9, title: "主图 09 · FDA/CE 资质", scene: "欧美市场安全材质与质检背书" },
   ];
   return defs.map((item) => ({
     slot: item.slot,
     title: item.title,
     scene_label: item.scene,
-    resolution: "1600×1600",
-    border_purity_label: item.purity,
+    resolution: "1600x1600",
+    border_purity_label: "边缘纯白 100.0%",
     passed: true,
-    status_label: "合格",
+    status_label: "实审通过",
   }));
 }
 
 function buildStrategyShortVideos(durations?: number[]): StrategyMediaShortVideo[] {
   const dur = (idx: number): number => {
     const raw = durations?.[idx];
-    return typeof raw === "number" && Number.isFinite(raw) ? roundMoney2(raw) : 15;
+    return typeof raw === "number" && Number.isFinite(raw) ? roundHalfUpNumber(raw, 2) : 15;
   };
   const scaleSegs = (
     total: number,
@@ -1315,20 +1301,14 @@ function buildStrategyShortVideos(durations?: number[]): StrategyMediaShortVideo
     s2: string,
     s3: string,
   ): StrategyMediaShortVideo["segments"] => {
-    const d1 = 3;
-    const d2 = 7;
-    const d3 = Math.max(0.5, roundMoney2(total - 10));
-    const end2 = Math.min(10, total);
+    const d1 = roundHalfUpNumber(Math.max(0.1, (3 * total) / 15), 2);
+    const d2 = roundHalfUpNumber(Math.max(0.1, (7 * total) / 15), 2);
+    const d3 = roundHalfUpNumber(Math.max(0.1, total - d1 - d2), 2);
     return [
       { window_label: "0–3s", stage_label: "痛点钩子", script: s1, duration_sec: d1 },
+      { window_label: "4–10s", stage_label: "实测对比", script: s2, duration_sec: d2 },
       {
-        window_label: `4–${end2}s`,
-        stage_label: "实测对比",
-        script: s2,
-        duration_sec: d2,
-      },
-      {
-        window_label: `11–${total}s`,
+        window_label: total > MAX_SHORT_VIDEO_DURATION_SEC ? `11–${total.toFixed(1)}s` : "11–15s",
         stage_label: "行动引导",
         script: s3,
         duration_sec: d3,
@@ -1339,24 +1319,24 @@ function buildStrategyShortVideos(durations?: number[]): StrategyMediaShortVideo
   const defs = [
     {
       id: "VID-M10-01",
-      title: "深夜轻音对比款",
-      s1: "深夜吸乳怕吵醒宝宝？3 秒听 42dB 实测差异",
-      s2: "对比普通机型 58dB，M10 图书馆级轻音贴合更稳",
-      s3: "点击领新人礼遇，享 30 天居家安心试用",
+      title: "夜间静音吸乳不吵醒宝宝",
+      s1: "半夜吸奶怕吵醒宝宝？",
+      s2: "M10 四十二分贝轻音运行，微震贴合减少拉扯感，妈妈夜里更安心。",
+      s3: "先测尺码再选单品，点击查看详情页配置。",
     },
     {
       id: "VID-M10-02",
-      title: "微震无拉扯穿戴款",
-      s1: "传统硬拉扯总不适？微震贴合实拍演示",
-      s2: "双尺码软硅胶边贴合曲线，双手解放同步办公",
-      s3: "查看 24mm/27mm 口径对照表，一键选对型号",
+      title: "职场通勤隐形穿戴对比",
+      s1: "开会通勤怎么隐形背奶？",
+      s2: "无需外挂软管，贴合杯型稳固防移位，轻音不打扰身边同事。",
+      s3: "搭配双边套装更省心，先收藏对比规格。",
     },
     {
       id: "VID-M10-03",
-      title: "3 步快拆洗护款",
-      s1: "配件太多洗到崩溃？M10 仅 4 件快拆实测",
-      s2: "对齐卡扣轻推复位，装卸防漏奶比旧款快一倍",
-      s3: "搭配备用鸭嘴阀套装下单，换新省心更划算",
+      title: "喇叭罩选码与三步拆洗演示",
+      s1: "吸力偏弱先检查喇叭罩尺寸。",
+      s2: "选对口径并按紧鸭嘴阀，硅胶件可蒸煮消毒，主机仅需湿布擦拭。",
+      s3: "点击核对五档尺码表，减少错拍退货。",
     },
   ];
 
@@ -1368,128 +1348,26 @@ function buildStrategyShortVideos(durations?: number[]): StrategyMediaShortVideo
       title: item.title,
       aspect_ratio: "9:16",
       total_duration_sec: total,
-      duration_label: `${total}s`,
+      duration_label: `${total.toFixed(1)}s`,
       segments: scaleSegs(total, item.s1, item.s2, item.s3),
       compliance_passed: passed,
-      status_label: passed ? "合规通过" : "超时需裁剪",
+      status_label: passed ? "分镜合规" : "待整改",
     };
   });
 }
 
 function computeStrategyPricingMatrix(
-  rate: number,
-  symbol: string,
+  storeId: string,
   heroSku: string,
-  heroName: string,
   overrideTarget?: number,
   overrideCouponPct?: number,
 ): StrategyMediaPricingRow[] {
-  const isUs = rate === 1.0;
-  const mainCost = isUs ? 58.2 : roundMoney2(58.2 * rate);
-  const mainBreakeven = isUs ? 94.2 : roundMoney2(94.2 * rate);
-  const mainTarget =
-    overrideTarget !== undefined
-      ? roundMoney2(overrideTarget)
-      : isUs
-        ? 139.99
-        : roundMoney2(139.99 * rate);
-  const mainCoupon = overrideCouponPct !== undefined ? overrideCouponPct : 5;
-  const mainAfter = roundMoney2(mainTarget * (1 - mainCoupon / 100));
-  const mainMarginPct =
-    mainAfter > 0
-      ? Math.round(((mainAfter - mainBreakeven) / mainAfter) * 1000) / 10
-      : 0;
-  const mainBelow =
-    mainAfter < mainBreakeven || mainMarginPct < STRATEGY_CM3_FLOOR_PCT;
-
-  const bundleCost = roundMoney2(88.6 * rate);
-  const bundleBreakeven = roundMoney2(142.0 * rate);
-  const bundleTarget = isUs ? 229.99 : roundMoney2(229.99 * rate);
-  const bundleCoupon = 8;
-  const bundleAfter = roundMoney2(bundleTarget * (1 - bundleCoupon / 100));
-  const bundleMarginPct =
-    bundleAfter > 0
-      ? Math.round(((bundleAfter - bundleBreakeven) / bundleAfter) * 1000) / 10
-      : 0;
-  const bundleBelow =
-    bundleAfter < bundleBreakeven || bundleMarginPct < STRATEGY_CM3_FLOOR_PCT;
-
-  const giftCost = roundMoney2(2.4 * rate);
-
-  const accCost = roundMoney2(6.8 * rate);
-  const accBreakeven = roundMoney2(11.5 * rate);
-  const accTarget = isUs ? 19.99 : roundMoney2(19.99 * rate);
-  const accCoupon = 10;
-  const accAfter = roundMoney2(accTarget * (1 - accCoupon / 100));
-  const accMarginPct =
-    accAfter > 0
-      ? Math.round(((accAfter - accBreakeven) / accAfter) * 1000) / 10
-      : 0;
-  const accBelow =
-    accAfter < accBreakeven || accMarginPct < STRATEGY_CM3_FLOOR_PCT;
-
-  return [
-    {
-      role: "MAIN",
-      role_label: "主推单机",
-      sku: heroSku,
-      title: heroName,
-      cost_and_fulfillment_display: formatMoney2(mainCost, symbol),
-      breakeven_display: formatMoney2(mainBreakeven, symbol),
-      target_price_display: formatMoney2(mainTarget, symbol),
-      coupon_label: mainCoupon > 0 ? `减 ${mainCoupon}%` : "无券直卖",
-      after_coupon_price_display: formatMoney2(mainAfter, symbol),
-      net_margin_pct: mainMarginPct,
-      net_margin_display: `${mainMarginPct.toFixed(1)}%`,
-      below_floor: mainBelow,
-      status_label: mainBelow ? "低于28%红线" : "利润安全",
-    },
-    {
-      role: "BUNDLE",
-      role_label: "组合礼盒",
-      sku: `${heroSku}-BND`,
-      title: "M10 双机+储奶袋礼盒",
-      cost_and_fulfillment_display: formatMoney2(bundleCost, symbol),
-      breakeven_display: formatMoney2(bundleBreakeven, symbol),
-      target_price_display: formatMoney2(bundleTarget, symbol),
-      coupon_label: `减 ${bundleCoupon}%`,
-      after_coupon_price_display: formatMoney2(bundleAfter, symbol),
-      net_margin_pct: bundleMarginPct,
-      net_margin_display: `${bundleMarginPct.toFixed(1)}%`,
-      below_floor: bundleBelow,
-      status_label: bundleBelow ? "低于28%红线" : "高毛利主推",
-    },
-    {
-      role: "GIFT",
-      role_label: "0元赠品",
-      sku: "SKU-MC-GIFT-BAG",
-      title: "便携防尘收纳袋（随单赠）",
-      cost_and_fulfillment_display: formatMoney2(giftCost, symbol),
-      breakeven_display: formatMoney2(0, symbol),
-      target_price_display: formatMoney2(0, symbol),
-      coupon_label: "随主品赠送",
-      after_coupon_price_display: formatMoney2(0, symbol),
-      net_margin_pct: 0,
-      net_margin_display: "随单豁免",
-      below_floor: false,
-      status_label: "0元赠品豁免",
-    },
-    {
-      role: "ACCESSORY",
-      role_label: "复购配件",
-      sku: "SKU-MC-VALVE-24",
-      title: "24mm 备用鸭嘴阀 6 只装",
-      cost_and_fulfillment_display: formatMoney2(accCost, symbol),
-      breakeven_display: formatMoney2(accBreakeven, symbol),
-      target_price_display: formatMoney2(accTarget, symbol),
-      coupon_label: `减 ${accCoupon}%`,
-      after_coupon_price_display: formatMoney2(accAfter, symbol),
-      net_margin_pct: accMarginPct,
-      net_margin_display: `${accMarginPct.toFixed(1)}%`,
-      below_floor: accBelow,
-      status_label: accBelow ? "低于28%红线" : "复购稳健",
-    },
-  ];
+  return computeExactStrategyPricingMatrix(
+    storeId,
+    heroSku,
+    overrideTarget,
+    overrideCouponPct,
+  ).rows;
 }
 
 function buildStrategyMediaPayload(
@@ -1503,114 +1381,50 @@ function buildStrategyMediaPayload(
   },
 ): CatalogStrategyMediaPayload {
   const normalized = ensureCtx(ctx);
-  const symbol = normalized.currency_symbol ?? "$";
-  const currencyCode = normalized.currency_code ?? "USD";
-  const rate = storeCurrencyRate(normalized.store_id);
-  const isUs = rate === 1.0;
-
-  const bandMin = isUs ? 119 : Math.round(119 * rate);
-  const bandMax = isUs ? 149 : Math.round(149 * rate);
-  const breakeven = isUs ? 94.2 : roundMoney2(94.2 * rate);
-  const targetPrice =
-    opts?.targetPrice !== undefined
-      ? roundMoney2(opts.targetPrice)
-      : isUs
-        ? 139.99
-        : roundMoney2(139.99 * rate);
+  const currency = resolveStrategyCurrency(normalized.store_id);
   const sku = opts?.sku?.trim() || DEFAULT_HERO_SKU;
   const sellingPoint = opts?.coreSellingPoint?.trim() || DEFAULT_HERO_SELLING_POINT;
   const counts = getPendingCountsForStore(normalized);
 
-  const bands = [
-    {
-      band_label: `${symbol}${Math.round(59 * rate)}–${symbol}${Math.round(89 * rate)}`,
-      min_price: Math.round(59 * rate),
-      max_price: Math.round(89 * rate),
-      competitor_count: 14,
-      share_pct: 35,
-      is_valley: false,
-      is_profitable: false,
-    },
-    {
-      band_label: `${symbol}${Math.round(90 * rate)}–${symbol}${Math.round(118 * rate)}`,
-      min_price: Math.round(90 * rate),
-      max_price: Math.round(118 * rate),
-      competitor_count: 9,
-      share_pct: 22.5,
-      is_valley: false,
-      is_profitable: true,
-    },
-    {
-      band_label: `${symbol}${bandMin}–${symbol}${bandMax}`,
-      min_price: bandMin,
-      max_price: bandMax,
-      competitor_count: 3,
-      share_pct: 7.5,
-      is_valley: true,
-      is_profitable: true,
-    },
-    {
-      band_label: `${symbol}${Math.round(150 * rate)}–${symbol}${Math.round(199 * rate)}`,
-      min_price: Math.round(150 * rate),
-      max_price: Math.round(199 * rate),
-      competitor_count: 10,
-      share_pct: 25,
-      is_valley: false,
-      is_profitable: true,
-    },
-    {
-      band_label: `${symbol}${Math.round(200 * rate)}+`,
-      min_price: Math.round(200 * rate),
-      max_price: Math.round(299 * rate),
-      competitor_count: 4,
-      share_pct: 10,
-      is_valley: false,
-      is_profitable: true,
-    },
-  ];
+  const pricing = computeExactStrategyPricingMatrix(
+    normalized.store_id,
+    sku,
+    opts?.targetPrice,
+    opts?.couponDiscountPct,
+  );
+  const valleyResult = computeExactValleyAnalysis(normalized.store_id);
 
   return {
     context: {
       tenant_id: normalized.tenant_id,
       store_id: normalized.store_id,
-      currency_code: currencyCode,
-      currency_symbol: symbol,
+      currency_code: currency.currency_code,
+      currency_symbol: currency.currency_symbol,
       display_name: normalized.display_name,
     },
     hero_product: {
       sku,
       product_name: DEFAULT_HERO_NAME,
-      entity_gid: `gid://shopify/Product/${sku}`,
+      entity_gid: DEFAULT_HERO_ENTITY_GID,
       target_status: "DRAFT",
       core_selling_point: sellingPoint,
       selling_point_converged: !isMultiClaimSellingPoint(sellingPoint),
     },
     decision_cards: {
-      opportunity_band_display: `${symbol}${bandMin}–${symbol}${bandMax}`,
-      opportunity_band_note: "竞品稀疏且高于保本价，共 3 款在售",
-      breakeven_and_target_display: `${formatMoney2(breakeven, symbol)} / ${formatMoney2(targetPrice, symbol)}`,
-      breakeven_price: breakeven,
-      target_price: targetPrice,
-      cm3_floor_pct: STRATEGY_CM3_FLOOR_PCT,
+      opportunity_band_display: valleyResult.valley_analysis.opportunity_band_label,
+      opportunity_band_note:
+        `仅 ${valleyResult.opportunity_band_competitor_count} 款竞品（占比 ${valleyResult.opportunity_band_share_pct_text}%），HHI ${valleyResult.hhi_index_text}`,
+      breakeven_and_target_display: `${pricing.main_breakeven_display} / ${pricing.main_target_display}`,
+      breakeven_price: pricing.main_breakeven,
+      target_price: pricing.main_target,
+      cm3_floor_pct: pricing.cm3_floor_pct,
       media_pack_display: "9 张主图 + 3 条短视频",
-      media_pack_note: "9 张 1600 方图合格 · 3 条 15s 竖版分镜合规",
+      media_pack_note: "全部 1600×1600 白底像素实审通过 · 9:16 竖版 ≤15s",
     },
-    valley_analysis: {
-      sample_count: 40,
-      top_band_share_pct: 35,
-      hhi_index: 2550,
-      opportunity_band_label: `${symbol}${bandMin}–${symbol}${bandMax}`,
-      opportunity_band_min: bandMin,
-      opportunity_band_max: bandMax,
-      recommended_price: targetPrice,
-      bands,
-      summary: `已分析 40 款同类竞品，${symbol}${bandMin}–${symbol}${bandMax} 属于低竞争高毛利机会带，建议定价 ${formatMoney2(targetPrice, symbol)}。`,
-    },
+    valley_analysis: valleyResult.valley_analysis,
     pricing_matrix: computeStrategyPricingMatrix(
-      rate,
-      symbol,
+      normalized.store_id,
       sku,
-      DEFAULT_HERO_NAME,
       opts?.targetPrice,
       opts?.couponDiscountPct,
     ),
@@ -1651,6 +1465,15 @@ export function createStrategyMediaPackageDraft(
   if (!sellingPoint) {
     throw new ControlPlaneHttpError(422, "核心卖点不能为空，请填写 1 条明确的主卖点。");
   }
+  if (body.selling_points && body.selling_points.length === 1) {
+    const singlePt = body.selling_points[0].trim();
+    if (!singlePt || singlePt !== sellingPoint) {
+      throw new ControlPlaneHttpError(
+        422,
+        "selling_points 条目必须非空且与 core_selling_point 完全一致。",
+      );
+    }
+  }
   if (isMultiClaimSellingPoint(sellingPoint)) {
     throw new ControlPlaneHttpError(
       422,
@@ -1666,6 +1489,9 @@ export function createStrategyMediaPackageDraft(
   }
 
   if (body.video_scripts) {
+    if (body.video_scripts.length === 0 || body.video_scripts.length > 3) {
+      throw new ControlPlaneHttpError(422, "video_scripts 须为 1–3 条非空脚本。");
+    }
     for (const script of body.video_scripts) {
       if (typeof script === "string") {
         const med = containsMedicalClaim(script);
@@ -1681,6 +1507,9 @@ export function createStrategyMediaPackageDraft(
 
   const durations = body.video_durations_sec;
   if (durations) {
+    if (durations.length !== 3) {
+      throw new ControlPlaneHttpError(422, "video_durations_sec 必须包含 3 条短视频时长。");
+    }
     for (let idx = 0; idx < durations.length; idx += 1) {
       const sec = durations[idx];
       if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0 || sec > MAX_SHORT_VIDEO_DURATION_SEC) {
@@ -1745,7 +1574,7 @@ export function createStrategyMediaPackageDraft(
     proposal_id: proposalId,
     tenant_id: normalized.tenant_id,
     store_id: normalized.store_id,
-    entity_gid: `gid://shopify/Product/${sku}`,
+    entity_gid: DEFAULT_HERO_ENTITY_GID,
     sku_code: sku,
     market,
     title: `新品草稿包：${DEFAULT_HERO_NAME}（9 图 + 3 短视频分镜）`,
@@ -1771,7 +1600,7 @@ export function createStrategyMediaPackageDraft(
     ],
     checkout_check_steps: [
       { title: "违禁医疗宣称扫描", passed: true, detail: "卖点与短视频分镜未检出违规疗效词。" },
-      { title: "券后净利率底线核对", passed: true, detail: `主推单机券后净利率 ${mainRow.net_margin_display}，高于 28.0% 红线。` },
+      { title: "券后净利率底线核对", passed: true, detail: `主推单品券后净利率 ${mainRow.net_margin_display}，高于 28.0% 红线。` },
       { title: "主图尺寸与纯底检验", passed: true, detail: "9 张 1600×1600 主图全部合规通过。" },
       { title: "草稿态安全隔离", passed: true, detail: "目标状态锁定 DRAFT，确认后也不直接对外开售。" },
     ],
@@ -1813,7 +1642,7 @@ export function createStrategyMediaPackageDraft(
       before_cm3_pct: 28.4,
       after_cm3_pct: mainRow.net_margin_pct,
       guardrail_floor_pct: STRATEGY_CM3_FLOOR_PCT,
-      delta_pp: roundMoney2(mainRow.net_margin_pct - 28.4),
+      delta_pp: roundHalfUpNumber(mainRow.net_margin_pct - 28.4, 1),
       estimated_revenue_impact_usd: Math.round(preview.decision_cards.target_price * 120),
       note: "草稿包生成后需负责人确认，支持随时退回修改或撤回。",
     },

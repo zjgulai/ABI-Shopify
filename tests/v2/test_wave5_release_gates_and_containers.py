@@ -55,7 +55,7 @@ EXPECTED_NETWORKS = ("edge_net", "internal_net", "egress_net")
 RUNTIME_ROLE = "abi_app_runtime"
 DB_NAME = "abi_w5_mig_test"
 
-EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git"}
+EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git", ".venv", ".venv-v2", "venv"}
 TEXT_SUFFIXES = {
     ".ts",
     ".tsx",
@@ -650,7 +650,7 @@ class TestWave5DualEndpoint4ModeAndCompliance(unittest.TestCase):
         pem_files = [
             str(p.relative_to(REPO_ROOT))
             for p in REPO_ROOT.rglob("*.pem")
-            if ".git" not in p.parts and "node_modules" not in p.parts
+            if not any(part in EXCLUDED_DIRS for part in p.parts)
         ]
         self.assertEqual(pem_files, [], f"PEM files forbidden in repository: {pem_files}")
 

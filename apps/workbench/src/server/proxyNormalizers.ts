@@ -78,6 +78,7 @@ import {
   formatMoney,
   toStoreContext,
 } from "./wave4SeedData";
+import { roundHalfUpNumber } from "./strategyMediaCalc";
 
 type Obj = Record<string, unknown>;
 
@@ -1483,6 +1484,20 @@ function toSkuPricingRole(raw: unknown): SkuPricingRole {
   return "MAIN";
 }
 
+function mapVideoPhaseLabel(phase: unknown, segIdx: number): string {
+  const normalized = asStr(phase).trim().toLowerCase();
+  if (normalized === "hook") {
+    return "痛点钩子";
+  }
+  if (normalized === "comparison") {
+    return "实测对比";
+  }
+  if (normalized === "cta") {
+    return "行动引导";
+  }
+  return segIdx === 0 ? "痛点钩子" : segIdx === 1 ? "实测对比" : "行动引导";
+}
+
 export function normalizeStrategyMediaPayload(
   raw: unknown,
   fallbackCtx: StoreIsolationContext,
@@ -1501,14 +1516,14 @@ export function normalizeStrategyMediaPayload(
     asArr(valleyObj.bands).length > 0 ? asArr(valleyObj.bands) : asArr(valleyObj.price_bands);
   const bands: StrategyMediaPriceBand[] = rawBands.map((entry) => {
     const b = asObj(entry);
-    const minP = asNum(b.min_price ?? b.lower_bound, 0);
-    const maxP = asNum(b.max_price ?? b.upper_bound, minP);
+    const minP = roundHalfUpNumber(asNum(b.min_price ?? b.lower_bound ?? b.low, 0), 2);
+    const maxP = roundHalfUpNumber(asNum(b.max_price ?? b.upper_bound ?? b.high, minP), 2);
     return {
       band_label: asStr(b.band_label ?? b.label, `${symbol}${minP}–${symbol}${maxP}`),
       min_price: minP,
       max_price: maxP,
       competitor_count: asNum(b.competitor_count ?? b.count, 0),
-      share_pct: asNum(b.share_pct, 0),
+      share_pct: roundHalfUpNumber(asNum(b.share_pct, 0), 1),
       is_valley: asBool(b.is_valley, false),
       is_profitable: asBool(b.is_profitable, true),
     };
@@ -1517,50 +1532,50 @@ export function normalizeStrategyMediaPayload(
   const pricingMatrix: StrategyMediaPricingRow[] = asArr(obj.pricing_matrix).map((entry) => {
     const r = asObj(entry);
     const role = toSkuPricingRole(r.role);
-    const netPct = asNum(r.net_margin_pct ?? r.after_coupon_cm3_pct, 0);
+    const netPct = roundHalfUpNumber(asNum(r.net_margin_pct ?? r.after_coupon_cm3_pct, 0), 1);
     const belowFloor = asBool(r.below_floor ?? r.below_cm3_floor, false);
     const roleLabelFallback =
       role === "BUNDLE"
-        ? "组合礼盒"
+        ? "双边套装"
         : role === "GIFT"
-          ? "0元赠品"
+          ? "随单赠品"
           : role === "ACCESSORY"
-            ? "复购配件"
-            : "主推单机";
+            ? "高毛利配件"
+            : "主推单品";
     return {
       role,
       role_label: asStr(r.role_label, roleLabelFallback),
       sku: asStr(r.sku, "SKU-MC-M10"),
-      title: asStr(r.title, "M10 静音无痛吸奶器"),
+      title: asStr(r.title, "M10 静音无痛吸奶器（单机）"),
       cost_and_fulfillment_display: asStr(
         r.cost_and_fulfillment_display,
-        `${symbol}${asNum(r.cost_and_fulfillment, 0).toFixed(2)}`,
+        `${symbol}${roundHalfUpNumber(asNum(r.cost_and_fulfillment, 0), 2).toFixed(2)}`,
       ),
       breakeven_display: asStr(
         r.breakeven_display,
-        `${symbol}${asNum(r.breakeven_price, 0).toFixed(2)}`,
+        `${symbol}${roundHalfUpNumber(asNum(r.breakeven_price, 0), 2).toFixed(2)}`,
       ),
       target_price_display: asStr(
         r.target_price_display,
-        `${symbol}${asNum(r.target_price, 0).toFixed(2)}`,
+        `${symbol}${roundHalfUpNumber(asNum(r.target_price, 0), 2).toFixed(2)}`,
       ),
       coupon_label: asStr(
         r.coupon_label,
-        role === "GIFT" ? "随主品赠送" : `减 ${asNum(r.coupon_discount_pct, 0)}%`,
+        role === "GIFT" ? "0%（赠品）" : `${roundHalfUpNumber(asNum(r.coupon_discount_pct, 0), 1).toFixed(1)}% 券`,
       ),
       after_coupon_price_display: asStr(
         r.after_coupon_price_display,
-        `${symbol}${asNum(r.after_coupon_price, 0).toFixed(2)}`,
+        `${symbol}${roundHalfUpNumber(asNum(r.after_coupon_price, 0), 2).toFixed(2)}`,
       ),
       net_margin_pct: netPct,
       net_margin_display: asStr(
         r.net_margin_display,
-        role === "GIFT" ? "随单豁免" : `${netPct.toFixed(1)}%`,
+        role === "GIFT" ? "赠品免检" : `${netPct.toFixed(1)}%`,
       ),
       below_floor: belowFloor,
       status_label: asStr(
         r.status_label,
-        role === "GIFT" ? "0元赠品豁免" : belowFloor ? "低于28%红线" : "利润安全",
+        role === "GIFT" ? "赠品免检（#R-042）" : belowFloor ? "低于 28.0% 底线" : "毛利健康",
       ),
     };
   });
@@ -1572,10 +1587,10 @@ export function normalizeStrategyMediaPayload(
       slot: asNum(img.slot, idx + 1),
       title: asStr(img.title, `主图 ${String(idx + 1).padStart(2, "0")}`),
       scene_label: asStr(img.scene_label, "商品场景图"),
-      resolution: asStr(img.resolution, "1600×1600"),
-      border_purity_label: asStr(img.border_purity_label, "纯底边距 98.0%"),
+      resolution: asStr(img.resolution, "1600x1600"),
+      border_purity_label: asStr(img.border_purity_label, "边缘纯白 100.0%"),
       passed,
-      status_label: asStr(img.status_label, passed ? "合格" : "待优化"),
+      status_label: asStr(img.status_label, passed ? "实审通过" : "待优化"),
     };
   });
 
@@ -1588,13 +1603,17 @@ export function normalizeStrategyMediaPayload(
       const startSec = asNum(s.start_sec, segIdx === 0 ? 0 : segIdx === 1 ? 4 : 11);
       const endSec = asNum(s.end_sec, segIdx === 0 ? 3 : segIdx === 1 ? 10 : totalSec);
       const dur = asNum(s.duration_sec, Math.max(0.5, endSec - startSec + (segIdx === 0 ? 0 : 1)));
+      const stageLabelRaw = asStr(s.stage_label ?? s.stage ?? s.role, "").trim();
       return {
-        window_label: asStr(s.window_label ?? s.time_range, `${startSec}–${endSec}s`),
-        stage_label: asStr(
-          s.stage_label ?? s.stage ?? s.role,
-          segIdx === 0 ? "痛点钩子" : segIdx === 1 ? "实测对比" : "行动引导",
+        window_label: asStr(
+          s.window_label ?? s.time_range_label ?? s.time_range,
+          `${startSec}–${endSec}s`,
         ),
-        script: asStr(s.script ?? s.voiceover ?? s.narration ?? s.visual_direction, ""),
+        stage_label: stageLabelRaw || mapVideoPhaseLabel(s.phase, segIdx),
+        script: asStr(
+          s.script ?? s.voiceover_script ?? s.voiceover ?? s.narration ?? s.visual_direction,
+          "",
+        ),
         duration_sec: dur,
       };
     });
@@ -1603,16 +1622,17 @@ export function normalizeStrategyMediaPayload(
       title: asStr(v.title, `15s 竖版短视频 ${idx + 1}`),
       aspect_ratio: asStr(v.aspect_ratio, "9:16"),
       total_duration_sec: totalSec,
-      duration_label: asStr(v.duration_label, `${totalSec}s`),
+      duration_label: asStr(v.duration_label, `${totalSec.toFixed(1)}s`),
       segments,
       compliance_passed: passed,
-      status_label: asStr(v.status_label, passed ? "合规通过" : "待调整"),
+      status_label: asStr(v.status_label, passed ? "分镜合规" : "待整改"),
     };
   });
 
   const pendingCount = asNum(obj.pending_count, 0);
-  const breakeven = asNum(cardsObj.breakeven_price, 94.2);
-  const targetPrice = asNum(cardsObj.target_price, 139.99);
+  const breakeven = roundHalfUpNumber(asNum(cardsObj.breakeven_price, 94.2), 2);
+  const targetPrice = roundHalfUpNumber(asNum(cardsObj.target_price, 139.99), 2);
+  const summaryText = asStr(valleyObj.summary, "").trim() || asStr(valleyObj.rationale, "");
 
   return {
     context: {
@@ -1625,7 +1645,7 @@ export function normalizeStrategyMediaPayload(
     hero_product: {
       sku: asStr(heroObj.sku, "SKU-MC-M10"),
       product_name: asStr(heroObj.product_name, "M10 静音无痛吸奶器"),
-      entity_gid: asStr(heroObj.entity_gid, "gid://shopify/Product/SKU-MC-M10"),
+      entity_gid: asStr(heroObj.entity_gid, "gid://shopify/Product/8842091010"),
       target_status: "DRAFT",
       core_selling_point: asStr(
         heroObj.core_selling_point,
@@ -1642,23 +1662,29 @@ export function normalizeStrategyMediaPayload(
       ),
       breakeven_price: breakeven,
       target_price: targetPrice,
-      cm3_floor_pct: asNum(cardsObj.cm3_floor_pct, 28.0),
+      cm3_floor_pct: roundHalfUpNumber(asNum(cardsObj.cm3_floor_pct, 28.0), 1),
       media_pack_display: asStr(cardsObj.media_pack_display, "9 张主图 + 3 条短视频"),
-      media_pack_note: asStr(cardsObj.media_pack_note, "主图与 15s 竖版分镜已核验通过"),
+      media_pack_note: asStr(cardsObj.media_pack_note, "全部 1600×1600 白底像素实审通过 · 9:16 竖版 ≤15s"),
     },
     valley_analysis: {
-      sample_count: asNum(valleyObj.sample_count, 40),
-      top_band_share_pct: asNum(valleyObj.top_band_share_pct, 35),
-      hhi_index: asNum(valleyObj.hhi_index, 2550),
+      sample_count: asNum(valleyObj.sample_count, 20),
+      top_band_share_pct: roundHalfUpNumber(asNum(valleyObj.top_band_share_pct, 30.0), 1),
+      hhi_index: roundHalfUpNumber(asNum(valleyObj.hhi_index, 2450.0), 1),
       opportunity_band_label: asStr(
         valleyObj.opportunity_band_label ?? cardsObj.opportunity_band_display,
         `${symbol}119–${symbol}149`,
       ),
-      opportunity_band_min: asNum(valleyObj.opportunity_band_min, 119),
-      opportunity_band_max: asNum(valleyObj.opportunity_band_max, 149),
-      recommended_price: asNum(valleyObj.recommended_price, targetPrice),
+      opportunity_band_min: roundHalfUpNumber(
+        asNum(valleyObj.opportunity_band_min ?? valleyObj.opportunity_band_low, 119),
+        2,
+      ),
+      opportunity_band_max: roundHalfUpNumber(
+        asNum(valleyObj.opportunity_band_max ?? valleyObj.opportunity_band_high, 149),
+        2,
+      ),
+      recommended_price: roundHalfUpNumber(asNum(valleyObj.recommended_price, targetPrice), 2),
       bands,
-      summary: asStr(valleyObj.summary, ""),
+      summary: summaryText,
     },
     pricing_matrix: pricingMatrix,
     main_images: mainImages,

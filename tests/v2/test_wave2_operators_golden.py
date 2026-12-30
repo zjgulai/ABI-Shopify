@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import importlib
+import importlib.util
 import json
 import struct
 import sys
@@ -554,7 +555,8 @@ class TestWave2VisualThemeOpsGolden(unittest.TestCase):
         good_png = _encode_synthetic_png(1000, 1000, color_type=2, border_px=4, filter_type=1)
         good_out = audit_product_image({"image_bytes_b64": base64.b64encode(good_png).decode("ascii")})
         self.assertTrue(good_out.passed)
-        self.assertEqual(good_out.image_backend, "stdlib_png")
+        expected_backend = "pillow" if importlib.util.find_spec("PIL") is not None else "stdlib_png"
+        self.assertEqual(good_out.image_backend, expected_backend)
         self.assertEqual(good_out.border_white_ratio, 1.0)
         self.assertEqual(good_out.aspect_ratio, 1.0)
 

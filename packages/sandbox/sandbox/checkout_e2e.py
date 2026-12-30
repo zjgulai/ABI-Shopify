@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import sys
 import threading
 import time
 import urllib.request
@@ -387,6 +388,9 @@ class IsolatedMockStorefront:
                 if self.path == "/cart.js":
                     self._send_json(200, storefront._get_cart())
                     return
+                if self.path == "/favicon.ico":
+                    self._send_bytes(204, "image/x-icon", b"")
+                    return
                 self._send_json(404, {"error": "not_found"})
 
             def do_POST(self) -> None:  # noqa: N802
@@ -722,6 +726,10 @@ def _run_playwright_replay(
     scenario: CheckoutE2EScenario,
     base_url: str,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], bool, bool, bool, list[str]]:
+    if importlib.util.find_spec("playwright") is None:
+        raise RuntimeError(
+            "Runner 'playwright_chromium' requested, but playwright is not installed."
+        )
     try:
         from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -729,20 +737,106 @@ def _run_playwright_replay(
             "Runner 'playwright_chromium' requested, but playwright is not installed."
         ) from exc
 
+    launch_kwargs: dict[str, Any] = {"headless": True}
+    if sys.platform.startswith("linux"):
+        launch_kwargs["args"] = [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+        ]
+
     js_errors: list[str] = []
+
+    def _record_js_error(message: str) -> None:
+        if message and message not in js_errors:
+            js_errors.append(message)
+
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+        browser = pw.chromium.launch(**launch_kwargs)
         try:
             page = browser.new_page()
-            page.on("pageerror", lambda err: js_errors.append(str(err)))
+            page.on("pageerror", lambda err: _record_js_error(str(err)))
+            page.on(
+                "console",
+                lambda msg: _record_js_error(msg.text) if getattr(msg, "type", None) == "error" else None,
+            )
             page.goto(f"{base_url}{scenario.product_path}", wait_until="load")
-            pdp_html = page.content()
-            has_product_ld, has_faq_ld, _, _ = _inspect_pdp_html(pdp_html)
-            has_webmcp = bool(page.evaluate("() => typeof document.modelContext === 'object' && document.modelContext !== null"))
+            dom_audit = page.evaluate(
+                """() => {
+                    const types = new Set();
+                    for (const el of document.querySelectorAll('script[type="application/ld+json"]')) {
+                        try {
+                            const data = JSON.parse(el.textContent || '');
+                            const items = Array.isArray(data) ? data : [data];
+                            for (const item of items) {
+                                if (item && typeof item === 'object' && '@type' in item) {
+                                    types.add(String(item['@type']));
+                                }
+                            }
+                        } catch (_e) {}
+                    }
+                    return {
+                        has_product_ld: types.has('Product'),
+                        has_faq_ld: types.has('FAQPage'),
+                        has_webmcp: typeof document.modelContext === 'object' && document.modelContext !== null,
+                    };
+                }"""
+            )
+            session_result = page.evaluate(
+                """async (cfg) => {
+                    for (const props of cfg.variant_properties) {
+                        const addResp = await fetch('/cart/add.js', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                sku: cfg.sku,
+                                title: cfg.product_title,
+                                quantity: 1,
+                                unit_price: cfg.unit_price,
+                                properties: props,
+                            }),
+                        });
+                        if (!addResp.ok) throw new Error('cart add failed: ' + addResp.status);
+                        await addResp.json();
+                    }
+                    const cartResp = await fetch('/cart.js');
+                    if (!cartResp.ok) throw new Error('cart get failed: ' + cartResp.status);
+                    const cartPayload = await cartResp.json();
+                    const chkResp = await fetch('/checkout/simulate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(cfg.checkout_req),
+                    });
+                    if (!chkResp.ok) throw new Error('checkout simulate failed: ' + chkResp.status);
+                    const checkoutPayload = await chkResp.json();
+                    return {
+                        cart_lines: Array.isArray(cartPayload.items) ? cartPayload.items : [],
+                        checkout_payload: checkoutPayload,
+                    };
+                }""",
+                {
+                    "sku": scenario.sku,
+                    "product_title": scenario.product_title,
+                    "unit_price": scenario.unit_price,
+                    "variant_properties": [dict(props) for props in scenario.variant_properties],
+                    "checkout_req": {
+                        "auto_discount_rate": scenario.auto_discount_rate,
+                        "gift_sku": scenario.gift_sku,
+                        "gift_rule_id": scenario.gift_rule_id,
+                        "gift_title": scenario.gift_title,
+                        "gift_threshold": scenario.gift_threshold,
+                    },
+                },
+            )
         finally:
             browser.close()
 
-    cart_lines, checkout_payload = _run_cart_and_checkout_http(_build_loopback_opener(), scenario, base_url)
+    has_product_ld = bool(dom_audit.get("has_product_ld"))
+    has_faq_ld = bool(dom_audit.get("has_faq_ld"))
+    has_webmcp = bool(dom_audit.get("has_webmcp"))
+    cart_lines = list(session_result.get("cart_lines", []))
+    checkout_payload = dict(session_result.get("checkout_payload", {}))
     return cart_lines, checkout_payload, has_product_ld, has_faq_ld, has_webmcp, js_errors
 
 

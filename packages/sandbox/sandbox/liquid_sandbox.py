@@ -10,11 +10,14 @@ Zero network calls and zero required third-party dependencies.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 ENGINE_RUBY_STRICT2 = "ruby_liquid_strict2"
@@ -186,10 +189,25 @@ _DOUBLE_DOT_RE = re.compile(r"\.\.")
 _LIMIT_PARAM_RE = re.compile(r"\blimit\s*:\s*(\d+)")
 _MAX_MULTIPLIER = 10**12
 
-_RUBY_PROBE_CODE = "require 'liquid'; puts Liquid::VERSION"
+_RUBY_PROBE_CODE = (
+    "require 'liquid'; "
+    "Liquid::Template.parse('{{ x }}', error_mode: :strict2, line_numbers: true); "
+    "begin; Liquid::Template.parse('{{ x | }}', error_mode: :strict2, line_numbers: true); "
+    "abort('strict2_unsupported'); rescue Liquid::SyntaxError; puts Liquid::VERSION; end"
+)
 _RUBY_AUDIT_SCRIPT = r"""
 require 'json'
 require 'liquid'
+
+%w[form paginate].each do |tag_name|
+  Liquid::Template.register_tag(tag_name, Class.new(Liquid::Block)) unless Liquid::Template.tags.key?(tag_name)
+end
+%w[schema stylesheet javascript style doc].each do |tag_name|
+  Liquid::Template.register_tag(tag_name, Class.new(Liquid::Raw)) unless Liquid::Template.tags.key?(tag_name)
+end
+%w[section sections layout].each do |tag_name|
+  Liquid::Template.register_tag(tag_name, Class.new(Liquid::Tag)) unless Liquid::Template.tags.key?(tag_name)
+end
 
 payload = JSON.parse(STDIN.read)
 src = payload.fetch('template', '')
@@ -268,8 +286,21 @@ class LiquidSandboxReport:
 # ---------------------------------------------------------------------------
 
 
+def _ruby_subprocess_env() -> dict[str, str]:
+    env = dict(os.environ)
+    venv_gems = Path(sys.prefix) / "gems"
+    if venv_gems.is_dir():
+        gems_str = str(venv_gems)
+        env["GEM_HOME"] = gems_str
+        existing = [p for p in env.get("GEM_PATH", "").split(os.pathsep) if p]
+        if gems_str not in existing:
+            existing.insert(0, gems_str)
+        env["GEM_PATH"] = os.pathsep.join(existing)
+    return env
+
+
 def _probe_ruby_liquid(timeout_sec: float = 3.0) -> str | None:
-    """Return path to ruby executable if it can load the ``liquid`` gem."""
+    """Return path to ruby executable if it can load the ``liquid`` gem with ``:strict2``."""
     ruby_bin = shutil.which("ruby")
     if not ruby_bin:
         return None
@@ -279,6 +310,7 @@ def _probe_ruby_liquid(timeout_sec: float = 3.0) -> str | None:
             capture_output=True,
             text=True,
             timeout=timeout_sec,
+            env=_ruby_subprocess_env(),
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -1141,6 +1173,7 @@ def _run_ruby_liquid_strict2(
         capture_output=True,
         text=True,
         timeout=timeout_sec,
+        env=_ruby_subprocess_env(),
         check=False,
     )
     if proc.returncode != 0:

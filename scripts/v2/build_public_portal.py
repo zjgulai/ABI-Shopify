@@ -32,37 +32,19 @@ DEFAULT_SNAPSHOT: dict[str, Any] = {
         "核心页面打开流畅且无高优阻断项；行业曝光位列第二，仍具追赶榜首空间。"
     ),
     "cards": [
-        {
-            "label": "店铺健康度评分",
-            "value": "84/100 (+6)",
-            "note": "较上期提升 6 分 · 无高优阻断项",
-        },
-        {
-            "label": "搜索可见度评分",
-            "value": "76/100 (+11)",
-            "note": "较上期提升 11 分 · 核心词排名上移",
-        },
-        {
-            "label": "巡检达标率",
-            "value": "99.2%",
-            "note": "近 7 次全站抽检稳定运行 · 波动可控",
-        },
+        {"label": "店铺健康度评分", "value": "84/100 (+6)", "note": "较上期提升 6 分 · 无高优阻断项"},
+        {"label": "搜索可见度评分", "value": "76/100 (+11)", "note": "较上期提升 11 分 · 核心词排名上移"},
+        {"label": "巡检达标率", "value": "99.2%", "note": "近 7 次全站抽检稳定运行 · 波动可控"},
     ],
     "trend_caption": "页面打开速度 1.8 秒 · 体验流畅",
     "trend_points": [
-        {"date": "12-12", "score": 78},
-        {"date": "12-15", "score": 79},
-        {"date": "12-18", "score": 78},
-        {"date": "12-21", "score": 81},
-        {"date": "12-24", "score": 82},
-        {"date": "12-27", "score": 83},
+        {"date": "12-12", "score": 78}, {"date": "12-15", "score": 79}, {"date": "12-18", "score": 78},
+        {"date": "12-21", "score": 81}, {"date": "12-24", "score": 82}, {"date": "12-27", "score": 83},
         {"date": "12-30", "score": 84},
     ],
     "competitors": [
-        {"brand": "Elvie", "share": 26.8, "is_self": False},
-        {"brand": "Momcozy", "share": 24.1, "is_self": True},
-        {"brand": "Willow", "share": 19.4, "is_self": False},
-        {"brand": "Medela", "share": 16.2, "is_self": False},
+        {"brand": "Elvie", "share": 26.8, "is_self": False}, {"brand": "Momcozy", "share": 24.1, "is_self": True},
+        {"brand": "Willow", "share": 19.4, "is_self": False}, {"brand": "Medela", "share": 16.2, "is_self": False},
         {"brand": "Spectra", "share": 13.5, "is_self": False},
     ],
     "footer_disclaimer": (
@@ -81,21 +63,42 @@ FORBIDDEN_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
     ("internal-localhost", re.compile(r"\blocalhost\b", re.IGNORECASE)),
     ("internal-loopback-ip", re.compile(r"\b(?:127\.0\.0\.1|0\.0\.0\.0)\b")),
-    (
-        "internal-private-ip",
-        re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b"),
-    ),
-    (
-        "internal-hostname-suffix",
-        re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|local|corp|lan|svc\.cluster\.local)\b", re.IGNORECASE),
-    ),
-    (
-        "internal-service-url",
-        re.compile(
-            r"\b(?:control-plane|orchestrator|sandbox|egress|pg16|redis7)\s*:\s*\d{2,5}\b",
-            re.IGNORECASE,
-        ),
-    ),
+    ("internal-private-ip", re.compile(r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b")),
+    ("internal-hostname-suffix", re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|local|corp|lan|svc\.cluster\.local)\b", re.IGNORECASE)),
+    ("internal-service-url", re.compile(r"\b(?:control-plane|orchestrator|sandbox|egress|pg16|redis7)\s*:\s*\d{2,5}\b", re.IGNORECASE)),
+)
+
+_LIGHT_CSS_VARS: tuple[tuple[str, str], ...] = (
+    ("color-scheme", "light dark"), ("--cream", "#F2F0EB"), ("--cream-soft", "#EAE7E0"),
+    ("--store-green", "#1E3932"), ("--forest-elevated", "#27473F"), ("--primary", "#006241"),
+    ("--gold", "#CBA258"), ("--mint", "#87D7AD"), ("--hairline-cream", "#D8D4CC"),
+    ("--hairline-green", "#2A4A41"), ("--muted", "#314C44"), ("--bg-page", "var(--cream)"),
+    ("--bg-surface", "var(--cream-soft)"), ("--bg-card", "var(--cream)"), ("--bg-hero", "var(--store-green)"),
+    ("--bg-hero-card", "var(--forest-elevated)"), ("--bg-chip", "var(--store-green)"),
+    ("--bg-rank", "var(--cream-soft)"), ("--bg-rank-self", "var(--store-green)"),
+    ("--ink-rank-self", "var(--cream)"), ("--bg-track", "var(--cream-soft)"), ("--bg-bar", "var(--muted)"),
+    ("--bg-bar-self", "var(--primary)"), ("--ink-primary", "var(--store-green)"), ("--ink-muted", "var(--muted)"),
+    ("--ink-on-hero", "var(--cream)"), ("--ink-on-hero-soft", "var(--cream-soft)"),
+    ("--ink-on-gold", "var(--store-green)"), ("--ink-accent", "var(--primary)"),
+    ("--border-surface", "var(--hairline-cream)"), ("--border-hero", "var(--hairline-green)"),
+    ("--svg-bg", "var(--cream-soft)"), ("--svg-grid", "var(--hairline-cream)"), ("--svg-line", "var(--primary)"),
+    ("--svg-dot-stroke", "var(--cream)"), ("--svg-text", "var(--store-green)"), ("--svg-axis", "var(--muted)"),
+    ("--font-display", '"Crimson Pro", Georgia, "Songti SC", serif'),
+    ("--font-sans", '"Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif'),
+    ("--font-mono", '"Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace'),
+)
+
+_DARK_CSS_VARS: tuple[tuple[str, str], ...] = (
+    ("color-scheme", "dark"), ("--gold", "#CBA258"), ("--mint", "#87D7AD"),
+    ("--bg-page", "#04201A"), ("--bg-surface", "#1E3932"), ("--bg-card", "#27473F"),
+    ("--bg-hero", "#1E3932"), ("--bg-hero-card", "#27473F"), ("--bg-chip", "#27473F"),
+    ("--bg-rank", "#1E3932"), ("--bg-rank-self", "#87D7AD"), ("--ink-rank-self", "#04201A"),
+    ("--bg-track", "#1E3932"), ("--bg-bar", "#94B1A8"), ("--bg-bar-self", "#87D7AD"),
+    ("--ink-primary", "#F2F0EB"), ("--ink-muted", "#94B1A8"), ("--ink-on-hero", "#F2F0EB"),
+    ("--ink-on-hero-soft", "#94B1A8"), ("--ink-on-gold", "#04201A"), ("--ink-accent", "#87D7AD"),
+    ("--border-surface", "#2A4A41"), ("--border-hero", "#2A4A41"), ("--svg-bg", "#27473F"),
+    ("--svg-grid", "#2A4A41"), ("--svg-line", "#87D7AD"), ("--svg-dot-stroke", "#1E3932"),
+    ("--svg-text", "#F2F0EB"), ("--svg-axis", "#94B1A8"),
 )
 
 FORBIDDEN_HTML_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -247,31 +250,31 @@ def _build_trend_svg(points: list[dict[str, Any]]) -> str:
         gy = _y(tick_val)
         grid_lines.append(
             f'          <line x1="{pad_left}" y1="{gy:.1f}" x2="{width - pad_right}" y2="{gy:.1f}" '
-            f'stroke="#D8D4CC" stroke-width="1" stroke-dasharray="4 4" />'
+            f'stroke="var(--svg-grid)" stroke-width="1" stroke-dasharray="4 4" />'
         )
         grid_lines.append(
             f'          <text x="{pad_left - 12}" y="{gy + 5:.1f}" text-anchor="end" '
-            f'fill="#314C44" font-size="13" font-family="Source Code Pro, monospace">{tick_val:.0f}</text>'
+            f'fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">{tick_val:.0f}</text>'
         )
 
     nodes: list[str] = []
     for i, (x, y, label, score) in enumerate(coords):
         is_latest = i == len(coords) - 1
-        dot_fill = "#CBA258" if is_latest else "#006241"
+        dot_fill = "var(--gold)" if is_latest else "var(--svg-line)"
         dot_radius = "7" if is_latest else "5.5"
         score_text = f"{score:.0f}" if score.is_integer() else f"{score:.1f}"
         nodes.append(
             f'          <circle cx="{x:.1f}" cy="{y:.1f}" r="{dot_radius}" '
-            f'fill="{dot_fill}" stroke="#F2F0EB" stroke-width="2.5" />'
+            f'fill="{dot_fill}" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />'
         )
         nodes.append(
             f'          <text x="{x:.1f}" y="{y - 14:.1f}" text-anchor="middle" '
-            f'fill="#1E3932" font-size="14" font-weight="600" '
+            f'fill="var(--svg-text)" font-size="14" font-weight="600" '
             f'font-family="Source Code Pro, monospace">{_esc(score_text)}</text>'
         )
         nodes.append(
             f'          <text x="{x:.1f}" y="{height - 20}" text-anchor="middle" '
-            f'fill="#314C44" font-size="13" font-family="Source Code Pro, monospace">{_esc(label)}</text>'
+            f'fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">{_esc(label)}</text>'
         )
 
     parts = [
@@ -279,12 +282,12 @@ def _build_trend_svg(points: list[dict[str, Any]]) -> str:
         f'aria-labelledby="trend-svg-title trend-svg-desc">',
         '          <title id="trend-svg-title">近 7 次全站巡检健康趋势</title>',
         '          <desc id="trend-svg-desc">展示近 7 次全站巡检健康分从期初到期末的连续变化走势。</desc>',
-        f'          <rect x="0" y="0" width="{width}" height="{height}" rx="12" fill="#EAE7E0" />',
+        f'          <rect x="0" y="0" width="{width}" height="{height}" rx="12" fill="var(--svg-bg)" />',
         *grid_lines,
         f'          <line x1="{pad_left}" y1="{pad_top + plot_h:.1f}" '
-        f'x2="{width - pad_right}" y2="{pad_top + plot_h:.1f}" stroke="#D8D4CC" stroke-width="1.5" />',
-        f'          <polygon points="{area_pts}" fill="#87D7AD" fill-opacity="0.22" />',
-        f'          <polyline points="{polyline_pts}" fill="none" stroke="#006241" '
+        f'x2="{width - pad_right}" y2="{pad_top + plot_h:.1f}" stroke="var(--svg-grid)" stroke-width="1.5" />',
+        f'          <polygon points="{area_pts}" fill="var(--mint)" fill-opacity="0.22" />',
+        f'          <polyline points="{polyline_pts}" fill="none" stroke="var(--svg-line)" '
         f'stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />',
         *nodes,
         "        </svg>",
@@ -337,6 +340,9 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
     hero_summary = _esc(validated["hero_summary"])
     trend_caption = _esc(validated["trend_caption"])
     footer_disclaimer = _esc(validated["footer_disclaimer"])
+    light_vars_css = "\n".join(f"        {k}: {v};" for k, v in _LIGHT_CSS_VARS)
+    dark_media_css = "\n".join(f"          {k}: {v};" for k, v in _DARK_CSS_VARS)
+    dark_attr_css = "\n".join(f"        {k}: {v};" for k, v in _DARK_CSS_VARS)
 
     rendered = f"""<!doctype html>
 <html lang="zh-CN">
@@ -348,19 +354,17 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
     <title>{title}</title>
     <style>
       :root {{
-        --cream: #F2F0EB;
-        --cream-soft: #EAE7E0;
-        --store-green: #1E3932;
-        --forest-elevated: #27473F;
-        --primary: #006241;
-        --gold: #CBA258;
-        --mint: #87D7AD;
-        --hairline-cream: #D8D4CC;
-        --hairline-green: #2A4A41;
-        --muted: #314C44;
-        --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
-        --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
-        --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+{light_vars_css}
+      }}
+
+      @media (prefers-color-scheme: dark) {{
+        :root:not([data-theme="light"]) {{
+{dark_media_css}
+        }}
+      }}
+
+      [data-theme="dark"] {{
+{dark_attr_css}
       }}
 
       *,
@@ -373,8 +377,8 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
       body {{
         margin: 0;
         padding: 0;
-        background-color: var(--cream);
-        color: var(--store-green);
+        background-color: var(--bg-page);
+        color: var(--ink-primary);
         font-family: var(--font-sans);
         line-height: 1.55;
         overflow-x: hidden;
@@ -399,8 +403,8 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         gap: 12px 20px;
         padding: 14px 18px;
         margin-bottom: 24px;
-        background-color: var(--cream-soft);
-        border: 1px solid var(--hairline-cream);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-surface);
         border-radius: 14px;
       }}
 
@@ -422,7 +426,7 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         margin: 0;
         font-size: 15px;
         font-weight: 700;
-        color: var(--store-green);
+        color: var(--ink-primary);
         letter-spacing: 0.01em;
       }}
 
@@ -441,7 +445,7 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
       }}
 
       .anchor-nav a {{
-        color: var(--muted);
+        color: var(--ink-muted);
         text-decoration: none;
         font-size: 13px;
         font-weight: 600;
@@ -451,8 +455,8 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
 
       .anchor-nav a:hover,
       .anchor-nav a:focus-visible {{
-        color: var(--primary);
-        border-bottom-color: var(--primary);
+        color: var(--ink-accent);
+        border-bottom-color: var(--ink-accent);
         outline: none;
       }}
 
@@ -461,18 +465,18 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         align-items: center;
         padding: 5px 12px;
         border-radius: 50px;
-        background-color: var(--cream);
-        border: 1px solid var(--hairline-cream);
-        color: var(--muted);
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-surface);
+        color: var(--ink-muted);
         font-family: var(--font-mono);
         font-size: 12px;
         white-space: nowrap;
       }}
 
       .hero {{
-        background-color: var(--store-green);
-        color: var(--cream);
-        border: 1px solid var(--hairline-green);
+        background-color: var(--bg-hero);
+        color: var(--ink-on-hero);
+        border: 1px solid var(--border-hero);
         border-radius: 20px;
         padding: 32px;
         margin-bottom: 24px;
@@ -483,7 +487,7 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         padding: 4px 12px;
         border-radius: 50px;
         background-color: var(--gold);
-        color: var(--store-green);
+        color: var(--ink-on-gold);
         font-size: 12px;
         font-weight: 700;
         margin-bottom: 14px;
@@ -495,14 +499,14 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         font-size: 32px;
         font-weight: 600;
         line-height: 1.25;
-        color: var(--cream);
+        color: var(--ink-on-hero);
       }}
 
       .hero-summary {{
         margin: 0;
         max-width: 760px;
         font-size: 15px;
-        color: var(--cream-soft);
+        color: var(--ink-on-hero-soft);
       }}
 
       .kpi-grid {{
@@ -511,13 +515,13 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         gap: 16px;
         margin-top: 26px;
         padding-top: 24px;
-        border-top: 1px solid var(--hairline-green);
+        border-top: 1px solid var(--border-hero);
         align-items: stretch;
       }}
 
       .kpi-card {{
-        background-color: var(--forest-elevated);
-        border: 1px solid var(--hairline-green);
+        background-color: var(--bg-hero-card);
+        border: 1px solid var(--border-hero);
         border-radius: 14px;
         padding: 18px 20px;
         display: flex;
@@ -539,18 +543,18 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         font-size: 30px;
         font-weight: 600;
         line-height: 1.15;
-        color: var(--cream);
+        color: var(--ink-on-hero);
       }}
 
       .kpi-note {{
         margin: 0;
         font-size: 12.5px;
-        color: var(--cream-soft);
+        color: var(--ink-on-hero-soft);
       }}
 
       .panel {{
-        background-color: var(--cream-soft);
-        border: 1px solid var(--hairline-cream);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-surface);
         border-radius: 18px;
         padding: 26px 28px;
         margin-bottom: 24px;
@@ -570,13 +574,13 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         font-family: var(--font-display);
         font-size: 24px;
         font-weight: 600;
-        color: var(--store-green);
+        color: var(--ink-primary);
       }}
 
       .panel-sub {{
         margin: 0;
         font-size: 13px;
-        color: var(--muted);
+        color: var(--ink-muted);
       }}
 
       .status-chip {{
@@ -585,7 +589,8 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         gap: 6px;
         padding: 4px 12px;
         border-radius: 50px;
-        background-color: var(--store-green);
+        background-color: var(--bg-chip);
+        border: 1px solid var(--border-hero);
         color: var(--mint);
         font-size: 12.5px;
         font-weight: 600;
@@ -606,8 +611,8 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         width: 100%;
         overflow: hidden;
         border-radius: 12px;
-        border: 1px solid var(--hairline-cream);
-        background-color: var(--cream-soft);
+        border: 1px solid var(--border-surface);
+        background-color: var(--svg-bg);
       }}
 
       .trend-svg {{
@@ -625,13 +630,13 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         gap: 8px 16px;
         font-size: 13.5px;
         font-weight: 600;
-        color: var(--store-green);
+        color: var(--ink-primary);
       }}
 
       .trend-caption-note {{
         font-size: 12.5px;
         font-weight: 400;
-        color: var(--muted);
+        color: var(--ink-muted);
       }}
 
       .comp-list {{
@@ -650,13 +655,13 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         gap: 14px;
         padding: 12px 14px;
         border-radius: 12px;
-        background-color: var(--cream);
-        border: 1px solid var(--hairline-cream);
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-surface);
       }}
 
       .comp-row-self {{
-        border-color: var(--primary);
-        background-color: var(--cream);
+        border-color: var(--ink-accent);
+        background-color: var(--bg-card);
       }}
 
       .comp-brand {{
@@ -674,24 +679,24 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         height: 22px;
         flex: 0 0 22px;
         border-radius: 50%;
-        background-color: var(--cream-soft);
-        border: 1px solid var(--hairline-cream);
+        background-color: var(--bg-rank);
+        border: 1px solid var(--border-surface);
         font-family: var(--font-mono);
         font-size: 12px;
         font-weight: 600;
-        color: var(--muted);
+        color: var(--ink-muted);
       }}
 
       .comp-row-self .comp-rank {{
-        background-color: var(--store-green);
-        border-color: var(--store-green);
-        color: var(--cream);
+        background-color: var(--bg-rank-self);
+        border-color: var(--bg-rank-self);
+        color: var(--ink-rank-self);
       }}
 
       .comp-name {{
         font-size: 14px;
         font-weight: 600;
-        color: var(--store-green);
+        color: var(--ink-primary);
         white-space: nowrap;
       }}
 
@@ -700,7 +705,7 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         padding: 1px 7px;
         border-radius: 50px;
         background-color: var(--gold);
-        color: var(--store-green);
+        color: var(--ink-on-gold);
         font-size: 11px;
         font-weight: 700;
         white-space: nowrap;
@@ -710,19 +715,19 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         width: 100%;
         height: 14px;
         border-radius: 50px;
-        background-color: var(--cream-soft);
-        border: 1px solid var(--hairline-cream);
+        background-color: var(--bg-track);
+        border: 1px solid var(--border-surface);
         overflow: hidden;
       }}
 
       .comp-bar-fill {{
         height: 100%;
         border-radius: 50px;
-        background-color: var(--muted);
+        background-color: var(--bg-bar);
       }}
 
       .comp-bar-self {{
-        background-color: var(--primary);
+        background-color: var(--bg-bar-self);
       }}
 
       .comp-value {{
@@ -730,19 +735,19 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
         font-family: var(--font-mono);
         font-size: 14px;
         font-weight: 700;
-        color: var(--store-green);
+        color: var(--ink-primary);
       }}
 
       .comp-footnote {{
         margin: 14px 0 0;
         font-size: 12.5px;
-        color: var(--muted);
+        color: var(--ink-muted);
       }}
 
       .footer {{
         padding: 18px 20px;
-        border-top: 1px solid var(--hairline-cream);
-        color: var(--muted);
+        border-top: 1px solid var(--border-surface);
+        color: var(--ink-muted);
         font-size: 12.5px;
       }}
 
@@ -937,32 +942,11 @@ def _check_file(path: Path, expected: str) -> list[str]:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Build or verify the Screen 07 zero-credential read-only public portal."
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_OUTPUT,
-        help="Target index.html path (default: apps/public-portal/index.html).",
-    )
-    parser.add_argument(
-        "--dist-dir",
-        type=Path,
-        default=None,
-        help="Optional dist directory to also write/check index.html.",
-    )
-    parser.add_argument(
-        "--snapshot-json",
-        type=Path,
-        default=None,
-        help="Optional sanitized JSON snapshot overriding built-in Screen 07 defaults.",
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="Verify target HTML matches deterministic build and passes safety checks.",
-    )
+    parser = argparse.ArgumentParser(description="Build or verify the Screen 07 zero-credential read-only public portal.")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Target index.html path (default: apps/public-portal/index.html).")
+    parser.add_argument("--dist-dir", type=Path, default=None, help="Optional dist directory to also write/check index.html.")
+    parser.add_argument("--snapshot-json", type=Path, default=None, help="Optional sanitized JSON snapshot overriding built-in Screen 07 defaults.")
+    parser.add_argument("--check", action="store_true", help="Verify target HTML matches deterministic build and passes safety checks.")
     return parser.parse_args(argv)
 
 

@@ -150,7 +150,7 @@ class TestWave4OrchestratorAndReverify(unittest.TestCase):
         orch_dir = REPO_ROOT / "packages" / "orchestrator" / "orchestrator"
         forbidden_modules = {"mcp", "httpx", "requests", "urllib3", "aiohttp"}
         py_files = sorted(orch_dir.glob("*.py"))
-        self.assertEqual(len(py_files), 6)
+        self.assertEqual(len(py_files), 8)
         for py_file in py_files:
             tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
             for node in ast.walk(tree):
