@@ -51,6 +51,7 @@ export interface KpiSummary {
   pending_total_count: number;
   pending_l2_count: number;
   pending_l3_count: number;
+  urgent_ad_stop_count?: number;
 }
 
 export interface DenominatorLedgerSnapshot {
@@ -68,6 +69,9 @@ export interface DenominatorLedgerSnapshot {
 export interface ScqaRow {
   priority: string;
   title: string;
+  plain_title?: string;
+  plain_action_label?: string;
+  action_href?: string;
   domain: string;
   market: Exclude<MarketCode, "ALL">;
   situation_summary: string;
@@ -75,6 +79,21 @@ export interface ScqaRow {
   expected_value_display: string;
   evidence_grade: EvidenceGrade;
   horizon: HorizonTag;
+  affected_skus: number;
+  linked_proposal_id: string;
+  status_label: string;
+}
+
+export interface PriorityIssueRow {
+  priority: string;
+  title: string;
+  action_label: string;
+  action_href: string;
+  market: Exclude<MarketCode, "ALL">;
+  summary: string;
+  monthly_loss_usd: number;
+  monthly_loss_display: string;
+  priority_label: string;
   affected_skus: number;
   linked_proposal_id: string;
   status_label: string;
@@ -97,6 +116,7 @@ export interface TodayEventItem {
   severity: "P0" | "ROUTINE" | "HEAL";
   timestamp: string;
   title: string;
+  plain_title?: string;
   detail: string;
   actor: string;
   linked_proposal_id?: string;
@@ -105,6 +125,7 @@ export interface TodayEventItem {
 export interface MetricDictionaryItem {
   code: string;
   name: string;
+  plain_name?: string;
   category: string;
   formula: string;
   current_value: string;
@@ -170,6 +191,27 @@ export interface FieldDiffEntry {
   is_exception_waived?: boolean;
 }
 
+export interface PlainComparisonItem {
+  label: string;
+  before_text: string;
+  after_text: string;
+  note?: string;
+}
+
+export interface CheckoutCheckStep {
+  title: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface AutoCompletedItem {
+  item_id: string;
+  completed_at: string;
+  title: string;
+  result_summary: string;
+  category_label: string;
+}
+
 export interface Cm3ImpactSummary {
   before_cm3_pct: number;
   after_cm3_pct: number;
@@ -196,7 +238,16 @@ export interface ProposalRecord {
   sku_code: string;
   market: Exclude<MarketCode, "ALL">;
   title: string;
+  plain_title?: string;
   summary: string;
+  plain_summary?: string;
+  plain_category_label?: string;
+  plain_impact_label?: string;
+  plain_time_label?: string;
+  is_urgent_ad_stop?: boolean;
+  plain_comparisons?: PlainComparisonItem[];
+  checkout_check_steps?: CheckoutCheckStep[];
+  plain_exception_note?: string | null;
   operator_family: string;
   autonomy_level: AutonomyLevel;
   status: ProposalStatus;
@@ -221,6 +272,47 @@ export interface ProposalRecord {
   review_notes: ReviewNoteRecord[];
   created_at: string;
   updated_at: string;
+}
+
+export interface ApprovalItemView {
+  proposal_id: string;
+  sku_code: string;
+  market: Exclude<MarketCode, "ALL">;
+  title: string;
+  summary: string;
+  category_label: string;
+  impact_label: string;
+  time_label: string;
+  autonomy_level: AutonomyLevel;
+  status: ProposalStatus;
+  affected_sku_count: number;
+  is_urgent_ad_stop: boolean;
+  exception_note: string | null;
+  comparisons: PlainComparisonItem[];
+  checkout_check_steps: CheckoutCheckStep[];
+  all_checks_passed: boolean;
+  committed_mutation_id: string | null;
+  delay_reverify_expires_at: string | null;
+  review_notes: ReviewNoteRecord[];
+  updated_at: string;
+  monthly_impact_usd: number;
+}
+
+export interface ChangeRecordView {
+  record_id: string;
+  parent_record_id: string | null;
+  proposal_id: string | null;
+  status: LedgerVerifyStatus;
+  created_at: string;
+  summary_code: string;
+}
+
+export interface FollowupCheckView {
+  check_id: string;
+  proposal_id: string;
+  record_id: string | null;
+  status: "WAITING" | "RESUMED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+  expires_at: string;
 }
 
 export interface LedgerMutationRecord {
@@ -311,13 +403,198 @@ export interface RollbackMutationResponse {
 export interface ProposalsListResponse {
   context: StoreIsolationContext;
   items: ProposalRecord[];
+  auto_completed_items?: AutoCompletedItem[];
   pending_count: number;
   pending_l2_count: number;
   pending_l3_count: number;
+  urgent_ad_stop_count?: number;
 }
 
 export interface LedgerListResponse {
   context: StoreIsolationContext;
   items: LedgerMutationRecord[];
   waitpoints: WaitpointRecord[];
+  followups?: FollowupCheckView[];
+}
+
+/* ---------- Screen 3: Catalog ---------- */
+
+export type CatalogHealthStatus =
+  | "NORMAL"
+  | "GIFT_EXEMPT"
+  | "BLOCKED_MISSING_SPEC"
+  | "READY_FOR_DRAFT"
+  | "DRAFT_SENT";
+
+export interface CatalogProductItem {
+  sku: string;
+  title: string;
+  market: Exclude<MarketCode, "ALL">;
+  product_type: string;
+  price_display: string;
+  health_status: CatalogHealthStatus;
+  status_label: string;
+  issue_note: string;
+  detail_summary: string;
+  missing_fields: string[];
+  linked_proposal_id: string | null;
+}
+
+export interface DuplicateAttributeRecipe {
+  recipe_id: string;
+  attribute_name: string;
+  raw_values: string[];
+  merged_value: string;
+  affected_skus: number;
+  status: "PENDING" | "MERGED";
+}
+
+export interface ImageComplianceItem {
+  sku: string;
+  product_name: string;
+  resolution: string;
+  background_check: string;
+  text_overlay_check: string;
+  status: "PASS" | "NEEDS_FIX";
+  status_label: string;
+  note: string;
+}
+
+export interface CatalogOverviewPayload {
+  context: StoreIsolationContext;
+  total_products_count: number;
+  pending_attention_count: number;
+  duplicate_group_count: number;
+  merge_applied: boolean;
+  last_merge_proposal_id: string | null;
+  products: CatalogProductItem[];
+  recipes: DuplicateAttributeRecipe[];
+  images: ImageComplianceItem[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface CatalogMergeRequest {
+  actor_id?: string;
+}
+
+export interface CatalogMergeResponse {
+  merged_group_count: number;
+  proposal: ProposalRecord;
+  catalog: CatalogOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface CatalogRevertRequest {
+  actor_id?: string;
+}
+
+export interface CatalogRevertResponse {
+  reverted_group_count: number;
+  catalog: CatalogOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface ProductDraftProposalRequest {
+  actor_id?: string;
+  material_name?: string;
+  size_spec?: string;
+  material_cert_verified?: boolean;
+  specs_verified?: boolean;
+}
+
+export interface ProductDraftProposalResponse {
+  product: CatalogProductItem;
+  proposal: ProposalRecord;
+  catalog: CatalogOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+/* ---------- Screen 4: Growth & Reviews ---------- */
+
+export type AdActionType = "pause" | "reduce" | "scale";
+
+export interface AdGroupProfitRow {
+  ad_group_id: string;
+  name: string;
+  channel: string;
+  market: Exclude<MarketCode, "ALL">;
+  spend_7d_usd: number;
+  spend_7d_display: string;
+  real_roas: number;
+  profit_verdict: string;
+  verdict_tone: "LOSS" | "WATCH" | "PROFIT";
+  recommended_action: AdActionType;
+  recommended_label: string;
+  action_button_label: string;
+  monthly_impact_usd: number;
+  pending_proposal_id: string | null;
+}
+
+export interface ConversionDropStep {
+  step_key: string;
+  step_label: string;
+  rate_pct: number;
+  delta_label: string;
+  note: string;
+  is_bottleneck: boolean;
+}
+
+export interface ReviewThemeCluster {
+  cluster_id: string;
+  sku: string;
+  title: string;
+  mention_count: number;
+  window_label: string;
+  sample_quote: string;
+  rewrite_suggestion: string;
+  before_copy: string;
+  after_copy: string;
+  estimated_gain_usd: number;
+  pending_proposal_id: string | null;
+}
+
+export interface GrowthOverviewPayload {
+  context: StoreIsolationContext;
+  kpis: {
+    blended_roas_display: string;
+    weak_group_roas_display: string;
+    monthly_savings_display: string;
+    pending_reviews_display: string;
+  };
+  ad_groups: AdGroupProfitRow[];
+  conversion_steps: ConversionDropStep[];
+  review_clusters: ReviewThemeCluster[];
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface AdActionProposalRequest {
+  ad_group_id: string;
+  action: AdActionType;
+  actor_id?: string;
+}
+
+export interface AdActionProposalResponse {
+  ad_group: AdGroupProfitRow;
+  proposal: ProposalRecord;
+  growth: GrowthOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
+}
+
+export interface VocRewriteProposalRequest {
+  cluster_id: string;
+  actor_id?: string;
+}
+
+export interface VocRewriteProposalResponse {
+  cluster: ReviewThemeCluster;
+  proposal: ProposalRecord;
+  growth: GrowthOverviewPayload;
+  pending_count: number;
+  pending_l2_count: number;
 }

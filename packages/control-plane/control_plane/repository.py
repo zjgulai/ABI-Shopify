@@ -24,6 +24,7 @@ from .seed_data import (
     build_cockpit_overview,
     build_momcozy_benchmark_denominator,
     build_momcozy_proposals,
+    enrich_proposal_plain_fields,
 )
 
 DELAY_REVERIFY_HOURS = 48
@@ -63,6 +64,20 @@ class ControlPlaneRepository(Protocol):
     ) -> list[dict[str, Any]]: ...
 
     def get_proposal(self, ctx: RequestTenantStoreContext, proposal_id: str) -> dict[str, Any]: ...
+
+    def create_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_data: dict[str, Any],
+    ) -> dict[str, Any]: ...
+
+    def cancel_pending_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_id: str,
+        *,
+        reason: str = "",
+    ) -> dict[str, Any] | None: ...
 
     def approve_proposal(
         self,
@@ -188,6 +203,92 @@ def _simulate_write_and_verify_readback(
     return readback_snapshot
 
 
+_PLAIN_FIELD_KEYS = (
+    "plain_title",
+    "plain_gain_label",
+    "plain_remaining_label",
+    "plain_check_lights",
+    "plain_before_items",
+    "plain_after_items",
+    "e2e_replay_summary",
+)
+
+
+def _prepare_new_proposal(
+    ctx: RequestTenantStoreContext,
+    proposal_data: dict[str, Any],
+) -> dict[str, Any]:
+    """Validate and normalize a new proposal payload scoped to ctx."""
+    raw = copy.deepcopy(proposal_data)
+    raw_tenant = raw.get("tenant_id", ctx.tenant_id)
+    raw_store = raw.get("store_id", ctx.store_id)
+    if raw_tenant != ctx.tenant_id or raw_store != ctx.store_id:
+        raise ContractRejectedError(
+            "Isolation context mismatch between request context and proposal_data"
+        )
+
+    proposal_id = str(raw.get("proposal_id") or f"PROP-{_utc_now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}").strip()
+    entity_gid = str(raw.get("entity_gid") or "").strip()
+    title = str(raw.get("title") or "").strip()
+    autonomy_level = str(raw.get("autonomy_level") or "L2").strip().upper()
+    if not proposal_id or not entity_gid or not title:
+        raise ContractRejectedError("proposal_id, entity_gid, and title must be non-blank")
+
+    dry_run_diff = raw.get("dry_run_diff_json")
+    gate_results = raw.get("gate_results_json")
+    evidences = raw.get("evidences_json")
+    if not isinstance(dry_run_diff, dict) or not dry_run_diff:
+        raise ContractRejectedError("dry_run_diff_json must be a non-empty dict")
+    if not isinstance(gate_results, list):
+        raise ContractRejectedError("gate_results_json must be a list")
+    if not isinstance(evidences, list):
+        raise ContractRejectedError("evidences_json must be a list")
+
+    now_iso = _utc_now().isoformat()
+    normalized: dict[str, Any] = {
+        "tenant_id": ctx.tenant_id,
+        "store_id": ctx.store_id,
+        "proposal_id": proposal_id,
+        "entity_gid": entity_gid,
+        "title": title,
+        "autonomy_level": autonomy_level,
+        "status": "WAITING_APPROVAL",
+        "dry_run_diff_json": dry_run_diff,
+        "gate_results_json": gate_results,
+        "evidences_json": evidences,
+        "exception_rule_ref": raw.get("exception_rule_ref"),
+        "cm3_impact_json": raw.get("cm3_impact_json") if isinstance(raw.get("cm3_impact_json"), dict) else {},
+        "affected_sku_count": int(raw.get("affected_sku_count", 1)),
+        "waitpoint_timeout_label": str(raw.get("waitpoint_timeout_label") or "24h").strip() or "24h",
+        "before_snapshot_json": raw.get("before_snapshot_json") if isinstance(raw.get("before_snapshot_json"), dict) else {},
+        "after_snapshot_json": raw.get("after_snapshot_json") if isinstance(raw.get("after_snapshot_json"), dict) else {},
+        "created_at": str(raw.get("created_at") or now_iso),
+        "updated_at": str(raw.get("updated_at") or now_iso),
+    }
+    if normalized["affected_sku_count"] < 0:
+        raise ContractRejectedError("affected_sku_count must be >= 0")
+
+    try:
+        ChangeProposal(
+            proposal_id=normalized["proposal_id"],
+            tenant_id=normalized["tenant_id"],
+            store_id=normalized["store_id"],
+            entity_gid=normalized["entity_gid"],
+            autonomy_level=normalized["autonomy_level"],
+            dry_run_diff=normalized["dry_run_diff_json"],
+            gate_results=normalized["gate_results_json"],
+            evidences=normalized["evidences_json"],
+        )
+    except ValidationError as exc:
+        raise ContractRejectedError(str(exc)) from exc
+
+    for key in _PLAIN_FIELD_KEYS:
+        if key in raw and raw[key] is not None:
+            normalized[key] = raw[key]
+
+    return enrich_proposal_plain_fields(normalized)
+
+
 def _pgcode(exc: Exception) -> str | None:
     return getattr(exc, "pgcode", None) or getattr(exc, "sqlstate", None)
 
@@ -263,6 +364,84 @@ class InMemoryControlPlaneRepository:
                 denominator_record=copy.deepcopy(denom) if denom else None,
             )
 
+    def create_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Insert a new WAITING_APPROVAL proposal and its APPROVAL waitpoint."""
+        proposal = _prepare_new_proposal(ctx, proposal_data)
+        key = (ctx.tenant_id, ctx.store_id, proposal["proposal_id"])
+        now = _utc_now()
+        expires = now + timedelta(hours=24)
+
+        with self._lock:
+            if key in self._proposals:
+                raise ConflictError(
+                    f"Proposal '{proposal['proposal_id']}' already exists in active store context"
+                )
+            self._proposals[key] = copy.deepcopy(proposal)
+            waitpoint = {
+                "waitpoint_id": str(uuid.uuid4()),
+                "tenant_id": ctx.tenant_id,
+                "store_id": ctx.store_id,
+                "proposal_id": proposal["proposal_id"],
+                "mutation_id": None,
+                "waitpoint_type": "APPROVAL",
+                "status": "WAITING",
+                "expires_at": expires.isoformat(),
+                "resolved_by": None,
+                "resumed_at": None,
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat(),
+            }
+            self._waitpoints.append(waitpoint)
+            result = copy.deepcopy(proposal)
+            result["waitpoints"] = [copy.deepcopy(waitpoint)]
+            return result
+
+    def cancel_pending_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_id: str,
+        *,
+        reason: str = "",
+    ) -> dict[str, Any] | None:
+        """Remove an unapproved WAITING_APPROVAL proposal (used when reverting a recipe merge)."""
+        with self._lock:
+            key = (ctx.tenant_id, ctx.store_id, proposal_id)
+            proposal = self._proposals.get(key)
+            if proposal is None:
+                return None
+            if proposal["status"] != "WAITING_APPROVAL":
+                raise ConflictError(
+                    f"Proposal '{proposal_id}' is already '{proposal['status']}' and cannot be cancelled via revert"
+                )
+            has_ledger = any(
+                row["tenant_id"] == ctx.tenant_id
+                and row["store_id"] == ctx.store_id
+                and row.get("proposal_id") == proposal_id
+                for row in self._ledger
+            )
+            if has_ledger:
+                raise ConflictError(
+                    f"Proposal '{proposal_id}' already has ledger entries; use rollback instead"
+                )
+            removed = copy.deepcopy(self._proposals.pop(key))
+            self._waitpoints = [
+                wp
+                for wp in self._waitpoints
+                if not (
+                    wp["tenant_id"] == ctx.tenant_id
+                    and wp["store_id"] == ctx.store_id
+                    and wp["proposal_id"] == proposal_id
+                    and wp["waitpoint_type"] == "APPROVAL"
+                    and wp["status"] == "WAITING"
+                )
+            ]
+            removed["cancel_reason"] = reason
+            return removed
+
     def list_proposals(
         self,
         ctx: RequestTenantStoreContext,
@@ -272,7 +451,7 @@ class InMemoryControlPlaneRepository:
     ) -> list[dict[str, Any]]:
         with self._lock:
             results = [
-                copy.deepcopy(p)
+                enrich_proposal_plain_fields(p)
                 for p in self._proposals.values()
                 if p["tenant_id"] == ctx.tenant_id
                 and p["store_id"] == ctx.store_id
@@ -301,7 +480,7 @@ class InMemoryControlPlaneRepository:
                 and wp["store_id"] == ctx.store_id
                 and wp["proposal_id"] == proposal_id
             ]
-            result = copy.deepcopy(proposal)
+            result = enrich_proposal_plain_fields(proposal)
             result["review_notes"] = notes
             result["waitpoints"] = waitpoints
             return result
@@ -750,6 +929,22 @@ class PostgresControlPlaneRepository:
     ) -> None:
         self._database_url = database_url
         self._connection_factory = connection_factory or (lambda: connect_pg(self._database_url))
+        self._plain_meta_lock = threading.RLock()
+        self._plain_meta: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    def _enrich_pg_proposal(self, row_dict: dict[str, Any]) -> dict[str, Any]:
+        key = (
+            str(row_dict.get("tenant_id") or ""),
+            str(row_dict.get("store_id") or ""),
+            str(row_dict.get("proposal_id") or ""),
+        )
+        with self._plain_meta_lock:
+            override = self._plain_meta.get(key)
+        if override:
+            merged = {**copy.deepcopy(row_dict), **copy.deepcopy(override)}
+        else:
+            merged = row_dict
+        return enrich_proposal_plain_fields(merged)
 
     def _open_conn(self) -> Any:
         return self._connection_factory()
@@ -937,6 +1132,146 @@ class PostgresControlPlaneRepository:
             denominator_record=denom_dict,
         )
 
+    def create_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Insert a new WAITING_APPROVAL proposal and its APPROVAL waitpoint under RLS."""
+        proposal = _prepare_new_proposal(ctx, proposal_data)
+        conn = self._open_conn()
+        try:
+            with tenant_store_transaction(conn, ctx) as cur:
+                try:
+                    cur.execute(
+                        f"""
+                        INSERT INTO proposals (
+                            tenant_id, store_id, proposal_id, entity_gid, title,
+                            autonomy_level, status, dry_run_diff_json, gate_results_json,
+                            evidences_json, exception_rule_ref, cm3_impact_json,
+                            affected_sku_count, waitpoint_timeout_label,
+                            before_snapshot_json, after_snapshot_json
+                        )
+                        VALUES (
+                            %s, %s, %s, %s, %s,
+                            %s, %s, %s::jsonb, %s::jsonb,
+                            %s::jsonb, %s, %s::jsonb,
+                            %s, %s,
+                            %s::jsonb, %s::jsonb
+                        )
+                        RETURNING {', '.join(_PROPOSAL_COLUMNS)}
+                        """,
+                        (
+                            ctx.tenant_id,
+                            ctx.store_id,
+                            proposal["proposal_id"],
+                            proposal["entity_gid"],
+                            proposal["title"],
+                            proposal["autonomy_level"],
+                            "WAITING_APPROVAL",
+                            json.dumps(proposal["dry_run_diff_json"], ensure_ascii=False),
+                            json.dumps(proposal["gate_results_json"], ensure_ascii=False),
+                            json.dumps(proposal["evidences_json"], ensure_ascii=False),
+                            proposal["exception_rule_ref"],
+                            json.dumps(proposal["cm3_impact_json"], ensure_ascii=False),
+                            proposal["affected_sku_count"],
+                            proposal["waitpoint_timeout_label"],
+                            json.dumps(proposal["before_snapshot_json"], ensure_ascii=False),
+                            json.dumps(proposal["after_snapshot_json"], ensure_ascii=False),
+                        ),
+                    )
+                except Exception as exc:
+                    if _pgcode(exc) == "23505":
+                        raise ConflictError(
+                            f"Proposal '{proposal['proposal_id']}' already exists in active store context"
+                        ) from exc
+                    raise
+                created_row = _row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone())
+                cur.execute(
+                    f"""
+                    INSERT INTO waitpoints (
+                        tenant_id, store_id, proposal_id, waitpoint_type, status, expires_at
+                    )
+                    VALUES (%s, %s, %s, 'APPROVAL', 'WAITING', now() + interval '24 hours')
+                    RETURNING {', '.join(_WAITPOINT_COLUMNS)}
+                    """,
+                    (ctx.tenant_id, ctx.store_id, proposal["proposal_id"]),
+                )
+                waitpoint_row = _row_to_dict(_WAITPOINT_COLUMNS, cur.fetchone())
+        finally:
+            conn.close()
+
+        meta_key = (ctx.tenant_id, ctx.store_id, proposal["proposal_id"])
+        plain_override = {k: copy.deepcopy(proposal[k]) for k in _PLAIN_FIELD_KEYS if k in proposal}
+        with self._plain_meta_lock:
+            self._plain_meta[meta_key] = plain_override
+        enriched = self._enrich_pg_proposal(created_row)
+        enriched["waitpoints"] = [waitpoint_row]
+        return enriched
+
+    def cancel_pending_proposal(
+        self,
+        ctx: RequestTenantStoreContext,
+        proposal_id: str,
+        *,
+        reason: str = "",
+    ) -> dict[str, Any] | None:
+        """Delete an unapproved WAITING_APPROVAL proposal with no ledger/note refs under RLS."""
+        conn = self._open_conn()
+        try:
+            with tenant_store_transaction(conn, ctx) as cur:
+                cur.execute(
+                    f"SELECT {', '.join(_PROPOSAL_COLUMNS)} FROM proposals WHERE proposal_id = %s FOR UPDATE",
+                    (proposal_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    return None
+                proposal = _row_to_dict(_PROPOSAL_COLUMNS, row)
+                if proposal["status"] != "WAITING_APPROVAL":
+                    raise ConflictError(
+                        f"Proposal '{proposal_id}' is already '{proposal['status']}' and cannot be cancelled via revert"
+                    )
+                cur.execute(
+                    "SELECT 1 FROM ledger_mutations WHERE proposal_id = %s LIMIT 1",
+                    (proposal_id,),
+                )
+                if cur.fetchone() is not None:
+                    raise ConflictError(
+                        f"Proposal '{proposal_id}' already has ledger entries; use rollback instead"
+                    )
+                cur.execute(
+                    "SELECT 1 FROM proposal_review_notes WHERE proposal_id = %s LIMIT 1",
+                    (proposal_id,),
+                )
+                has_notes = cur.fetchone() is not None
+                if has_notes:
+                    cur.execute(
+                        "UPDATE waitpoints SET status = 'CANCELLED' WHERE proposal_id = %s AND waitpoint_type = 'APPROVAL' AND status = 'WAITING'",
+                        (proposal_id,),
+                    )
+                    cur.execute(
+                        "UPDATE proposals SET status = 'REJECTED' WHERE proposal_id = %s",
+                        (proposal_id,),
+                    )
+                else:
+                    cur.execute(
+                        "DELETE FROM waitpoints WHERE proposal_id = %s AND waitpoint_type = 'APPROVAL' AND status = 'WAITING'",
+                        (proposal_id,),
+                    )
+                    cur.execute(
+                        "DELETE FROM proposals WHERE proposal_id = %s",
+                        (proposal_id,),
+                    )
+        finally:
+            conn.close()
+
+        meta_key = (ctx.tenant_id, ctx.store_id, proposal_id)
+        with self._plain_meta_lock:
+            self._plain_meta.pop(meta_key, None)
+        proposal["cancel_reason"] = reason
+        return proposal
+
     def list_proposals(
         self,
         ctx: RequestTenantStoreContext,
@@ -961,7 +1296,7 @@ class PostgresControlPlaneRepository:
                     f"SELECT {', '.join(_PROPOSAL_COLUMNS)} FROM proposals{where_sql} ORDER BY proposal_id ASC",
                     tuple(params),
                 )
-                return [_row_to_dict(_PROPOSAL_COLUMNS, r) for r in cur.fetchall()]
+                return [self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, r)) for r in cur.fetchall()]
         finally:
             conn.close()
 
@@ -976,7 +1311,7 @@ class PostgresControlPlaneRepository:
                 row = cur.fetchone()
                 if row is None:
                     raise NotFoundError(f"Proposal '{proposal_id}' not found in active store context")
-                proposal = _row_to_dict(_PROPOSAL_COLUMNS, row)
+                proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, row))
                 cur.execute(
                     f"SELECT {', '.join(_NOTE_COLUMNS)} FROM proposal_review_notes WHERE proposal_id = %s ORDER BY created_at ASC",
                     (proposal_id,),
@@ -1199,7 +1534,7 @@ class PostgresControlPlaneRepository:
                     """,
                     (proposal_id,),
                 )
-                updated_proposal = _row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone())
+                updated_proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone()))
 
                 return {
                     "idempotent_replay": False,
@@ -1268,7 +1603,7 @@ class PostgresControlPlaneRepository:
                     """,
                     (new_status, proposal_id),
                 )
-                updated_proposal = _row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone())
+                updated_proposal = self._enrich_pg_proposal(_row_to_dict(_PROPOSAL_COLUMNS, cur.fetchone()))
 
                 cur.execute(
                     """

@@ -7,6 +7,7 @@ export type StitchIconName =
   | "growth"
   | "routines"
   | "governance"
+  | "storefront"
   | "lock"
   | "shield"
   | "check"
@@ -17,7 +18,11 @@ export type StitchIconName =
   | "globe"
   | "pulse"
   | "close"
-  | "fileDiff";
+  | "fileDiff"
+  | "search"
+  | "chevronDown"
+  | "image"
+  | "message";
 
 interface StitchIconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: StitchIconName;
@@ -95,6 +100,14 @@ function renderPath(name: StitchIconName) {
           <path d="M9 12l2 2 4-4" />
         </>
       );
+    case "storefront":
+      return (
+        <>
+          <path d="M3 9l2-5h14l2 5" />
+          <path d="M3 9v1a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9" />
+          <path d="M5 13v7h14v-7" />
+        </>
+      );
     case "lock":
       return (
         <>
@@ -164,6 +177,27 @@ function renderPath(name: StitchIconName) {
           <polyline points="14 2 14 8 20 8" />
           <path d="M12 11v4M10 13h4M10 17h4" />
         </>
+      );
+    case "search":
+      return (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </>
+      );
+    case "chevronDown":
+      return <polyline points="6 9 12 15 18 9" />;
+    case "image":
+      return (
+        <>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </>
+      );
+    case "message":
+      return (
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       );
   }
 }

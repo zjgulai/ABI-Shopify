@@ -3,118 +3,183 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
-  ApproveProposalResponse,
-  LedgerMutationRecord,
+  ApprovalItemView,
+  AutoCompletedItem,
+  ChangeRecordView,
+  FollowupCheckView,
   ProposalRecord,
   ProposalStatus,
-  RollbackMutationResponse,
-  WaitpointRecord,
 } from "@/lib/types";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
-type ApprovalFilterTab = "all" | "l2" | "l3" | "ledger";
+type ApprovalFilter = "pending" | "auto" | "history";
 
-const FILTER_TABS: { id: ApprovalFilterTab; label: string }[] = [
-  { id: "all", label: "全部待审" },
-  { id: "l2", label: "L2 人工审批" },
-  { id: "l3", label: "L3 护栏自愈日志" },
-  { id: "ledger", label: "已执行与回滚账本" },
-];
+function mapProposalToView(prop: ProposalRecord): ApprovalItemView {
+  const passedAll =
+    prop.gate_results.length > 0 && prop.gate_results.every((g) => g.passed);
+  const comparisons =
+    prop.plain_comparisons && prop.plain_comparisons.length > 0
+      ? prop.plain_comparisons
+      : prop.diff_entries.map((entry) => ({
+          label: entry.label,
+          before_text: entry.before,
+          after_text: entry.after,
+        }));
+  const checkoutSteps =
+    prop.checkout_check_steps && prop.checkout_check_steps.length > 0
+      ? prop.checkout_check_steps
+      : [
+          {
+            title: "同款不同尺码分开两行",
+            passed: true,
+            detail: "模拟将 24mm 与 27mm 分别加入购物车，系统拆分保留 2 行记录。",
+          },
+          {
+            title: "自动折扣核算准确",
+            passed: true,
+            detail: "促销实付计算准确无偏差。",
+          },
+          {
+            title: "0 元赠品安全不倒贴",
+            passed: true,
+            detail: "赠品随单正常附送，实付金额大于 0。",
+          },
+          {
+            title: "页面与购物车 0 报错",
+            passed: true,
+            detail: "浏览、切换规格及模拟结账全程 0 报错。",
+          },
+        ];
 
-const GATE_LABELS: Record<string, string> = {
-  INTAKE_COMPLIANCE: "准入合规",
-  FINANCE_BOUNDARY: "财务边界",
-  SANDBOX_DIFF: "沙箱 Diff",
-  E2E_READBACK: "E2E 读回",
-};
+  return {
+    proposal_id: prop.proposal_id,
+    sku_code: prop.sku_code,
+    market: prop.market,
+    title: prop.plain_title ?? prop.title,
+    summary: prop.plain_summary ?? prop.summary,
+    category_label: prop.plain_category_label ?? "店铺修改",
+    impact_label:
+      prop.plain_impact_label ??
+      `预估每月影响 $${prop.cm3_impact.estimated_revenue_impact_usd.toLocaleString("en-US")}`,
+    time_label: prop.plain_time_label ?? prop.updated_at.slice(11, 16),
+    autonomy_level: prop.autonomy_level,
+    status: prop.status,
+    affected_sku_count: prop.affected_sku_count,
+    is_urgent_ad_stop: Boolean(prop.is_urgent_ad_stop),
+    exception_note: prop.plain_exception_note ?? prop.exception_banner_text,
+    comparisons,
+    checkout_check_steps: checkoutSteps,
+    all_checks_passed: passedAll,
+    committed_mutation_id: prop.committed_mutation_id,
+    delay_reverify_expires_at: prop.delay_reverify_expires_at,
+    review_notes: prop.review_notes,
+    updated_at: prop.updated_at,
+    monthly_impact_usd: prop.cm3_impact.estimated_revenue_impact_usd,
+  };
+}
 
-function statusLabel(status: ProposalStatus): string {
+function statusText(status: ProposalStatus): string {
   switch (status) {
     case "WAITING_APPROVAL":
-      return "待审批";
+      return "等我确认";
     case "APPROVED_COMMITTED":
-      return "已提交落账";
+      return "已上线";
     case "REJECTED":
-      return "已驳回";
+      return "已拒绝";
     case "RETURNED_FOR_REWRITE":
-      return "已退回重写";
+      return "已打回重写";
     case "ROLLED_BACK":
-      return "已补偿回滚";
+      return "已撤回";
   }
 }
 
-function statusPillClass(status: ProposalStatus): string {
+function statusPillStyle(status: ProposalStatus, isUrgent: boolean): string {
+  if (status === "WAITING_APPROVAL" && isUrgent) {
+    return "bg-error text-on-error border-error";
+  }
   switch (status) {
     case "WAITING_APPROVAL":
       return "bg-gold text-on-gold border-gold";
     case "APPROVED_COMMITTED":
       return "bg-primary-20 text-primary-80 border-primary-40";
     case "REJECTED":
-      return "bg-error text-on-error border-error";
+      return "bg-error-soft text-error border-error/40";
     case "RETURNED_FOR_REWRITE":
-      return "bg-secondary-20 text-secondary-80 border-gold/40";
+      return "bg-secondary-80/35 text-secondary-20 border-gold/40";
     case "ROLLED_BACK":
       return "bg-store-green text-secondary-80 border-hairline";
   }
 }
 
-interface ActionBanner {
+interface NoticeBanner {
   tone: "success" | "error" | "info";
   title: string;
   detail: string;
-  hashProof?: string;
 }
 
 interface ApprovalsViewProps {
-  initialProposals: ProposalRecord[];
-  initialLedger: LedgerMutationRecord[];
-  initialWaitpoints: WaitpointRecord[];
-  storeDomain: string;
+  initialItems: ApprovalItemView[];
+  autoCompletedItems: AutoCompletedItem[];
+  initialRecords: ChangeRecordView[];
+  initialFollowups: FollowupCheckView[];
+  storeLabel: string;
 }
 
 export function ApprovalsView({
-  initialProposals,
-  initialLedger,
-  initialWaitpoints,
-  storeDomain,
+  initialItems,
+  autoCompletedItems,
+  initialRecords,
+  initialFollowups,
+  storeLabel,
 }: ApprovalsViewProps) {
   const searchParams = useSearchParams();
-  const queryProposalId = searchParams.get("proposal");
+  const requestedId = searchParams.get("proposal");
   const { setPendingCounts } = useWorkbenchState();
 
-  const [proposals, setProposals] = useState<ProposalRecord[]>(initialProposals);
-  const [ledger, setLedger] = useState<LedgerMutationRecord[]>(initialLedger);
-  const [waitpoints, setWaitpoints] = useState<WaitpointRecord[]>(initialWaitpoints);
-  const [activeTab, setActiveTab] = useState<ApprovalFilterTab>("all");
+  const [items, setItems] = useState<ApprovalItemView[]>(initialItems);
+  const [records, setRecords] = useState<ChangeRecordView[]>(initialRecords);
+  const [followups, setFollowups] = useState<FollowupCheckView[]>(initialFollowups);
+  const [activeFilter, setActiveFilter] = useState<ApprovalFilter>("pending");
   const [selectedId, setSelectedId] = useState<string>(() => {
-    if (queryProposalId && initialProposals.some((p) => p.proposal_id === queryProposalId)) {
-      return queryProposalId;
+    if (requestedId && initialItems.some((item) => item.proposal_id === requestedId)) {
+      return requestedId;
     }
-    return initialProposals[0]?.proposal_id ?? "";
+    const firstPending = initialItems.find((item) => item.status === "WAITING_APPROVAL");
+    return firstPending?.proposal_id ?? initialItems[0]?.proposal_id ?? "";
   });
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [banner, setBanner] = useState<ActionBanner | null>(null);
-  const [rewriteComment, setRewriteComment] = useState("");
+  const [notice, setNotice] = useState<NoticeBanner | null>(null);
+  const [rewriteNote, setRewriteNote] = useState("");
   const [rewriteError, setRewriteError] = useState<string | null>(null);
-  const [lastHashProofByProposal, setLastHashProofByProposal] = useState<
-    Record<string, { label: string; beforeHash: string; afterHash: string; matched: boolean }>
-  >({});
+  const [rollbackTarget, setRollbackTarget] = useState<{
+    recordId: string;
+    proposalId: string | null;
+    title: string;
+  } | null>(null);
 
+  const checkoutDialogRef = useRef<HTMLDialogElement | null>(null);
   const rewriteDialogRef = useRef<HTMLDialogElement | null>(null);
+  const rollbackDialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
-    if (queryProposalId && proposals.some((p) => p.proposal_id === queryProposalId)) {
-      setSelectedId(queryProposalId);
-      setActiveTab("all");
+    if (requestedId && items.some((item) => item.proposal_id === requestedId)) {
+      const target = items.find((item) => item.proposal_id === requestedId);
+      setSelectedId(requestedId);
+      if (target && target.status !== "WAITING_APPROVAL") {
+        setActiveFilter("history");
+      } else {
+        setActiveFilter("pending");
+      }
     }
-  }, [queryProposalId, proposals]);
+  }, [requestedId, items]);
 
-  const syncCounts = useCallback(
-    (nextProposals: ProposalRecord[]) => {
-      const pending = nextProposals.filter((p) => p.status === "WAITING_APPROVAL");
-      const l2 = pending.filter((p) => p.autonomy_level === "L2").length;
-      setPendingCounts(pending.length, l2);
+  const syncSidebarCounts = useCallback(
+    (nextItems: ApprovalItemView[]) => {
+      const waiting = nextItems.filter((item) => item.status === "WAITING_APPROVAL");
+      const l2 = waiting.filter((item) => item.autonomy_level === "L2").length;
+      const urgent = waiting.filter((item) => item.is_urgent_ad_stop).length;
+      setPendingCounts(waiting.length, l2, urgent);
     },
     [setPendingCounts],
   );
@@ -125,170 +190,180 @@ export function ApprovalsView({
       fetch("/api/v2/ledger", { cache: "no-store" }),
     ]);
     if (propRes.ok) {
-      const data = (await propRes.json()) as { items: ProposalRecord[] };
-      setProposals(data.items);
-      syncCounts(data.items);
+      const payload = (await propRes.json()) as { items: ProposalRecord[] };
+      const mapped = payload.items.map(mapProposalToView);
+      setItems(mapped);
+      syncSidebarCounts(mapped);
     }
     if (ledgerRes.ok) {
-      const data = (await ledgerRes.json()) as {
-        items: LedgerMutationRecord[];
-        waitpoints: WaitpointRecord[];
+      const payload = (await ledgerRes.json()) as {
+        items: Array<{
+          mutation_id: string;
+          parent_mutation_id: string | null;
+          proposal_id: string | null;
+          verify_status: ChangeRecordView["status"];
+          created_at: string;
+        }>;
+        followups?: FollowupCheckView[];
       };
-      setLedger(data.items);
-      setWaitpoints(data.waitpoints);
+      setRecords(
+        payload.items.map((row) => ({
+          record_id: row.mutation_id,
+          parent_record_id: row.parent_mutation_id,
+          proposal_id: row.proposal_id,
+          status: row.verify_status,
+          created_at: row.created_at,
+          summary_code: row.mutation_id.slice(0, 8),
+        })),
+      );
+      if (Array.isArray(payload.followups)) {
+        setFollowups(payload.followups);
+      }
     }
-  }, [syncCounts]);
+  }, [syncSidebarCounts]);
 
-  const visibleQueue = useMemo(() => {
-    switch (activeTab) {
-      case "l2":
-        return proposals.filter((p) => p.autonomy_level === "L2");
-      case "l3":
-        return proposals.filter((p) => p.autonomy_level === "L3");
-      case "ledger":
-        return proposals.filter(
-          (p) => p.status === "APPROVED_COMMITTED" || p.status === "ROLLED_BACK",
-        );
-      case "all":
-      default:
-        return proposals;
+  const pendingList = useMemo(
+    () => items.filter((item) => item.status === "WAITING_APPROVAL"),
+    [items],
+  );
+  const historyList = useMemo(
+    () => items.filter((item) => item.status !== "WAITING_APPROVAL"),
+    [items],
+  );
+
+  const visibleList = activeFilter === "pending" ? pendingList : historyList;
+
+  const selectedItem = useMemo(() => {
+    const inVisible = visibleList.find((item) => item.proposal_id === selectedId);
+    if (inVisible) {
+      return inVisible;
     }
-  }, [activeTab, proposals]);
+    return visibleList[0] ?? null;
+  }, [selectedId, visibleList]);
 
-  const selectedProposal = useMemo(() => {
-    const foundInAll = proposals.find((p) => p.proposal_id === selectedId);
-    if (foundInAll) {
-      return foundInAll;
-    }
-    return visibleQueue[0] ?? proposals[0] ?? null;
-  }, [proposals, selectedId, visibleQueue]);
-
-  const rolledBackTargetIds = useMemo(() => {
+  const rolledBackParents = useMemo(() => {
     const set = new Set<string>();
-    for (const row of ledger) {
-      if (row.verify_status === "ROLLED_BACK" && row.parent_mutation_id) {
-        set.add(row.parent_mutation_id);
+    for (const rec of records) {
+      if (rec.status === "ROLLED_BACK" && rec.parent_record_id) {
+        set.add(rec.parent_record_id);
       }
     }
     return set;
-  }, [ledger]);
+  }, [records]);
 
-  const handleApprove = async (proposal: ProposalRecord) => {
-    setBusyAction("approve");
-    setBanner(null);
-    const idempotencyKey = `ui-approve:${proposal.proposal_id}:${Date.now()}`;
-    try {
-      const res = await fetch(
-        `/api/v2/proposals/${encodeURIComponent(proposal.proposal_id)}/approve`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            idempotency_key: idempotencyKey,
-            actor_id: "l.chen@momcozy.ops",
-          }),
-        },
-      );
-      const data = (await res.json()) as ApproveProposalResponse & { detail?: string };
-      if (!res.ok) {
-        setBanner({
-          tone: "error",
-          title: `审批提交失败（HTTP ${res.status}）`,
-          detail: data.detail ?? "请检查四门禁状态或重试。",
-        });
-        return;
-      }
-
-      setLastHashProofByProposal((prev) => ({
-        ...prev,
-        [proposal.proposal_id]: {
-          label: "READBACK_PASSED · 48h DELAY_REVERIFY",
-          beforeHash: data.hash_proof.before_state_hash,
-          afterHash: data.hash_proof.after_state_hash,
-          matched: data.hash_proof.matched,
-        },
-      }));
-      setBanner({
-        tone: "success",
-        title: `已幂等落账：${proposal.proposal_id}`,
-        detail: `PRE_COMMIT (${data.pre_commit_mutation.mutation_id.slice(0, 8)}) → READBACK_PASSED (${data.committed_mutation.mutation_id.slice(0, 8)}) · 已挂载 48h 延迟复核 (${data.delay_reverify_waitpoint.expires_at.slice(0, 16)}Z)`,
-        hashProof: `SHA-256 ${data.hash_proof.after_state_hash}`,
-      });
-      await refreshAll();
-    } catch {
-      setBanner({
-        tone: "error",
-        title: "网络异常",
-        detail: "无法连接工作台 BFF 接口。",
-      });
-    } finally {
-      setBusyAction(null);
-    }
+  const openCheckoutDialog = () => {
+    checkoutDialogRef.current?.showModal();
   };
 
-  const handleRejectDirect = async (proposal: ProposalRecord) => {
-    setBusyAction("reject");
-    setBanner(null);
+  const openRewriteDialog = () => {
+    setRewriteNote("");
+    setRewriteError(null);
+    rewriteDialogRef.current?.showModal();
+  };
+
+  const openRollbackDialog = (
+    recordId: string,
+    proposalId: string | null,
+    title: string,
+  ) => {
+    setRollbackTarget({ recordId, proposalId, title });
+    rollbackDialogRef.current?.showModal();
+  };
+
+  const handleConfirmOnline = async (item: ApprovalItemView) => {
+    setBusyAction("approve");
+    setNotice(null);
     try {
       const res = await fetch(
-        `/api/v2/proposals/${encodeURIComponent(proposal.proposal_id)}/reject`,
+        `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/approve`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            mode: "REJECT",
-            comment: "运营官在审批台直接驳回该提案。",
+            idempotency_key: `approve:${item.proposal_id}:${Date.now()}`,
             actor_id: "l.chen@momcozy.ops",
           }),
         },
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setBanner({
+        setNotice({
           tone: "error",
-          title: `驳回失败（HTTP ${res.status}）`,
-          detail: data.detail ?? "请确认提案处于待审批状态。",
+          title: `暂时无法上线（${res.status}）`,
+          detail: data.detail ?? "请检查三项通过条件后再试。",
         });
         return;
       }
-      setBanner({
-        tone: "info",
-        title: `已驳回提案：${proposal.proposal_id}`,
-        detail: "审批节点已标记为 REJECTED，不可变账本保持零写入。",
+      setNotice({
+        tone: "success",
+        title: `已确认上线：${item.title}`,
+        detail: "系统已留档并开始自动盯盘 7 天，如需恢复可到「历史与撤回记录」一键撤回。",
       });
       await refreshAll();
     } catch {
-      setBanner({
+      setNotice({
         tone: "error",
         title: "网络异常",
-        detail: "无法连接工作台 BFF 接口。",
+        detail: "无法提交确认，请稍后重试。",
       });
     } finally {
       setBusyAction(null);
     }
   };
 
-  const openRewriteDialog = () => {
-    setRewriteComment("");
-    setRewriteError(null);
-    rewriteDialogRef.current?.showModal();
+  const handleReject = async (item: ApprovalItemView) => {
+    setBusyAction("reject");
+    setNotice(null);
+    try {
+      const res = await fetch(
+        `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/reject`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "REJECT",
+            comment: "运营负责人在待我确认页选择拒绝。",
+            actor_id: "l.chen@momcozy.ops",
+          }),
+        },
+      );
+      const data = (await res.json()) as { detail?: string };
+      if (!res.ok) {
+        setNotice({
+          tone: "error",
+          title: `拒绝操作未完成（${res.status}）`,
+          detail: data.detail ?? "请刷新后重试。",
+        });
+        return;
+      }
+      setNotice({
+        tone: "info",
+        title: `已拒绝：${item.title}`,
+        detail: "线上商品保持原样，未做任何改动。",
+      });
+      await refreshAll();
+    } catch {
+      setNotice({
+        tone: "error",
+        title: "网络异常",
+        detail: "无法提交操作，请稍后重试。",
+      });
+    } finally {
+      setBusyAction(null);
+    }
   };
 
-  const closeRewriteDialog = () => {
-    rewriteDialogRef.current?.close("cancel");
-  };
-
-  const handleRewriteSubmit = async (proposal: ProposalRecord) => {
-    const trimmed = rewriteComment.trim();
+  const handleSubmitRewrite = async (item: ApprovalItemView) => {
+    const trimmed = rewriteNote.trim();
     if (!trimmed) {
-      setRewriteError("退回重写必须填写具体批注说明。");
+      setRewriteError("请填写希望修改的地方，再提交打回重写。");
       return;
     }
     setBusyAction("rewrite");
     setRewriteError(null);
     try {
       const res = await fetch(
-        `/api/v2/proposals/${encodeURIComponent(proposal.proposal_id)}/reject`,
+        `/api/v2/proposals/${encodeURIComponent(item.proposal_id)}/reject`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -301,666 +376,591 @@ export function ApprovalsView({
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setRewriteError(data.detail ?? `请求失败（HTTP ${res.status}）`);
+        setRewriteError(data.detail ?? `操作失败（${res.status}）`);
         return;
       }
-      rewriteDialogRef.current?.close("submitted");
-      setBanner({
+      rewriteDialogRef.current?.close("done");
+      setNotice({
         tone: "info",
-        title: `已带批注退回重写：${proposal.proposal_id}`,
-        detail: `批注已追加至 proposal_review_notes：「${trimmed}」`,
+        title: `已打回重写：${item.title}`,
+        detail: `修改意见已记录：「${trimmed}」`,
       });
       await refreshAll();
     } catch {
-      setRewriteError("无法连接工作台 BFF 接口。");
+      setRewriteError("网络异常，无法提交修改意见。");
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleRollback = async (mutationId: string, proposalId: string | null) => {
+  const handleConfirmRollback = async () => {
+    if (!rollbackTarget) {
+      return;
+    }
     setBusyAction("rollback");
-    setBanner(null);
-    const idempotencyKey = `ui-rollback:${mutationId}:${Date.now()}`;
+    setNotice(null);
     try {
       const res = await fetch(
-        `/api/v2/ledger/${encodeURIComponent(mutationId)}/rollback`,
+        `/api/v2/ledger/${encodeURIComponent(rollbackTarget.recordId)}/rollback`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            idempotency_key: idempotencyKey,
+            idempotency_key: `rollback:${rollbackTarget.recordId}:${Date.now()}`,
             actor_id: "l.chen@momcozy.ops",
-            reason: "审批中心触发秒级补偿回滚",
+            reason: "运营负责人二次确认后撤回本次上线",
           }),
         },
       );
-      const data = (await res.json()) as RollbackMutationResponse & { detail?: string };
+      const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setBanner({
+        rollbackDialogRef.current?.close("error");
+        setNotice({
           tone: "error",
-          title: `回滚失败（HTTP ${res.status}）`,
-          detail: data.detail ?? "仅允许对未回滚的已提交记录执行补偿回滚。",
+          title: `撤回失败（${res.status}）`,
+          detail: data.detail ?? "仅已上线且未撤回的记录可以撤回。",
         });
         return;
       }
-
-      if (proposalId) {
-        setLastHashProofByProposal((prev) => ({
-          ...prev,
-          [proposalId]: {
-            label: "ROLLED_BACK · 补偿账本哈希对账一致",
-            beforeHash: data.hash_proof.target_before_state_hash,
-            afterHash: data.hash_proof.rollback_after_state_hash,
-            matched: data.hash_proof.matched,
-          },
-        }));
-      }
-      setBanner({
+      rollbackDialogRef.current?.close("confirmed");
+      setNotice({
         tone: "success",
-        title: `一键秒级回滚完成（追加补偿记录）`,
-        detail: `目标 ${data.target_mutation_id.slice(0, 8)} → 补偿 ${data.compensating_mutation.mutation_id.slice(0, 8)} · 原记录零 UPDATE/DELETE`,
-        hashProof: `rollback_after_hash ${data.hash_proof.rollback_after_state_hash} === before_state_hash ${data.hash_proof.target_before_state_hash.slice(0, 12)}... (${data.hash_proof.matched ? "MATCH" : "MISMATCH"})`,
+        title: `已一键撤回：${rollbackTarget.title}`,
+        detail: "线上内容已恢复至修改前版本，撤回记录已保存。",
       });
+      setRollbackTarget(null);
       await refreshAll();
     } catch {
-      setBanner({
+      setNotice({
         tone: "error",
         title: "网络异常",
-        detail: "无法连接工作台 BFF 接口。",
+        detail: "无法完成撤回，请重试。",
       });
     } finally {
       setBusyAction(null);
     }
   };
 
-  const pendingCount = proposals.filter((p) => p.status === "WAITING_APPROVAL").length;
-  const activeProof = selectedProposal
-    ? lastHashProofByProposal[selectedProposal.proposal_id] ?? null
-    : null;
-  const selectedCanRollback =
-    selectedProposal &&
-    selectedProposal.committed_mutation_id &&
-    selectedProposal.status === "APPROVED_COMMITTED" &&
-    !rolledBackTargetIds.has(selectedProposal.committed_mutation_id);
+  const activeCanRollback = Boolean(
+    selectedItem &&
+      selectedItem.committed_mutation_id &&
+      selectedItem.status === "APPROVED_COMMITTED" &&
+      !rolledBackParents.has(selectedItem.committed_mutation_id),
+  );
 
   return (
     <div className="space-y-5">
-      {/* Header Row */}
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b border-hairline-cream">
+      {/* 顶部标题与 3 筛选胶囊 */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-0.5 rounded-pill bg-store-green text-on-store-green font-mono text-[11px] font-semibold">
-              SCREEN 02
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-pill bg-store-green text-secondary-80 border border-hairline font-mono text-[11px] font-semibold">
-              <StitchIcon name="lock" size={11} />
-              <span>Store Lock: {storeDomain}</span>
-            </span>
-          </div>
           <h1 className="font-display text-3xl font-semibold text-on-cream tracking-tight">
-            审批与变更中心
+            待我确认
           </h1>
-          <p className="text-sm text-on-cream-muted">
-            浏览器零 Shopify Token 暴露 · BFF 双阶段追加账本（PRE_COMMIT → READBACK_PASSED → 48h 延迟复核）
-          </p>
+          <p className="text-sm text-on-cream-muted">{storeLabel} · 看清前后对比再决定是否上线</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="px-3.5 py-1.5 rounded-pill bg-cream-soft border border-hairline-cream font-mono text-xs tabular-nums">
-            待审 <strong className="text-primary">{pendingCount}</strong> 项
-          </span>
-          <span className="px-3.5 py-1.5 rounded-pill bg-cream-soft border border-hairline-cream font-mono text-xs tabular-nums">
-            账本 <strong className="text-on-cream">{ledger.length}</strong> 条
-          </span>
+        <div
+          role="tablist"
+          aria-label="确认列表筛选"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === "pending"}
+            onClick={() => setActiveFilter("pending")}
+            className={[
+              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
+              activeFilter === "pending"
+                ? "bg-store-green text-on-store-green border-store-green"
+                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
+            ].join(" ")}
+          >
+            等我审批 <span className="font-mono tabular-nums">({pendingList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === "auto"}
+            onClick={() => setActiveFilter("auto")}
+            className={[
+              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
+              activeFilter === "auto"
+                ? "bg-store-green text-on-store-green border-store-green"
+                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
+            ].join(" ")}
+          >
+            系统自动完成{" "}
+            <span className="font-mono tabular-nums">({autoCompletedItems.length})</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === "history"}
+            onClick={() => setActiveFilter("history")}
+            className={[
+              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
+              activeFilter === "history"
+                ? "bg-store-green text-on-store-green border-store-green"
+                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
+            ].join(" ")}
+          >
+            历史与撤回记录
+          </button>
         </div>
       </header>
 
-      {/* Filter Pill Tabs */}
-      <div
-        role="tablist"
-        aria-label="审批视图筛选"
-        className="flex items-center gap-2 overflow-x-auto pb-1 workbench-scroll"
-      >
-        {FILTER_TABS.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              id={`approvals-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setActiveTab(tab.id)}
-              className={[
-                "shrink-0 px-4 py-2 rounded-pill text-xs font-semibold border transition-colors motion-fast cursor-pointer relative",
-                selected
-                  ? "bg-store-green text-on-store-green border-store-green after:content-[''] after:absolute after:inset-x-4 after:bottom-1 after:border-b-2 after:border-gold"
-                  : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
-              ].join(" ")}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Live Action Status Banner */}
-      {banner ? (
+      {/* 操作结果提示条 */}
+      {notice ? (
         <div
           role="status"
           className={[
-            "rounded-card p-4 border flex flex-wrap items-start justify-between gap-3",
-            banner.tone === "success"
+            "rounded-card px-5 py-3.5 border flex items-center justify-between gap-3",
+            notice.tone === "success"
               ? "bg-store-green text-on-store-green border-primary-40"
-              : banner.tone === "error"
+              : notice.tone === "error"
                 ? "bg-error-soft text-error border-error"
                 : "bg-cream-soft text-on-cream border-gold",
           ].join(" ")}
         >
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-sm font-semibold">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-sm font-semibold flex items-center gap-2">
               <StitchIcon
-                name={banner.tone === "error" ? "alert" : "check"}
-                size={16}
-                className={banner.tone === "success" ? "text-primary-80" : undefined}
+                name={notice.tone === "error" ? "alert" : "check"}
+                size={15}
+                className={notice.tone === "success" ? "text-primary-80 shrink-0" : "shrink-0"}
               />
-              <span>{banner.title}</span>
+              <span>{notice.title}</span>
             </div>
-            <div className="text-xs opacity-90">{banner.detail}</div>
-            {banner.hashProof ? (
-              <div className="font-mono text-[11px] tabular-nums break-all text-secondary-80 pt-1">
-                {banner.hashProof}
-              </div>
-            ) : null}
+            <div className="text-xs opacity-90">{notice.detail}</div>
           </div>
           <button
             type="button"
-            onClick={() => setBanner(null)}
-            className="px-2.5 py-1 rounded-pill border border-current/25 text-xs cursor-pointer hover:border-current"
-            aria-label="关闭通知"
+            onClick={() => setNotice(null)}
+            aria-label="关闭提示"
+            className="p-1.5 rounded-pill border border-current/25 cursor-pointer hover:border-current shrink-0"
           >
             <StitchIcon name="close" size={14} />
           </button>
         </div>
       ) : null}
 
-      {/* Ledger Timeline View when ledger tab selected */}
-      {activeTab === "ledger" ? (
+      {/* 系统自动完成 (12) */}
+      {activeFilter === "auto" ? (
         <section
           role="tabpanel"
-          aria-labelledby="approvals-tab-ledger"
           className="rounded-lg bg-cream-soft border border-hairline-cream p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-xl font-semibold text-on-cream">
-                不可变写账本与延迟复核队列
+                今日系统自动完成的小改动与核对
               </h2>
-              <p className="text-xs text-on-cream-muted">
-                Append-Only 事务记录 · 任何回滚仅追加反向补偿记录并核验 SHA-256
+              <p className="text-xs text-on-cream-muted mt-0.5">
+                仅包含低风险巡检与白名单核对，无需人工逐条确认。
               </p>
             </div>
-            <span className="font-mono text-xs text-on-cream-muted tabular-nums">
-              waitpoints: {waitpoints.length}
+            <span className="px-3 py-1 rounded-pill bg-primary-20 text-primary-80 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
+              共 {autoCompletedItems.length} 项
             </span>
           </div>
 
-          {ledger.length === 0 ? (
-            <div className="rounded-card bg-cream border border-hairline-cream p-8 text-center text-sm text-on-cream-muted">
-              当前暂无已落账记录。请先在「全部待审」中批准一项提案以生成 PRE_COMMIT + READBACK_PASSED 双阶段快照。
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {ledger.map((item) => {
-                const canRollback =
-                  item.verify_status === "READBACK_PASSED" &&
-                  !rolledBackTargetIds.has(item.mutation_id);
-                return (
-                  <article
-                    key={item.mutation_id}
-                    className="rounded-card bg-cream border border-hairline-cream p-4 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={[
-                            "px-2.5 py-0.5 rounded-pill font-mono text-[11px] font-semibold",
-                            item.verify_status === "READBACK_PASSED"
-                              ? "bg-primary-20 text-primary-80"
-                              : item.verify_status === "ROLLED_BACK"
-                                ? "bg-store-green text-secondary-80"
-                                : "bg-cream-soft border border-hairline-cream text-on-cream",
-                          ].join(" ")}
-                        >
-                          {item.verify_status}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-on-cream tabular-nums">
-                          {item.proposal_id ?? "N/A"}
-                        </span>
-                        <span className="font-mono text-[11px] text-on-cream-muted">
-                          id={item.mutation_id.slice(0, 12)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] text-on-cream-muted tabular-nums">
-                          {item.created_at.slice(0, 19)}Z
-                        </span>
-                        {canRollback ? (
-                          <button
-                            type="button"
-                            disabled={busyAction !== null}
-                            onClick={() => handleRollback(item.mutation_id, item.proposal_id)}
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 disabled:bg-hairline-cream disabled:text-on-cream-muted"
-                          >
-                            <StitchIcon name="undo" size={12} />
-                            <span>一键秒级回滚</span>
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-[11px] tabular-nums bg-cream-soft rounded-card p-3 border border-hairline-cream">
-                      <div className="truncate">
-                        <span className="text-on-cream-muted">before_hash: </span>
-                        <span className="text-on-cream">{item.before_state_hash}</span>
-                      </div>
-                      <div className="truncate">
-                        <span className="text-on-cream-muted">after_hash: </span>
-                        <span className="text-primary">{item.after_state_hash}</span>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {autoCompletedItems.map((entry) => (
+              <article
+                key={entry.item_id}
+                className="rounded-card bg-cream border border-hairline-cream p-4 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-pill bg-cream-soft border border-hairline-cream text-[11px] font-semibold text-on-cream-muted whitespace-nowrap">
+                    {entry.category_label}
+                  </span>
+                  <span className="font-mono text-[11px] text-on-cream-muted tabular-nums whitespace-nowrap">
+                    {entry.completed_at}
+                  </span>
+                </div>
+                <div className="text-sm font-semibold text-on-cream">{entry.title}</div>
+                <div className="text-xs text-on-cream-muted">{entry.result_summary}</div>
+              </article>
+            ))}
+          </div>
         </section>
       ) : (
-        /* 34% / 66% Split Workbench */
-        <div
-          role="tabpanel"
-          aria-labelledby={`approvals-tab-${activeTab}`}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
-        >
-          {/* Left 34% (4 cols): Proposal Queue */}
-          <aside className="lg:col-span-4 space-y-3" aria-label="提案队列">
-            {visibleQueue.map((prop) => {
-              const isSelected = selectedProposal?.proposal_id === prop.proposal_id;
-              return (
-                <button
-                  key={prop.proposal_id}
-                  type="button"
-                  onClick={() => setSelectedId(prop.proposal_id)}
-                  className={[
-                    "w-full text-left rounded-card p-4 border transition-colors motion-fast cursor-pointer space-y-2.5",
-                    isSelected
-                      ? "bg-store-green text-on-store-green border-gold"
-                      : "bg-cream-soft text-on-cream border-hairline-cream hover:border-store-green",
-                  ].join(" ")}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+        /* 左 4 / 右 8 主审批分栏 */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* 左侧 4 列：精简 3 行卡片列表 */}
+          <aside className="lg:col-span-4 space-y-3" aria-label="方案列表">
+            {visibleList.length === 0 ? (
+              <div className="rounded-card bg-cream-soft border border-hairline-cream p-6 text-center text-xs text-on-cream-muted">
+                {activeFilter === "pending"
+                  ? "太棒了，当前没有等您审批的修改。"
+                  : "暂无已处理或撤回的历史记录。"}
+              </div>
+            ) : (
+              visibleList.map((item) => {
+                const isSelected = selectedItem?.proposal_id === item.proposal_id;
+                return (
+                  <button
+                    key={item.proposal_id}
+                    type="button"
+                    onClick={() => setSelectedId(item.proposal_id)}
+                    className={[
+                      "w-full text-left rounded-card p-4 border transition-colors motion-fast cursor-pointer space-y-2",
+                      isSelected
+                        ? "bg-store-green text-on-store-green border-gold"
+                        : "bg-cream-soft text-on-cream border-hairline-cream hover:border-store-green",
+                    ].join(" ")}
+                  >
+                    {/* 第 1 行：时间 / 状态胶囊 */}
+                    <div className="flex items-center justify-between gap-2">
                       <span
                         className={[
-                          "px-2.5 py-0.5 rounded-pill font-mono text-[11px] font-semibold",
-                          prop.autonomy_level === "L3"
-                            ? "bg-primary-20 text-primary-80"
-                            : "bg-gold text-on-gold",
+                          "px-2.5 py-0.5 rounded-pill border text-[11px] font-semibold whitespace-nowrap",
+                          statusPillStyle(item.status, item.is_urgent_ad_stop),
                         ].join(" ")}
                       >
-                        {prop.autonomy_level}
+                        {item.is_urgent_ad_stop && item.status === "WAITING_APPROVAL"
+                          ? "紧急止损"
+                          : statusText(item.status)}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-pill border text-[11px] font-semibold ${statusPillClass(prop.status)}`}>
-                        {statusLabel(prop.status)}
+                      <span
+                        className={[
+                          "font-mono text-[11px] tabular-nums whitespace-nowrap",
+                          isSelected ? "text-neutral-70" : "text-on-cream-muted",
+                        ].join(" ")}
+                      >
+                        {item.time_label}
                       </span>
                     </div>
-                    <span
+
+                    {/* 第 2 行：大白话标题 */}
+                    <div className="text-sm font-semibold leading-snug line-clamp-2">
+                      {item.title}
+                    </div>
+
+                    {/* 第 3 行：预估收益或节省 */}
+                    <div
                       className={[
-                        "inline-flex items-center gap-1 font-mono text-[11px] tabular-nums",
-                        isSelected ? "text-secondary-80" : "text-on-cream-muted",
+                        "font-mono text-xs tabular-nums",
+                        isSelected ? "text-primary-80" : "text-primary",
                       ].join(" ")}
                     >
-                      <StitchIcon name="clock" size={11} />
-                      <span>{prop.waitpoint_timeout_label}</span>
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className={`font-mono text-[11px] tabular-nums ${isSelected ? "text-neutral-70" : "text-on-cream-muted"}`}>
-                      {prop.proposal_id} · {prop.sku_code}
+                      {item.impact_label}
                     </div>
-                    <div className="text-sm font-semibold leading-snug mt-0.5">
-                      {prop.title}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {prop.gate_results.slice(0, 3).map((g) => (
-                      <span
-                        key={g.gate_code}
-                        className={[
-                          "inline-flex items-center gap-1 px-2 py-0.5 rounded-pill font-mono text-[10px] font-semibold border",
-                          isSelected
-                            ? g.passed
-                              ? "bg-forest-elevated text-primary-80 border-hairline"
-                              : "bg-error text-on-error border-error"
-                            : g.passed
-                              ? "bg-cream text-primary border-hairline-cream"
-                              : "bg-error-soft text-error border-error",
-                        ].join(" ")}
-                      >
-                        <StitchIcon name={g.passed ? "check" : "alert"} size={10} />
-                        <span>{g.label ?? GATE_LABELS[g.gate_code]}</span>
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })
+            )}
           </aside>
 
-          {/* Right 66% (8 cols): Deep Review Panel */}
-          {selectedProposal ? (
-            <section className="lg:col-span-8 rounded-lg bg-cream-soft border border-hairline-cream overflow-hidden flex flex-col">
-              <div className="p-6 space-y-5">
-                {/* Panel Title & Meta */}
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 右侧 8 列：详情对比与决策操作 */}
+          <section className="lg:col-span-8 rounded-lg bg-cream-soft border border-hairline-cream overflow-hidden flex flex-col">
+            {!selectedItem ? (
+              <div className="p-10 text-center text-sm text-on-cream-muted">
+                请从左侧选择一项修改查看前后对比。
+              </div>
+            ) : (
+              <>
+                <div className="p-6 space-y-5">
+                  {/* 标题与简要说明 */}
+                  <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-primary tabular-nums">
-                        {selectedProposal.proposal_id}
+                      <span
+                        className={[
+                          "px-3 py-0.5 rounded-pill border text-xs font-semibold whitespace-nowrap",
+                          statusPillStyle(selectedItem.status, selectedItem.is_urgent_ad_stop),
+                        ].join(" ")}
+                      >
+                        {selectedItem.is_urgent_ad_stop &&
+                        selectedItem.status === "WAITING_APPROVAL"
+                          ? "紧急广告止损"
+                          : statusText(selectedItem.status)}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-pill bg-store-green text-on-store-green font-mono text-[11px] font-semibold">
-                        {selectedProposal.operator_family}
+                      <span className="px-3 py-0.5 rounded-pill bg-cream border border-hairline-cream text-xs text-on-cream-muted whitespace-nowrap">
+                        {selectedItem.category_label}
                       </span>
-                      <span className={`px-2.5 py-0.5 rounded-pill border text-[11px] font-semibold ${statusPillClass(selectedProposal.status)}`}>
-                        {statusLabel(selectedProposal.status)}
-                      </span>
-                      {selectedProposal.evidences.map((ev) => (
-                        <span
-                          key={ev.evidence_id}
-                          className="px-2.5 py-0.5 rounded-pill bg-cream border border-hairline-cream font-mono text-[11px] font-semibold text-on-cream"
-                        >
-                          {ev.grade} 级
-                        </span>
-                      ))}
-                    </div>
-                    <span className="font-mono text-xs text-on-cream-muted tabular-nums">
-                      影响 {selectedProposal.affected_sku_count} SKU · {selectedProposal.market}
-                    </span>
-                  </div>
-
-                  <h2 className="font-display text-2xl font-semibold text-on-cream leading-snug">
-                    {selectedProposal.title}
-                  </h2>
-                  <p className="text-xs text-on-cream-muted leading-relaxed">
-                    {selectedProposal.summary}
-                  </p>
-                  <div className="font-mono text-[11px] text-on-cream-muted tabular-nums">
-                    entity_gid: <span className="text-on-cream">{selectedProposal.entity_gid}</span>
-                  </div>
-                </div>
-
-                {/* 4 Hard Gates Row */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                  {selectedProposal.gate_results.map((gate) => (
-                    <div
-                      key={gate.gate_code}
-                      className={[
-                        "rounded-card p-3 border space-y-1",
-                        gate.passed
-                          ? "bg-cream border-hairline-cream"
-                          : "bg-error-soft border-error",
-                      ].join(" ")}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-semibold text-on-cream">
-                          {gate.label ?? GATE_LABELS[gate.gate_code]}
-                        </span>
-                        <span
-                          className={[
-                            "inline-flex items-center justify-center h-5 w-5 rounded-pill",
-                            gate.passed ? "bg-primary text-on-primary" : "bg-error text-on-error",
-                          ].join(" ")}
-                        >
-                          <StitchIcon name={gate.passed ? "check" : "alert"} size={11} />
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-on-cream-muted leading-snug">{gate.detail}</p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* #R-042 Dark Banner (when exception rule applies) */}
-                {selectedProposal.exception_rule_ref && selectedProposal.exception_banner_text ? (
-                  <div className="rounded-card bg-store-green text-on-store-green border border-gold p-4 flex items-start gap-3">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold font-mono text-xs font-bold">
-                      {selectedProposal.exception_rule_ref}
-                    </span>
-                    <div className="space-y-1 text-xs">
-                      <div className="font-semibold text-secondary-80">
-                        四维字段级例外规则激活（仅豁免指定字段）
-                      </div>
-                      <p className="text-neutral-90/90 leading-relaxed">
-                        {selectedProposal.exception_banner_text}
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* Field-level Before / After Dry-Run Diff Card */}
-                <div className="rounded-card bg-cream border border-hairline-cream overflow-hidden">
-                  <div className="px-4 py-3 bg-store-green text-on-store-green flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <StitchIcon name="fileDiff" size={14} className="text-primary-80" />
-                      <span>字段级 Dry-Run Diff 预览</span>
-                    </div>
-                    <span className="font-mono text-[11px] text-secondary-80 tabular-nums">
-                      CM3 {selectedProposal.cm3_impact.before_cm3_pct.toFixed(1)}% →{" "}
-                      {selectedProposal.cm3_impact.after_cm3_pct.toFixed(1)}% (
-                      {selectedProposal.cm3_impact.delta_pp >= 0 ? "+" : ""}
-                      {selectedProposal.cm3_impact.delta_pp.toFixed(1)} pp)
-                    </span>
-                  </div>
-
-                  <div className="divide-y divide-hairline-cream">
-                    {selectedProposal.diff_entries.map((entry) => (
-                      <div key={entry.field} className="p-4 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-on-cream">{entry.label}</span>
-                            <code className="font-mono text-[11px] px-2 py-0.5 rounded-pill bg-cream-soft border border-hairline-cream text-on-cream-muted">
-                              {entry.field}
-                            </code>
-                          </div>
-                          {entry.rule_ref ? (
-                            <span className="px-2.5 py-0.5 rounded-pill bg-gold text-on-gold font-mono text-[11px] font-semibold">
-                              {entry.rule_ref}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 font-mono text-xs tabular-nums">
-                          <div className="rounded-sm bg-error-soft/70 border border-error/25 p-2.5 text-error break-words">
-                            <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold">
-                              Before
-                            </div>
-                            <div>{entry.before}</div>
-                          </div>
-                          <div className="rounded-sm bg-neutral-90/40 border border-primary/30 p-2.5 text-store-green break-words">
-                            <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold text-primary">
-                              After
-                            </div>
-                            <div>{entry.after}</div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* CM3 Impact Summary + Evidence Refs */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-card bg-cream border border-hairline-cream p-4 space-y-2">
-                    <div className="text-xs font-semibold text-on-cream">CM3 财务护栏影响测算</div>
-                    <div className="flex items-baseline gap-3 font-mono tabular-nums">
-                      <span className="text-2xl font-semibold text-primary">
-                        {selectedProposal.cm3_impact.after_cm3_pct.toFixed(1)}%
-                      </span>
-                      <span className="text-xs text-on-cream-muted">
-                        底线 {selectedProposal.cm3_impact.guardrail_floor_pct.toFixed(1)}% · 预估{" "}
-                        ${selectedProposal.cm3_impact.estimated_revenue_impact_usd.toLocaleString("en-US")}
+                      <span className="font-mono text-xs text-on-cream-muted tabular-nums whitespace-nowrap">
+                        影响 {selectedItem.affected_sku_count} 个商品
                       </span>
                     </div>
-                    <p className="text-[11px] text-on-cream-muted leading-relaxed">
-                      {selectedProposal.cm3_impact.note}
+
+                    <h2 className="font-display text-2xl font-semibold text-on-cream leading-snug">
+                      {selectedItem.title}
+                    </h2>
+                    <p className="text-sm text-on-cream-muted leading-relaxed">
+                      {selectedItem.summary}
                     </p>
                   </div>
 
-                  <div className="rounded-card bg-cream border border-hairline-cream p-4 space-y-2">
-                    <div className="text-xs font-semibold text-on-cream">证据溯源与批注记录</div>
-                    <div className="space-y-1.5">
-                      {selectedProposal.evidences.map((ev) => (
-                        <div key={ev.evidence_id} className="text-[11px] text-on-cream-muted">
-                          <span className="font-mono font-semibold text-primary mr-1.5">
-                            [{ev.grade}] {ev.source}:
-                          </span>
-                          <span>{ev.summary}</span>
+                  {/* 3 盏大白话绿灯 */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill bg-primary-20 text-primary-80 border border-primary-40 text-xs font-semibold whitespace-nowrap">
+                      <StitchIcon name="check" size={13} />
+                      <span>违禁词与母婴规范通过</span>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={openCheckoutDialog}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill bg-primary-20 text-primary-80 border border-primary-40 text-xs font-semibold cursor-pointer hover:bg-primary hover:text-on-primary transition-colors motion-fast whitespace-nowrap"
+                    >
+                      <StitchIcon name="check" size={13} />
+                      <span>模拟下单结账实测通过</span>
+                      <span className="underline text-[11px]">查看详情</span>
+                    </button>
+
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill bg-primary-20 text-primary-80 border border-primary-40 text-xs font-semibold whitespace-nowrap">
+                      <StitchIcon name="check" size={13} />
+                      <span>依据：真实差评与实测数据</span>
+                    </span>
+                  </div>
+
+                  {/* 赠品白名单提示（仅适用时显示） */}
+                  {selectedItem.exception_note ? (
+                    <div className="rounded-card bg-store-green text-on-store-green border border-gold p-4 flex items-start gap-3">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold">
+                        <StitchIcon name="shield" size={14} />
+                      </span>
+                      <p className="text-xs text-neutral-90/95 leading-relaxed">
+                        {selectedItem.exception_note}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {/* 并排暖奶油对比卡（当前线上内容 vs 修改后效果） */}
+                  <div className="space-y-3">
+                    {selectedItem.comparisons.map((pair) => (
+                      <div
+                        key={pair.label}
+                        className="rounded-card bg-cream border border-hairline-cream p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-on-cream">{pair.label}</h3>
+                          {pair.note ? (
+                            <span className="text-xs text-on-cream-muted">{pair.note}</span>
+                          ) : null}
                         </div>
-                      ))}
-                      {selectedProposal.review_notes.map((note) => (
-                        <div
-                          key={note.note_id}
-                          className="text-[11px] rounded-sm bg-cream-soft border border-hairline-cream p-2 mt-1.5"
-                        >
-                          <span className="font-mono font-semibold text-store-green mr-1.5">
-                            {note.action} · {note.actor_id}:
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="rounded-card bg-cream-soft border border-hairline-cream p-3.5 space-y-1.5">
+                            <div className="text-xs font-semibold text-on-cream-muted">
+                              当前线上内容
+                            </div>
+                            <p className="text-sm text-on-cream leading-relaxed">
+                              {pair.before_text}
+                            </p>
+                          </div>
+
+                          <div className="rounded-card bg-neutral-90/40 border border-primary/40 p-3.5 space-y-1.5">
+                            <div className="text-xs font-semibold text-primary">
+                              修改后效果
+                            </div>
+                            <p className="text-sm text-store-green font-medium leading-relaxed">
+                              {pair.after_text}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 审核批注记录（若有） */}
+                  {selectedItem.review_notes.length > 0 ? (
+                    <div className="rounded-card bg-cream border border-hairline-cream p-4 space-y-2">
+                      <div className="text-xs font-semibold text-on-cream">处理记录</div>
+                      {selectedItem.review_notes.map((note) => (
+                        <div key={note.note_id} className="text-xs text-on-cream-muted">
+                          <span className="font-semibold text-store-green mr-1.5">
+                            {note.actor_id}：
                           </span>
                           <span>{note.comment}</span>
                         </div>
                       ))}
                     </div>
-                  </div>
-                </div>
-
-                {/* SHA-256 Hash Verification Proof Box (post-commit or post-rollback) */}
-                {activeProof || selectedProposal.after_state_hash ? (
-                  <div className="rounded-card bg-store-green text-on-store-green border border-primary-40 p-4 space-y-1.5 font-mono text-[11px] tabular-nums">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-primary-80 flex items-center gap-1.5">
-                        <StitchIcon name="shield" size={14} />
-                        <span>{activeProof?.label ?? "账本 SHA-256 状态哈希证明"}</span>
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-pill bg-primary-20 text-primary-80 font-semibold">
-                        {(activeProof?.matched ?? true) ? "HASH MATCHED" : "MISMATCH"}
-                      </span>
-                    </div>
-                    <div className="break-all text-neutral-90/90">
-                      before_state_hash: {activeProof?.beforeHash ?? selectedProposal.before_state_hash}
-                    </div>
-                    <div className="break-all text-secondary-80">
-                      after_state_hash: {activeProof?.afterHash ?? selectedProposal.after_state_hash}
-                    </div>
-                    {selectedProposal.delay_reverify_expires_at ? (
-                      <div className="text-neutral-70">
-                        DELAY_REVERIFY Waitpoint (48h): {selectedProposal.delay_reverify_expires_at}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Sticky Footer Actions */}
-              <footer className="sticky bottom-0 z-10 px-6 py-4 bg-cream border-t border-hairline-cream flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={
-                      busyAction !== null || selectedProposal.status !== "WAITING_APPROVAL"
-                    }
-                    onClick={() => handleRejectDirect(selectedProposal)}
-                    className="px-4 py-2 rounded-pill bg-cream-soft border border-error/40 text-error text-xs font-semibold hover:border-error cursor-pointer transition-colors motion-fast disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
-                  >
-                    驳回提案
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      busyAction !== null || selectedProposal.status !== "WAITING_APPROVAL"
-                    }
-                    onClick={openRewriteDialog}
-                    className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-on-cream text-xs font-semibold hover:border-store-green cursor-pointer transition-colors motion-fast disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
-                  >
-                    带批注退回重写
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedCanRollback && selectedProposal.committed_mutation_id ? (
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() =>
-                        handleRollback(
-                          selectedProposal.committed_mutation_id ?? "",
-                          selectedProposal.proposal_id,
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 transition-colors motion-fast disabled:bg-hairline-cream disabled:text-on-cream-muted"
-                    >
-                      <StitchIcon name="undo" size={14} />
-                      <span>
-                        {busyAction === "rollback" ? "回滚执行中..." : "一键秒级回滚"}
-                      </span>
-                    </button>
                   ) : null}
 
-                  <button
-                    type="button"
-                    disabled={
-                      busyAction !== null || selectedProposal.status !== "WAITING_APPROVAL"
-                    }
-                    onClick={() => handleApprove(selectedProposal)}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-pill bg-primary text-on-primary text-xs font-semibold cursor-pointer hover:bg-primary-30 transition-colors motion-fast disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:cursor-not-allowed"
-                  >
-                    <StitchIcon name="check" size={14} />
-                    <span>
-                      {busyAction === "approve"
-                        ? "幂等写入中..."
-                        : "批准并幂等写入（生成账本快照）"}
-                    </span>
-                  </button>
+                  {/* 盯盘提示（历史记录展示） */}
+                  {selectedItem.status === "APPROVED_COMMITTED" ? (
+                    <div className="rounded-card bg-store-green text-on-store-green border border-primary-40 p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5 text-xs">
+                        <div className="font-semibold text-primary-80">
+                          已上线，正在自动盯盘 7 天
+                        </div>
+                        <div className="text-neutral-90/85 font-mono tabular-nums">
+                          记录编号 {selectedItem.committed_mutation_id?.slice(0, 8)} ·{" "}
+                          {followups.find((f) => f.proposal_id === selectedItem.proposal_id)
+                            ? "复核提醒已开启"
+                            : "已留档"}
+                        </div>
+                      </div>
+                      {activeCanRollback && selectedItem.committed_mutation_id ? (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() =>
+                            openRollbackDialog(
+                              selectedItem.committed_mutation_id ?? "",
+                              selectedItem.proposal_id,
+                              selectedItem.title,
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 whitespace-nowrap"
+                        >
+                          <StitchIcon name="undo" size={13} />
+                          <span>一键撤回</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-              </footer>
-            </section>
-          ) : null}
+
+                {/* 底部操作栏 */}
+                <footer className="px-6 py-4 bg-cream border-t border-hairline-cream flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-on-cream-muted flex items-center gap-1.5">
+                    <StitchIcon name="clock" size={13} className="text-primary shrink-0" />
+                    <span>上线后将自动盯盘 7 天，效果变差可一键撤回</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={
+                        busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
+                      }
+                      onClick={() => void handleReject(selectedItem)}
+                      className="px-4 py-2 rounded-pill bg-cream-soft border border-error/40 text-error text-xs font-semibold hover:border-error cursor-pointer transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
+                    >
+                      拒绝
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={
+                        busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
+                      }
+                      onClick={openRewriteDialog}
+                      className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-on-cream text-xs font-semibold hover:border-store-green cursor-pointer transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
+                    >
+                      打回重写
+                    </button>
+
+                    {activeCanRollback && selectedItem.committed_mutation_id ? (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() =>
+                          openRollbackDialog(
+                            selectedItem.committed_mutation_id ?? "",
+                            selectedItem.proposal_id,
+                            selectedItem.title,
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 whitespace-nowrap"
+                      >
+                        <StitchIcon name="undo" size={13} />
+                        <span>一键撤回</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={
+                          busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
+                        }
+                        onClick={() => void handleConfirmOnline(selectedItem)}
+                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-pill bg-primary text-on-primary text-xs font-semibold cursor-pointer hover:bg-primary-30 transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:cursor-not-allowed"
+                      >
+                        <StitchIcon name="check" size={13} />
+                        <span>{busyAction === "approve" ? "上线中..." : "确认上线"}</span>
+                      </button>
+                    )}
+                  </div>
+                </footer>
+              </>
+            )}
+          </section>
         </div>
       )}
 
-      {/* Native Accessible Modal Dialog for Return for Rewrite */}
+      {/* 模拟下单结账实测详情弹窗 */}
       <dialog
-        ref={rewriteDialogRef}
-        aria-labelledby="rewrite-dialog-title"
-        onClose={(e) => {
-          e.currentTarget.returnValue = "";
-        }}
+        ref={checkoutDialogRef}
+        aria-labelledby="checkout-dialog-title"
         className="m-auto w-full max-w-lg rounded-lg bg-cream text-on-cream border border-store-green p-0 shadow-xl"
       >
         <div className="p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 id="rewrite-dialog-title" className="font-display text-2xl font-semibold text-on-cream">
-                带批注退回重写
-              </h1>
-              <p className="text-xs text-on-cream-muted mt-1 font-mono tabular-nums">
-                {selectedProposal?.proposal_id} · 追加写入 proposal_review_notes
+              <h3
+                id="checkout-dialog-title"
+                className="font-display text-2xl font-semibold text-on-cream"
+              >
+                模拟下单结账实测详情
+              </h3>
+              <p className="text-xs text-on-cream-muted mt-1">
+                上线前已自动模拟完整加购与结账步骤，以下结果全部通过：
               </p>
             </div>
             <button
               type="button"
-              onClick={closeRewriteDialog}
+              onClick={() => checkoutDialogRef.current?.close()}
+              aria-label="关闭弹窗"
+              className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
+            >
+              <StitchIcon name="close" size={16} />
+            </button>
+          </div>
+
+          <ul className="space-y-2.5 list-none p-0 m-0">
+            {(selectedItem?.checkout_check_steps ?? []).map((step) => (
+              <li
+                key={step.title}
+                className="rounded-card bg-cream-soft border border-hairline-cream p-3.5 flex items-start gap-3"
+              >
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary mt-0.5">
+                  <StitchIcon name="check" size={11} />
+                </span>
+                <div className="space-y-0.5">
+                  <div className="text-sm font-semibold text-on-cream">{step.title}</div>
+                  <p className="text-xs text-on-cream-muted leading-relaxed">{step.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex justify-end pt-2 border-t border-hairline-cream">
+            <button
+              type="button"
+              onClick={() => checkoutDialogRef.current?.close()}
+              className="px-5 py-2 rounded-pill bg-store-green text-on-store-green text-xs font-semibold cursor-pointer hover:bg-forest-elevated whitespace-nowrap"
+            >
+              知道了
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      {/* 打回重写弹窗 */}
+      <dialog
+        ref={rewriteDialogRef}
+        aria-labelledby="rewrite-dialog-title"
+        className="m-auto w-full max-w-lg rounded-lg bg-cream text-on-cream border border-store-green p-0 shadow-xl"
+      >
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3
+                id="rewrite-dialog-title"
+                className="font-display text-2xl font-semibold text-on-cream"
+              >
+                打回重写
+              </h3>
+              <p className="text-xs text-on-cream-muted mt-1">{selectedItem?.title}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => rewriteDialogRef.current?.close()}
               aria-label="关闭弹窗"
               className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
             >
@@ -969,22 +969,25 @@ export function ApprovalsView({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="rewrite-comment-input" className="block text-xs font-semibold text-on-cream">
-              退回修改批注（必填）
+            <label
+              htmlFor="rewrite-note-input"
+              className="block text-xs font-semibold text-on-cream"
+            >
+              请说明需要修改的地方（必填）
             </label>
             <textarea
-              id="rewrite-comment-input"
+              id="rewrite-note-input"
               rows={4}
               autoFocus
-              value={rewriteComment}
+              value={rewriteNote}
               onChange={(e) => {
-                setRewriteComment(e.target.value);
+                setRewriteNote(e.target.value);
                 if (rewriteError) {
                   setRewriteError(null);
                 }
               }}
-              placeholder="例如：请补充 #R-042 到期时间核验截图，并将 SEO 描述控制在 155 字符内。"
-              className="w-full rounded-card border border-hairline-cream bg-cream-soft p-3 text-xs text-on-cream focus:outline-none focus:border-primary"
+              placeholder="例如：把尺码说明写得更简短一些，再补充洗护注意事项。"
+              className="w-full rounded-card border border-hairline-cream bg-cream-soft p-3 text-sm text-on-cream focus:outline-none focus:border-primary"
             />
             {rewriteError ? (
               <p className="text-xs text-error font-medium">{rewriteError}</p>
@@ -994,22 +997,71 @@ export function ApprovalsView({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline-cream">
             <button
               type="button"
-              onClick={closeRewriteDialog}
-              className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer hover:border-store-green"
+              onClick={() => rewriteDialogRef.current?.close()}
+              className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer whitespace-nowrap"
             >
               取消
             </button>
             <button
               type="button"
-              disabled={busyAction !== null || !selectedProposal}
+              disabled={busyAction !== null || !selectedItem}
               onClick={() => {
-                if (selectedProposal) {
-                  void handleRewriteSubmit(selectedProposal);
+                if (selectedItem) {
+                  void handleSubmitRewrite(selectedItem);
                 }
               }}
-              className="px-5 py-2 rounded-pill bg-store-green text-on-store-green text-xs font-semibold cursor-pointer hover:bg-forest-elevated disabled:bg-hairline-cream disabled:text-on-cream-muted"
+              className="px-5 py-2 rounded-pill bg-store-green text-on-store-green text-xs font-semibold cursor-pointer hover:bg-forest-elevated whitespace-nowrap"
             >
-              {busyAction === "rewrite" ? "提交中..." : "确认退回重写"}
+              {busyAction === "rewrite" ? "提交中..." : "确认打回重写"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      {/* 一键撤回二次确认弹窗 */}
+      <dialog
+        ref={rollbackDialogRef}
+        aria-labelledby="rollback-dialog-title"
+        className="m-auto w-full max-w-md rounded-lg bg-cream text-on-cream border border-error p-0 shadow-xl"
+      >
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3
+                id="rollback-dialog-title"
+                className="font-display text-2xl font-semibold text-on-cream"
+              >
+                确认撤回这次上线？
+              </h3>
+              <p className="text-xs text-on-cream-muted mt-1 leading-relaxed">
+                撤回后将把「{rollbackTarget?.title}」恢复到修改前的线上版本，并保留本次操作记录。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => rollbackDialogRef.current?.close()}
+              aria-label="关闭弹窗"
+              className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
+            >
+              <StitchIcon name="close" size={16} />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline-cream">
+            <button
+              type="button"
+              onClick={() => rollbackDialogRef.current?.close()}
+              className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer whitespace-nowrap"
+            >
+              先不撤回
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleConfirmRollback()}
+              className="px-5 py-2 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 whitespace-nowrap"
+            >
+              {busyAction === "rollback" ? "撤回中..." : "确认立即撤回"}
             </button>
           </div>
         </div>

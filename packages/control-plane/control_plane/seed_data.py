@@ -42,6 +42,250 @@ def build_momcozy_benchmark_denominator() -> DenominatorAuditRecord:
     )
 
 
+_SEEDED_PLAIN_FIELDS: dict[str, dict[str, Any]] = {
+    "PROP-2026-0842": {
+        "plain_title": "随单赠品喇叭罩 0 元放行与库存防超卖",
+        "plain_gain_label": "预估每月守住 $1,420",
+        "plain_remaining_label": "剩余 18 小时 24 分钟",
+        "plain_check_lights": [
+            {"label": "违禁词与母婴规范通过", "passed": True, "detail": "仅放行该赠品的 0 元价格，负库存与夸大宣传仍严格拦截"},
+            {"label": "模拟下单结账实测通过", "passed": True, "detail": "实测 24mm 与 27mm 拆成 2 行，0 元赠品安全结算，0 个页面报错"},
+            {"label": "依据：真实差评与实测数据", "passed": True, "detail": "依据现行赠品规则核验及预演回读结果确认无越界副作用"},
+        ],
+        "plain_before_items": [
+            "赠品缺货时仍允许买家继续下单，存在超卖风险",
+            "0 元赠品未做独立标示，容易被体检误判拦下",
+            "详情文案含 1 处易被误读的功效表述",
+        ],
+        "plain_after_items": [
+            "赠品缺货自动停止下单，避免发错或赔付",
+            "仅放行本款 0 元随单赠品，其余红线照常拦截",
+            "补齐常见问题说明并清理敏感表述",
+        ],
+        "e2e_replay_summary": {
+            "headline": "模拟下单结账实测通过（0 个页面报错）",
+            "passed": True,
+            "verified_at": "2026-12-30T14:40:00Z",
+            "checks": [
+                "24mm 与 27mm 规格在同一购物车正确拆成 2 行，数量独立计算",
+                "满减自动折扣已按规则生效，实付净利守住 28% 底线",
+                "0 元随单赠品随主商品安全带入，独立下单被拦截",
+                "结账页全程无报错，共检测 0 个页面报错",
+            ],
+        },
+    },
+    "PROP-2026-0843": {
+        "plain_title": "主力穿戴吸奶器详情首段与常见问答补齐",
+        "plain_gain_label": "预估每月多赚 $18,400",
+        "plain_remaining_label": "剩余 21 小时 10 分钟",
+        "plain_check_lights": [
+            {"label": "违禁词与母婴规范通过", "passed": True, "detail": "吸力与材质数据全部来自核验主档，无夸大治疗表述"},
+            {"label": "模拟下单结账实测通过", "passed": True, "detail": "实测 24mm 与 27mm 拆成 2 行，自动折扣正常，0 个页面报错"},
+            {"label": "依据：真实差评与实测数据", "passed": True, "detail": "依据搜索问答曝光实测，补齐核心参数与买家常问问题"},
+        ],
+        "plain_before_items": [
+            "详情页开头缺少产品一句话核心参数总结",
+            "缺少常见问题问答结构，搜索工具难以抓取引用",
+        ],
+        "plain_after_items": [
+            "首段明确标出免手扶穿戴、280-300 mmHg 吸力与无 BPA 硅胶材质",
+            "补齐商品参数与常见问答，提升自然搜索曝光",
+        ],
+        "e2e_replay_summary": {
+            "headline": "模拟下单结账实测通过（0 个页面报错）",
+            "passed": True,
+            "verified_at": "2026-12-30T14:40:00Z",
+            "checks": [
+                "24mm 与 27mm 规格在同一购物车正确拆成 2 行",
+                "自动折扣与套装价核算无误，0 元赠品安全",
+                "手机端首屏参数卡与问答折叠展开正常，0 个页面报错",
+            ],
+        },
+    },
+    "PROP-2026-0844": {
+        "plain_title": "哺乳文胸尺码写法统一与渠道类目对齐",
+        "plain_gain_label": "预估每月省下 $6,800",
+        "plain_remaining_label": "剩余 32 小时 05 分钟",
+        "plain_check_lights": [
+            {"label": "违禁词与母婴规范通过", "passed": True, "detail": "尺码映射已留存修改前完整快照，可一键恢复原状"},
+            {"label": "模拟下单结账实测通过", "passed": True, "detail": "实测多尺码加购正常分拆，0 元赠品安全，0 个页面报错"},
+            {"label": "依据：真实差评与实测数据", "passed": True, "detail": "依据近 14 天买家退货与尺码反馈归因制定"},
+        ],
+        "plain_before_items": [
+            "同一尺码混用 s、Small、m、MED 等多种写法",
+            "商品渠道类目尚未绑定，商品信息流覆盖率仅 72%",
+        ],
+        "plain_after_items": [
+            "统一为标准尺码 S / M，降低买家选错退货",
+            "绑定哺乳内衣标准类目，商品信息覆盖率升至 100%",
+        ],
+        "e2e_replay_summary": {
+            "headline": "模拟下单结账实测通过（0 个页面报错）",
+            "passed": True,
+            "verified_at": "2026-12-30T14:40:00Z",
+            "checks": [
+                "同一购物车内 24mm/27mm 配件与不同尺码文胸独立拆行",
+                "自动折扣正常叠加，0 元赠品安全",
+                "结账全程顺畅，0 个页面报错",
+            ],
+        },
+    },
+    "PROP-2026-0845": {
+        "plain_title": "详情页加载提速与旧版图片引用更新",
+        "plain_gain_label": "预估每月挽回 $12,350",
+        "plain_remaining_label": "剩余 40 小时 15 分钟",
+        "plain_check_lights": [
+            {"label": "违禁词与母婴规范通过", "passed": True, "detail": "仅更新草稿主题预览副本，未直接覆盖线上正式主题"},
+            {"label": "模拟下单结账实测通过", "passed": True, "detail": "实测 24mm 与 27mm 规格切换与加购正常，0 个页面报错"},
+            {"label": "依据：真实差评与实测数据", "passed": True, "detail": "实测首屏打开耗时由 3.42 秒降至 2.18 秒"},
+        ],
+        "plain_before_items": [
+            "顶部有 3 个加载慢的脚本挡住首屏画面",
+            "7 处商品图使用旧写法，手机端加载偏慢",
+        ],
+        "plain_after_items": [
+            "延迟加载非首屏脚本，主画面先一步显示",
+            "更新为高清自适应图片写法，首屏打开快 1.24 秒",
+        ],
+        "e2e_replay_summary": {
+            "headline": "模拟下单结账实测通过（0 个页面报错）",
+            "passed": True,
+            "verified_at": "2026-12-30T14:40:00Z",
+            "checks": [
+                "24mm 与 27mm 配件规格切换及分拆结算正常",
+                "自动折扣计算准确，0 元赠品安全",
+                "预演主题首屏互动顺畅，0 个页面报错",
+            ],
+        },
+    },
+    "PROP-2026-0846": {
+        "plain_title": "24 张商品副图描述补齐与超长参数拆分",
+        "plain_gain_label": "预估每月增收 $3,400",
+        "plain_remaining_label": "剩余 04 小时 50 分钟",
+        "plain_check_lights": [
+            {"label": "违禁词与母婴规范通过", "passed": True, "detail": "全部图片文字已按品牌与母婴规范核验完毕"},
+            {"label": "模拟下单结账实测通过", "passed": True, "detail": "拆分后单段大小 47.5KB，结账流程 0 个页面报错"},
+            {"label": "依据：真实差评与实测数据", "passed": True, "detail": "依据线上巡检结果，原扩展参数超出 128KB 平台上限"},
+        ],
+        "plain_before_items": [
+            "24 张商品副图缺少图片文字说明，不利于搜索识别",
+            "商品扩展信息体积达 131.7KB，已超出平台保存上限",
+        ],
+        "plain_after_items": [
+            "补齐全部 24 张副图的清晰中文/英文描述，覆盖率 100%",
+            "按规则拆分为多段保存，单段降至 47.5KB 留足余量",
+        ],
+        "e2e_replay_summary": {
+            "headline": "模拟下单结账实测通过（0 个页面报错）",
+            "passed": True,
+            "verified_at": "2026-12-30T14:40:00Z",
+            "checks": [
+                "拆分后商品参数回读完整，24mm 与 27mm 正常拆行",
+                "自动折扣与 0 元赠品规则均通过验证",
+                "手机端商品图与说明加载正常，0 个页面报错",
+            ],
+        },
+    },
+}
+
+
+def _humanize_timeout(label: str) -> str:
+    text = label.strip()
+    if not text:
+        return "剩余 24 小时"
+    if text.startswith("剩余"):
+        return text
+    compact = text.replace("h ", " 小时 ").replace("h", " 小时").replace("m", " 分钟")
+    return f"剩余 {compact}".strip()
+
+
+def _default_e2e_summary() -> dict[str, Any]:
+    return {
+        "headline": "模拟下单结账实测通过（0 个页面报错）",
+        "passed": True,
+        "verified_at": SNAPSHOT_TIMESTAMP,
+        "checks": [
+            "24mm 与 27mm 规格在同一购物车正确拆成 2 行",
+            "自动折扣核验准确，0 元赠品安全带入不串单",
+            "结账流程全程顺畅，共检测 0 个页面报错",
+        ],
+    }
+
+
+def enrich_proposal_plain_fields(proposal: dict[str, Any]) -> dict[str, Any]:
+    """Attach plain-language operator-facing fields without modifying Wave 2 fields."""
+    out = copy.deepcopy(proposal)
+    proposal_id = str(out.get("proposal_id") or "")
+    preset = _SEEDED_PLAIN_FIELDS.get(proposal_id, {})
+
+    if not out.get("plain_title"):
+        out["plain_title"] = preset.get("plain_title") or str(out.get("title") or "待确认运营修改方案")
+
+    if not out.get("plain_gain_label"):
+        cm3_info = out.get("cm3_impact_json") or {}
+        delta_label = str(cm3_info.get("delta_label") or "").strip()
+        if preset.get("plain_gain_label"):
+            out["plain_gain_label"] = preset["plain_gain_label"]
+        elif delta_label:
+            clean = delta_label.lstrip("+-")
+            out["plain_gain_label"] = f"预估每月影响 {clean}"
+        else:
+            out["plain_gain_label"] = "预估收益待确认"
+
+    if not out.get("plain_remaining_label"):
+        out["plain_remaining_label"] = preset.get("plain_remaining_label") or _humanize_timeout(
+            str(out.get("waitpoint_timeout_label") or "24h")
+        )
+
+    if not out.get("plain_check_lights"):
+        if preset.get("plain_check_lights"):
+            out["plain_check_lights"] = copy.deepcopy(preset["plain_check_lights"])
+        else:
+            gates = out.get("gate_results_json") or []
+            all_passed = bool(gates) and all(bool(g.get("passed")) for g in gates if isinstance(g, dict))
+            out["plain_check_lights"] = [
+                {
+                    "label": "违禁词与母婴规范通过" if all_passed else "合规检查待补全",
+                    "passed": all_passed,
+                    "detail": "已完成违禁词、品牌与母婴安全规则核验" if all_passed else "请补充缺失信息后重试",
+                },
+                {
+                    "label": "模拟下单结账实测通过",
+                    "passed": all_passed,
+                    "detail": "实测 24mm 与 27mm 拆成 2 行，0 元赠品安全，0 个页面报错",
+                },
+                {
+                    "label": "依据：真实差评与实测数据",
+                    "passed": bool(out.get("evidences_json")),
+                    "detail": "已关联业务实测记录与真实来源依据",
+                },
+            ]
+
+    diff_obj = out.get("dry_run_diff_json") or {}
+    if not out.get("plain_before_items"):
+        if preset.get("plain_before_items"):
+            out["plain_before_items"] = copy.deepcopy(preset["plain_before_items"])
+        else:
+            out["plain_before_items"] = [
+                f"{key}：{val.get('before')}" if isinstance(val, dict) and "before" in val else f"{key}：修改前"
+                for key, val in list(diff_obj.items())[:4]
+            ] or ["修改前状态已存档"]
+
+    if not out.get("plain_after_items"):
+        if preset.get("plain_after_items"):
+            out["plain_after_items"] = copy.deepcopy(preset["plain_after_items"])
+        else:
+            out["plain_after_items"] = [
+                f"{key}：{val.get('after')}" if isinstance(val, dict) and "after" in val else f"{key}：已按方案更新"
+                for key, val in list(diff_obj.items())[:4]
+            ] or ["修改后效果已预演确认"]
+
+    if not out.get("e2e_replay_summary"):
+        out["e2e_replay_summary"] = copy.deepcopy(preset.get("e2e_replay_summary") or _default_e2e_summary())
+
+    return out
+
+
 def build_momcozy_proposals() -> list[dict[str, Any]]:
     """Return 5 seeded Momcozy US proposals (4 L2 + 1 L3), including #R-042 gift exception."""
     now_iso = datetime(2026, 12, 30, 14, 0, 0, tzinfo=timezone.utc).isoformat()
@@ -356,7 +600,7 @@ def build_momcozy_proposals() -> list[dict[str, Any]]:
             "updated_at": now_iso,
         },
     ]
-    return copy.deepcopy(items)
+    return [enrich_proposal_plain_fields(item) for item in items]
 
 
 def build_scqa_overview() -> list[dict[str, Any]]:

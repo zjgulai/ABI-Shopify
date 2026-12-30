@@ -3,29 +3,29 @@ import { ModuleReadyView } from "@/components/ModuleReadyView";
 export default function GovernancePage() {
   return (
     <ModuleReadyView
-      waveLabel="WAVE 4 · READY"
-      title="治理与知识底座"
-      subtitle="集中管控 G1–G11 十一道治理门禁、metrics_v1.yaml 统一指标口径、离线 GraphQL Schema 黑名单与只读知识门户映射，保持单一事实源。"
+      badgeLabel="安全规则生效中"
+      title="安全与规则"
+      subtitle="集中管理店铺隔离、0 元赠品白名单、上线前模拟下单测试与操作留痕规则，确保每一次改动都安全、可核对、可撤回。"
       icon="governance"
-      operatorFamilies={["compliance_ops", "finance_ops", "refine_ops"]}
+      highlights={["多店数据严格隔离", "操作全程留档", "支持一键撤回"]}
       capabilities={[
         {
-          code: "GOV-01",
-          title: "PG16 FORCE RLS 与不可变账本",
-          detail: "所有控制面表强绑定 app.tenant_id / app.store_id 双键隔离，ledger_mutations 禁止 UPDATE/DELETE。",
-          grade: "R",
+          code: "RULE-01",
+          title: "单店操作边界保护",
+          detail: "当前仅查看并操作 Momcozy 美国站授权数据，防止不同国家站点之间误改价格或库存。",
+          statusText: "严格保护",
         },
         {
-          code: "GOV-02",
-          title: "Shopify 2026-10 离线 Schema 校验",
-          detail: "拦截幻觉字段与高危删除/发布变更别名绕过，确保所有写请求处于受控边界。",
-          grade: "R",
+          code: "RULE-02",
+          title: "0 元赠品定向白名单",
+          detail: "仅对登记过且在有效期内的赠品配件放行低价检查，库存异常与违禁词继续严格拦截。",
+          statusText: "生效中",
         },
         {
-          code: "GOV-03",
-          title: "单一事实源与知识检索契约",
-          detail: "与 kb/site/ 只读门户零凭据解耦，运行态指标统一由不可变账本与复核决策派生。",
-          grade: "R",
+          code: "RULE-03",
+          title: "上线前对比与留档撤回",
+          detail: "任何影响销售、价格或商品详情的改动都先生成前后对比，确认上线后保留撤回入口。",
+          statusText: "强制执行",
         },
       ]}
     />

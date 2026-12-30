@@ -1,5 +1,15 @@
 """ABI-Shopify OS 沙箱边界包。"""
 
+from .checkout_e2e import (
+    RUNNER_LOCAL_HTTP,
+    RUNNER_PLAYWRIGHT,
+    CheckoutE2EScenario,
+    E2ECheckItem,
+    E2EReplayReport,
+    IsolatedMockStorefront,
+    detect_checkout_runner,
+    run_checkout_e2e_verification,
+)
 from .graphql_validator import (
     DEFAULT_API_VERSION,
     DEFAULT_SCHEMA_PATH,
@@ -8,14 +18,48 @@ from .graphql_validator import (
     GraphQLValidationResult,
     validate_graphql_operation,
 )
+from .liquid_sandbox import (
+    DEFAULT_COLLECTION_SIZE_HINT,
+    DEFAULT_FORBIDDEN_LIQUID_FILTERS,
+    DEFAULT_RENDER_SCORE_LIMIT,
+    DEPRECATED_LIQUID_FILTERS,
+    ENGINE_PYTHON_FALLBACK,
+    ENGINE_RUBY_STRICT2,
+    METAFIELD_MAX_BYTES,
+    STANDARD_SHOPIFY_GLOBALS,
+    LiquidSandboxIssue,
+    LiquidSandboxReport,
+    audit_liquid_template,
+    detect_liquid_engine,
+)
 
 __version__ = "2.0.0-alpha.1"
 __all__ = [
     "__version__",
     "DEFAULT_API_VERSION",
+    "DEFAULT_COLLECTION_SIZE_HINT",
+    "DEFAULT_FORBIDDEN_LIQUID_FILTERS",
+    "DEFAULT_RENDER_SCORE_LIMIT",
     "DEFAULT_SCHEMA_PATH",
+    "DEPRECATED_LIQUID_FILTERS",
+    "ENGINE_PYTHON_FALLBACK",
+    "ENGINE_RUBY_STRICT2",
     "FORBIDDEN_MUTATIONS",
+    "METAFIELD_MAX_BYTES",
+    "RUNNER_LOCAL_HTTP",
+    "RUNNER_PLAYWRIGHT",
+    "STANDARD_SHOPIFY_GLOBALS",
+    "CheckoutE2EScenario",
+    "E2ECheckItem",
+    "E2EReplayReport",
     "GraphQLValidationIssue",
     "GraphQLValidationResult",
+    "IsolatedMockStorefront",
+    "LiquidSandboxIssue",
+    "LiquidSandboxReport",
+    "audit_liquid_template",
+    "detect_checkout_runner",
+    "detect_liquid_engine",
+    "run_checkout_e2e_verification",
     "validate_graphql_operation",
 ]
