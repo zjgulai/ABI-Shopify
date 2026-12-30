@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-connectors"
+version = "2.0.0a1"
+description = "External platform connectors and cursor pagination contracts for ABI-Shopify OS."
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["connectors*"]

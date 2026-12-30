@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-operators"
+version = "2.0.0a1"
+description = "Deterministic domain operator contracts for ABI-Shopify OS."
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7.0",
+]

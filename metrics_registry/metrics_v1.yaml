@@ -1,0 +1,74 @@
+schema_version: "1.0"
+required_isolation_keys:
+  - tenant_id
+  - store_id
+
+benchmark_profile:
+  tenant_id: tnt_momcozy
+  brand_id: brd_momcozy
+  store_id: str_momcozy_us
+  display_name: "Momcozy US Benchmark Store"
+
+metrics:
+  CM1:
+    label: "Contribution Margin 1"
+    description: "净销售收入扣除商品销售成本（COGS）后的毛利。"
+    formula: "net_revenue - cogs"
+    ratio_formula: "(net_revenue - cogs) / net_revenue"
+    unit: "ratio"
+    required_evidence_grade:
+      - R
+      - E
+  CM2:
+    label: "Contribution Margin 2"
+    description: "CM1 扣除履约、仓储、尾程物流、支付手续费与退货损耗后的边际贡献。"
+    formula: "CM1 - fulfillment_cost - shipping_cost - payment_fee - return_loss"
+    ratio_formula: "CM2 / net_revenue"
+    unit: "ratio"
+    required_evidence_grade:
+      - R
+      - E
+  CM3:
+    label: "Contribution Margin 3"
+    description: "CM2 扣除归因广告投放、红人佣金与促销折扣后的净贡献毛利。"
+    formula: "CM2 - paid_media_spend - affiliate_commission - promo_discount"
+    ratio_formula: "CM3 / net_revenue"
+    unit: "ratio"
+    guardrail_floor_ratio: 0.28
+    benchmark_guardrails:
+      str_momcozy_us:
+        guardrail_floor_ratio: 0.28
+        action_on_breach: "BLOCK_P0_AND_REQUIRE_L2_APPROVAL"
+    required_evidence_grade:
+      - R
+      - E
+
+denominator_conservation:
+  equation: "current_open_count = baseline_count - scope_excluded_count - true_remediated_count + newly_introduced_count"
+  table: "audit_denominator_ledger"
+  fields:
+    baseline_count: "本周期基线未结缺陷总数（>= 0）"
+    scope_excluded_count: "经合规审批剔出范围的条目数（>= 0）"
+    true_remediated_count: "经 E2E 读回验证真实修复的条目数（>= 0）"
+    newly_introduced_count: "本周期新增引入的缺陷数（>= 0）"
+    current_open_count: "当前仍未结案的缺陷总数（>= 0）"
+  benchmark_snapshot:
+    baseline_count: 468
+    scope_excluded_count: 284
+    true_remediated_count: 142
+    newly_introduced_count: 16
+    current_open_count: 58
+
+evidence_grades:
+  R:
+    label: "Rule"
+    description: "确定性硬规则、结构化契约、数据库约束或可复现代码断言。"
+    eligible_for_l3_autonomy: true
+  E:
+    label: "Empirical"
+    description: "真实沙箱/线上 E2E 读回、审计快照或实测经营指标回放。"
+    eligible_for_l3_autonomy: true
+  M:
+    label: "Model"
+    description: "模型推断、启发式评分或主观建议（单独出现时禁止触发 L3 自动执行）。"
+    eligible_for_l3_autonomy: false

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-control-plane"
+version = "2.0.0a1"
+description = "Fail-closed multi-tenant/store control plane API skeleton for ABI-Shopify OS."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "pydantic>=2.7.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["control_plane*"]

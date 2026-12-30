@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ABI-Shopify 公开只读门户</title>
+    <style>
+      :root {
+        --color-cream: #F2F0EB;
+        --color-store-green: #1E3932;
+        --color-forest-elevated: #27473F;
+        --color-primary: #006241;
+        --color-gold: #CBA258;
+        --color-hairline: #2A4A41;
+        --color-hairline-cream: #D8D4CC;
+        --color-muted: #314C44;
+        --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
+        --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--color-cream);
+        color: var(--color-store-green);
+        font-family: var(--font-sans);
+        line-height: 1.6;
+      }
+
+      .portal-wrap {
+        max-width: 840px;
+        margin: 0 auto;
+        padding: 48px 24px;
+      }
+
+      .portal-card {
+        background-color: var(--color-store-green);
+        color: var(--color-cream);
+        border: 1px solid var(--color-hairline);
+        border-radius: 20px;
+        padding: 32px;
+      }
+
+      .portal-tag {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 50px;
+        background-color: var(--color-gold);
+        color: var(--color-store-green);
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-family: var(--font-display);
+        font-size: 32px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 16px;
+        color: var(--color-cream);
+      }
+
+      .portal-grid {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+
+      .portal-item {
+        background-color: var(--color-forest-elevated);
+        border: 1px solid var(--color-hairline);
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      .portal-item strong {
+        display: block;
+        color: var(--color-gold);
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+
+      .portal-note {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-hairline-cream);
+        color: var(--color-muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="portal-wrap">
+      <section class="portal-card">
+        <span class="portal-tag">零凭据公开静态门户</span>
+        <h1>ABI-Shopify OS 知识与规范入口</h1>
+        <p>本静态门户与既有 <code>kb/site/</code> 共存，仅承载脱敏 SOP 文档与公开结构说明，不包含任何店铺凭据与控制面写接口。</p>
+        <div class="portal-grid">
+          <div class="portal-item">
+            <strong>凭据隔离</strong>
+            零 Shopify Admin 凭据、零租户密钥、零服务端私钥引用。
+          </div>
+          <div class="portal-item">
+            <strong>路由隔离</strong>
+            不代理控制面审批或写入 API，仅允许只读静态内容访问。
+          </div>
+          <div class="portal-item">
+            <strong>资产隔离</strong>
+            不暴露任何 Python 源码、部署脚本或环境变量配置。
+          </div>
+        </div>
+      </section>
+      <p class="portal-note">
+        视觉规范沿用暖奶油 #F2F0EB 与店铺深绿 #1E3932，全局禁用纯白与渐变。
+      </p>
+    </main>
+  </body>
+</html>
