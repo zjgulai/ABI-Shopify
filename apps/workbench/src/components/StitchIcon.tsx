@@ -1,0 +1,169 @@
+import type { SVGProps } from "react";
+
+export type StitchIconName =
+  | "cockpit"
+  | "approvals"
+  | "catalog"
+  | "growth"
+  | "routines"
+  | "governance"
+  | "lock"
+  | "shield"
+  | "check"
+  | "alert"
+  | "clock"
+  | "undo"
+  | "arrowRight"
+  | "globe"
+  | "pulse"
+  | "close"
+  | "fileDiff";
+
+interface StitchIconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
+  name: StitchIconName;
+  size?: number;
+}
+
+export function StitchIcon({
+  name,
+  size = 16,
+  className = "",
+  ...rest
+}: StitchIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...rest}
+    >
+      {renderPath(name)}
+    </svg>
+  );
+}
+
+function renderPath(name: StitchIconName) {
+  switch (name) {
+    case "cockpit":
+      return (
+        <>
+          <rect x="3" y="3" width="8" height="8" rx="2" />
+          <rect x="13" y="3" width="8" height="5" rx="2" />
+          <rect x="13" y="10" width="8" height="11" rx="2" />
+          <rect x="3" y="13" width="8" height="8" rx="2" />
+        </>
+      );
+    case "approvals":
+      return (
+        <>
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </>
+      );
+    case "catalog":
+      return (
+        <>
+          <path d="M20.59 13.41L12 22l-9-9V4h9l8.59 8.59a2 2 0 0 1 0 2.82z" />
+          <circle cx="7.5" cy="7.5" r="1.5" />
+        </>
+      );
+    case "growth":
+      return (
+        <>
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M14 7h7v7" />
+        </>
+      );
+    case "routines":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </>
+      );
+    case "governance":
+      return (
+        <>
+          <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z" />
+          <path d="M9 12l2 2 4-4" />
+        </>
+      );
+    case "lock":
+      return (
+        <>
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </>
+      );
+    case "shield":
+      return (
+        <>
+          <path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6l7-3z" />
+          <path d="M9.5 12l1.8 1.8L15 10" />
+        </>
+      );
+    case "check":
+      return <path d="M20 6L9 17l-5-5" />;
+    case "alert":
+      return (
+        <>
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </>
+      );
+    case "clock":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15.5 14" />
+        </>
+      );
+    case "undo":
+      return (
+        <>
+          <path d="M3 7v6h6" />
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+        </>
+      );
+    case "arrowRight":
+      return (
+        <>
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </>
+      );
+    case "globe":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+        </>
+      );
+    case "pulse":
+      return <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />;
+    case "close":
+      return (
+        <>
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </>
+      );
+    case "fileDiff":
+      return (
+        <>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <path d="M12 11v4M10 13h4M10 17h4" />
+        </>
+      );
+  }
+}

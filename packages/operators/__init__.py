@@ -1,10 +1,12 @@
 """ABI-Shopify OS 确定性领域算子包入口。"""
 
 from .base import (
+    ContractViolationError,
     DeterministicOperator,
     OperatorContext,
     OperatorDescriptor,
     OperatorResult,
+    validate_operator_input,
 )
 
 OPERATOR_DOMAINS = (
@@ -18,8 +20,10 @@ OPERATOR_DOMAINS = (
 
 __all__ = [
     "OPERATOR_DOMAINS",
+    "ContractViolationError",
     "DeterministicOperator",
     "OperatorContext",
     "OperatorDescriptor",
     "OperatorResult",
+    "validate_operator_input",
 ]

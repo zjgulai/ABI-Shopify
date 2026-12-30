@@ -23,6 +23,18 @@
 - **辅助函数**：`app_current_tenant_id()`、`app_current_store_id()`（均 `STABLE`）、`set_row_updated_at()`、`forbid_ledger_mutations_mutation()`。
 - **RLS**：全部 7 张表均启用 `ENABLE ROW LEVEL SECURITY` 与 `FORCE ROW LEVEL SECURITY`，并建立 `FOR ALL` 策略（含 `USING` 与 `WITH CHECK`）。
 
+## Wave 2 扩展清单（`0002_wave2_control_plane_proposals_and_wal.sql`）
+
+遵循 Expand-and-Contract，`0001_core_control_plane.sql` 与 `trg_ledger_mutations_immutable` 保持不变：
+
+| 对象 | 变更 / 隔离粒度 | 关键约束 / 触发器 |
+| --- | --- | --- |
+| `ledger_mutations`（扩展） | 租户 + 店铺级 | 新增可空列 `proposal_id`、`before_state_hash`、`after_state_hash` 及部分索引；`chk_ledger_mutations_verify_status` 扩展为 `PENDING / PRE_COMMIT / READBACK_PASSED / VERIFIED / FAILED / ROLLED_BACK` |
+| `proposals`（新增） | 租户 + 店铺级 | 主键 `(tenant_id, store_id, proposal_id)`、复合外键指向 `stores`、`autonomy_level`（`L0`–`L3`）、`status` 枚举、`dry_run_diff_json` 非空对象、`trg_proposals_set_updated_at`、`p_proposals_isolation`（`ENABLE` + `FORCE RLS`） |
+| `proposal_review_notes`（新增） | 租户 + 店铺级 | 追加写审批批注表；`action`（`APPROVE / REJECT / RETURN_FOR_REWRITE`）、`RETURN_FOR_REWRITE` 强制非空 `comment`、复合外键指向 `proposals`、`trg_proposal_review_notes_immutable`（`BEFORE UPDATE OR DELETE` 抛 `55000`）、`p_proposal_review_notes_isolation`（`ENABLE` + `FORCE RLS`） |
+
+生产最小权限补充：对 `proposal_review_notes` 同样仅授予 `SELECT, INSERT`；即使发生误授权，触发器仍会无条件拦截 `UPDATE`/`DELETE`。
+
 ## RLS 上下文键与生产最小权限
 
 控制面在每个数据库事务中必须显式设置：

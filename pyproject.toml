@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-os"
+version = "2.0.0a2"
+description = "ABI-Shopify OS v2 reproducible dependency manifest (control-plane, operators, sandbox, and Momcozy single-store core)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "pydantic>=2.7,<3.0",
+  "pyyaml>=6.0,<7.0",
+  "psycopg[binary]>=3.1,<4.0",
+  "pillow>=10.3,<12.0",
+  "duckdb>=1.0,<2.0",
+  "httpx>=0.27,<1.0",
+]
+
+[project.optional-dependencies]
+psycopg2 = [
+  "psycopg2-binary>=2.9,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["mas*"]

@@ -1,0 +1,933 @@
+# Shopify Admin GraphQL API Version: 2026-10 (Offline Slim Schema)
+# Source: Offline contract subset for ABI-Shopify OS sandbox validation.
+# Purpose: Fail-closed static validation of LLM/operator queries & mutations
+#          without network calls or third-party GraphQL packages.
+#
+# Note: Permanent high-risk mutations are intentionally declared in `Mutation`
+#       so the offline validator reports `FORBIDDEN_MUTATION` explicitly instead
+#       of falling back to `UNKNOWN_FIELD`.
+
+schema {
+  query: QueryRoot
+  mutation: Mutation
+}
+
+# ---------------------------------------------------------------------------
+# Scalars
+# ---------------------------------------------------------------------------
+
+scalar ID
+scalar String
+scalar Int
+scalar Float
+scalar Boolean
+scalar DateTime
+scalar Decimal
+scalar JSON
+scalar URL
+scalar UnsignedInt64
+
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+  DRAFT
+  UNLISTED
+}
+
+enum CurrencyCode {
+  AUD
+  CAD
+  CNY
+  EUR
+  GBP
+  JPY
+  USD
+}
+
+enum ThemeRole {
+  DEMO
+  DEVELOPMENT
+  MAIN
+  UNPUBLISHED
+}
+
+enum CountPrecision {
+  AT_LEAST
+  EXACT
+}
+
+enum InventoryChangeReason {
+  CORRECTION
+  CYCLE_COUNT_AVAILABLE
+  DAMAGED
+  MOVEMENT_CANCELED
+  MOVEMENT_CREATED
+  MOVEMENT_RECEIVED
+  MOVEMENT_UPDATED
+  OTHER
+  PROMOTION
+  QUALITY_CONTROL
+  RECEIVED
+  RESERVATION_CREATED
+  RESERVATION_DELETED
+  RESERVATION_UPDATED
+  RESTOCK
+  SAFETY_STOCK
+  SHRINKAGE
+}
+
+enum DiscountStatus {
+  ACTIVE
+  EXPIRED
+  SCHEDULED
+}
+
+enum OrderFinancialStatus {
+  AUTHORIZED
+  EXPIRED
+  PAID
+  PARTIALLY_PAID
+  PARTIALLY_REFUNDED
+  PENDING
+  REFUNDED
+  VOIDED
+}
+
+enum OrderFulfillmentStatus {
+  FULFILLED
+  IN_PROGRESS
+  ON_HOLD
+  OPEN
+  PARTIALLY_FULFILLED
+  PENDING_FULFILLMENT
+  REQUEST_DECLINED
+  RESTOCKED
+  SCHEDULED
+  UNFULFILLED
+}
+
+enum ProductSortKeys {
+  CREATED_AT
+  ID
+  INVENTORY_TOTAL
+  PRODUCT_TYPE
+  PUBLISHED_AT
+  RELEVANCE
+  TITLE
+  UPDATED_AT
+  VENDOR
+}
+
+enum OrderSortKeys {
+  CREATED_AT
+  CUSTOMER_NAME
+  FINANCIAL_STATUS
+  FULFILLMENT_STATUS
+  ID
+  ORDER_NUMBER
+  PROCESSED_AT
+  RELEVANCE
+  TOTAL_PRICE
+  UPDATED_AT
+}
+
+enum ProductVariantsBulkCreateStrategy {
+  DEFAULT
+  PRESERVE_STANDALONE_VARIANT
+  REMOVE_STANDALONE_VARIANT
+}
+
+enum MediaContentType {
+  EXTERNAL_VIDEO
+  IMAGE
+  MODEL_3D
+  VIDEO
+}
+
+# ---------------------------------------------------------------------------
+# Shared Value & Error Types
+# ---------------------------------------------------------------------------
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type Count {
+  count: Int!
+  precision: CountPrecision!
+}
+
+type UserError {
+  code: String
+  field: [String!]
+  message: String!
+}
+
+type MetafieldsSetUserError {
+  code: String
+  elementIndex: Int
+  field: [String!]
+  message: String!
+}
+
+type InventorySetQuantitiesUserError {
+  code: String
+  field: [String!]
+  message: String!
+}
+
+type DiscountUserError {
+  code: String
+  extraInfo: String
+  field: [String!]
+  message: String!
+}
+
+type MoneyV2 {
+  amount: Decimal!
+  currencyCode: CurrencyCode!
+}
+
+type MoneyBag {
+  shopMoney: MoneyV2!
+  presentmentMoney: MoneyV2!
+}
+
+type SEO {
+  title: String
+  description: String
+}
+
+type SelectedOption {
+  name: String!
+  value: String!
+}
+
+type Domain {
+  host: String!
+  sslEnabled: Boolean!
+  url: URL!
+}
+
+type ShopPlan {
+  displayName: String!
+  partnerDevelopment: Boolean!
+  shopifyPlus: Boolean!
+}
+
+type Job {
+  id: ID!
+  done: Boolean!
+}
+
+# ---------------------------------------------------------------------------
+# Metafields
+# ---------------------------------------------------------------------------
+
+type Metafield {
+  id: ID!
+  namespace: String!
+  key: String!
+  value: String!
+  type: String!
+  description: String
+  jsonValue: JSON
+  ownerType: String
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type MetafieldEdge {
+  cursor: String!
+  node: Metafield!
+}
+
+type MetafieldConnection {
+  edges: [MetafieldEdge!]!
+  nodes: [Metafield!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Media
+# ---------------------------------------------------------------------------
+
+type Media {
+  id: ID!
+  alt: String
+  mediaContentType: MediaContentType!
+  status: String
+}
+
+type MediaEdge {
+  cursor: String!
+  node: Media!
+}
+
+type MediaConnection {
+  edges: [MediaEdge!]!
+  nodes: [Media!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Inventory & Locations
+# ---------------------------------------------------------------------------
+
+type Location {
+  id: ID!
+  name: String!
+  isActive: Boolean!
+  fulfillsOnlineOrders: Boolean!
+}
+
+type InventoryQuantity {
+  id: ID!
+  name: String!
+  quantity: Int!
+  updatedAt: DateTime
+}
+
+type InventoryLevel {
+  id: ID!
+  createdAt: DateTime
+  updatedAt: DateTime
+  quantities(names: [String!]!): [InventoryQuantity!]!
+  item: InventoryItem
+  location: Location
+}
+
+type InventoryLevelEdge {
+  cursor: String!
+  node: InventoryLevel!
+}
+
+type InventoryLevelConnection {
+  edges: [InventoryLevelEdge!]!
+  nodes: [InventoryLevel!]!
+  pageInfo: PageInfo!
+}
+
+type InventoryItem {
+  id: ID!
+  sku: String
+  tracked: Boolean!
+  requiresShipping: Boolean!
+  unitCost: MoneyV2
+  inventoryLevels(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+  ): InventoryLevelConnection!
+}
+
+type InventoryChange {
+  name: String!
+  delta: Int!
+  quantityAfterChange: Int
+  item: InventoryItem
+  location: Location
+}
+
+type InventoryAdjustmentGroup {
+  id: ID!
+  reason: String!
+  referenceDocumentUri: String
+  createdAt: DateTime
+  changes: [InventoryChange!]!
+}
+
+# ---------------------------------------------------------------------------
+# Products & Variants
+# ---------------------------------------------------------------------------
+
+type ProductVariant {
+  id: ID!
+  title: String!
+  sku: String
+  barcode: String
+  price: Decimal!
+  compareAtPrice: Decimal
+  taxable: Boolean!
+  position: Int!
+  inventoryQuantity: Int
+  selectedOptions: [SelectedOption!]!
+  inventoryItem: InventoryItem!
+  metafields(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    namespace: String
+    keys: [String!]
+  ): MetafieldConnection!
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type ProductVariantEdge {
+  cursor: String!
+  node: ProductVariant!
+}
+
+type ProductVariantConnection {
+  edges: [ProductVariantEdge!]!
+  nodes: [ProductVariant!]!
+  pageInfo: PageInfo!
+}
+
+type Product {
+  id: ID!
+  title: String!
+  handle: String!
+  status: ProductStatus!
+  vendor: String!
+  productType: String!
+  updatedAt: DateTime!
+  createdAt: DateTime
+  publishedAt: DateTime
+  descriptionHtml: String!
+  description: String
+  tags: [String!]!
+  templateSuffix: String
+  onlineStoreUrl: URL
+  totalInventory: Int
+  variantsCount(limit: Int): Count!
+  mediaCount(limit: Int): Count!
+  variants(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+    reverse: Boolean
+  ): ProductVariantConnection!
+  media(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+  ): MediaConnection!
+  metafields(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    namespace: String
+    keys: [String!]
+  ): MetafieldConnection!
+  seo: SEO!
+}
+
+type ProductEdge {
+  cursor: String!
+  node: Product!
+}
+
+type ProductConnection {
+  edges: [ProductEdge!]!
+  nodes: [Product!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Discounts
+# ---------------------------------------------------------------------------
+
+type DiscountCombinesWith {
+  orderDiscounts: Boolean!
+  productDiscounts: Boolean!
+  shippingDiscounts: Boolean!
+}
+
+type DiscountAutomaticBasic {
+  title: String!
+  status: DiscountStatus!
+  summary: String!
+  shortSummary: String
+  startsAt: DateTime!
+  endsAt: DateTime
+  asyncUsageCount: Int
+  usageCount: Int
+  combinesWith: DiscountCombinesWith
+}
+
+type DiscountAutomaticNode {
+  id: ID!
+  automaticDiscount: DiscountAutomaticBasic!
+}
+
+type DiscountAutomaticNodeEdge {
+  cursor: String!
+  node: DiscountAutomaticNode!
+}
+
+type DiscountAutomaticNodeConnection {
+  edges: [DiscountAutomaticNodeEdge!]!
+  nodes: [DiscountAutomaticNode!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Orders & Refunds
+# ---------------------------------------------------------------------------
+
+type LineItem {
+  id: ID!
+  title: String!
+  variantTitle: String
+  sku: String
+  quantity: Int!
+  currentQuantity: Int
+  originalUnitPriceSet: MoneyBag
+  discountedTotalSet: MoneyBag
+  product: Product
+  variant: ProductVariant
+}
+
+type LineItemEdge {
+  cursor: String!
+  node: LineItem!
+}
+
+type LineItemConnection {
+  edges: [LineItemEdge!]!
+  nodes: [LineItem!]!
+  pageInfo: PageInfo!
+}
+
+type Refund {
+  id: ID!
+  createdAt: DateTime
+  note: String
+  totalRefundedSet: MoneyBag
+}
+
+type Order {
+  id: ID!
+  name: String!
+  email: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  cancelledAt: DateTime
+  currencyCode: CurrencyCode!
+  displayFinancialStatus: OrderFinancialStatus
+  displayFulfillmentStatus: OrderFulfillmentStatus
+  totalPriceSet: MoneyBag!
+  subtotalPriceSet: MoneyBag
+  totalDiscountsSet: MoneyBag
+  totalTaxSet: MoneyBag
+  totalRefundedSet: MoneyBag
+  note: String
+  tags: [String!]!
+  lineItems(
+    first: Int
+    after: String
+    last: Int
+    before: String
+  ): LineItemConnection!
+  metafields(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    namespace: String
+    keys: [String!]
+  ): MetafieldConnection!
+}
+
+type OrderEdge {
+  cursor: String!
+  node: Order!
+}
+
+type OrderConnection {
+  edges: [OrderEdge!]!
+  nodes: [Order!]!
+  pageInfo: PageInfo!
+}
+
+# ---------------------------------------------------------------------------
+# Themes & Shop
+# ---------------------------------------------------------------------------
+
+type OnlineStoreTheme {
+  id: ID!
+  name: String!
+  role: ThemeRole!
+  prefix: String
+  processing: Boolean!
+  processingFailed: Boolean!
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type OnlineStoreThemeEdge {
+  cursor: String!
+  node: OnlineStoreTheme!
+}
+
+type OnlineStoreThemeConnection {
+  edges: [OnlineStoreThemeEdge!]!
+  nodes: [OnlineStoreTheme!]!
+  pageInfo: PageInfo!
+}
+
+type Theme {
+  id: ID!
+  name: String!
+  role: ThemeRole!
+  processing: Boolean!
+  createdAt: DateTime
+  updatedAt: DateTime
+}
+
+type Shop {
+  id: ID!
+  name: String!
+  myshopifyDomain: String!
+  currencyCode: CurrencyCode!
+  email: String
+  contactEmail: String
+  ianaTimezone: String
+  primaryDomain: Domain!
+  plan: ShopPlan
+  updatedAt: DateTime
+}
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+
+input SEOInput {
+  title: String
+  description: String
+}
+
+input MetafieldInput {
+  id: ID
+  namespace: String
+  key: String
+  value: String
+  type: String
+}
+
+input MetafieldsSetInput {
+  ownerId: ID!
+  namespace: String
+  key: String!
+  value: String!
+  type: String
+  compareDigest: String
+}
+
+input CreateMediaInput {
+  alt: String
+  mediaContentType: MediaContentType!
+  originalSource: String!
+}
+
+input ProductCreateInput {
+  title: String
+  handle: String
+  descriptionHtml: String
+  vendor: String
+  productType: String
+  status: ProductStatus
+  tags: [String!]
+  templateSuffix: String
+  seo: SEOInput
+  metafields: [MetafieldInput!]
+}
+
+input ProductUpdateInput {
+  id: ID!
+  title: String
+  handle: String
+  descriptionHtml: String
+  vendor: String
+  productType: String
+  status: ProductStatus
+  tags: [String!]
+  templateSuffix: String
+  seo: SEOInput
+  metafields: [MetafieldInput!]
+}
+
+input ProductDeleteInput {
+  id: ID!
+}
+
+input InventoryItemInput {
+  sku: String
+  tracked: Boolean
+  requiresShipping: Boolean
+  cost: Decimal
+}
+
+input VariantOptionValueInput {
+  optionName: String
+  name: String
+}
+
+input ProductVariantsBulkInput {
+  id: ID
+  price: Decimal
+  compareAtPrice: Decimal
+  barcode: String
+  taxable: Boolean
+  inventoryItem: InventoryItemInput
+  optionValues: [VariantOptionValueInput!]
+  metafields: [MetafieldInput!]
+}
+
+input InventoryQuantityInput {
+  inventoryItemId: ID!
+  locationId: ID!
+  quantity: Int!
+  compareQuantity: Int
+}
+
+input InventorySetQuantitiesInput {
+  name: String!
+  reason: InventoryChangeReason!
+  referenceDocumentUri: String
+  ignoreCompareQuantity: Boolean
+  quantities: [InventoryQuantityInput!]!
+}
+
+input DiscountCombinesWithInput {
+  orderDiscounts: Boolean
+  productDiscounts: Boolean
+  shippingDiscounts: Boolean
+}
+
+input DiscountAutomaticBasicInput {
+  title: String
+  startsAt: DateTime
+  endsAt: DateTime
+  combinesWith: DiscountCombinesWithInput
+}
+
+input OrderDeleteInput {
+  orderId: ID!
+}
+
+input RefundInput {
+  orderId: ID!
+  note: String
+  notify: Boolean
+  currency: CurrencyCode
+}
+
+input PublicationInput {
+  publicationId: ID
+  publishDate: DateTime
+}
+
+# ---------------------------------------------------------------------------
+# Mutation Payloads
+# ---------------------------------------------------------------------------
+
+type ProductCreatePayload {
+  product: Product
+  userErrors: [UserError!]!
+}
+
+type ProductUpdatePayload {
+  product: Product
+  userErrors: [UserError!]!
+}
+
+type ProductVariantsBulkCreatePayload {
+  product: Product
+  productVariants: [ProductVariant!]
+  userErrors: [UserError!]!
+}
+
+type ProductVariantsBulkUpdatePayload {
+  product: Product
+  productVariants: [ProductVariant!]
+  userErrors: [UserError!]!
+}
+
+type MetafieldsSetPayload {
+  metafields: [Metafield!]
+  userErrors: [MetafieldsSetUserError!]!
+}
+
+type InventorySetQuantitiesPayload {
+  inventoryAdjustmentGroup: InventoryAdjustmentGroup
+  userErrors: [InventorySetQuantitiesUserError!]!
+}
+
+type DiscountAutomaticBasicUpdatePayload {
+  automaticDiscountNode: DiscountAutomaticNode
+  userErrors: [DiscountUserError!]!
+}
+
+# High-risk forbidden mutation payloads (declared for explicit FORBIDDEN_MUTATION detection)
+type ProductDeletePayload {
+  deletedProductId: ID
+  userErrors: [UserError!]!
+}
+
+type ProductDeleteAsyncPayload {
+  deleteProductId: ID
+  job: Job
+  userErrors: [UserError!]!
+}
+
+type ProductVariantsBulkDeletePayload {
+  product: Product
+  userErrors: [UserError!]!
+}
+
+type OrderDeletePayload {
+  deletedId: ID
+  userErrors: [UserError!]!
+}
+
+type OrderCancelPayload {
+  job: Job
+  userErrors: [UserError!]!
+}
+
+type RefundCreatePayload {
+  order: Order
+  refund: Refund
+  userErrors: [UserError!]!
+}
+
+type PublishablePublishPayload {
+  shop: Shop
+  userErrors: [UserError!]!
+}
+
+type PublishablePublishToCurrentChannelPayload {
+  shop: Shop
+  userErrors: [UserError!]!
+}
+
+type ThemePublishPayload {
+  theme: OnlineStoreTheme
+  userErrors: [UserError!]!
+}
+
+type ThemeDeletePayload {
+  deletedThemeId: ID
+  userErrors: [UserError!]!
+}
+
+# ---------------------------------------------------------------------------
+# Root Operations
+# ---------------------------------------------------------------------------
+
+type QueryRoot {
+  shop: Shop!
+  product(id: ID!): Product
+  products(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+    reverse: Boolean
+    sortKey: ProductSortKeys
+  ): ProductConnection!
+  productsCount(query: String, limit: Int): Count!
+  productVariant(id: ID!): ProductVariant
+  inventoryLevel(id: ID!): InventoryLevel
+  automaticDiscountNode(id: ID!): DiscountAutomaticNode
+  automaticDiscountNodes(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+  ): DiscountAutomaticNodeConnection!
+  order(id: ID!): Order
+  orders(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    query: String
+    reverse: Boolean
+    sortKey: OrderSortKeys
+  ): OrderConnection!
+  theme(id: ID!): OnlineStoreTheme
+  themes(
+    first: Int
+    after: String
+    last: Int
+    before: String
+    roles: [ThemeRole!]
+  ): OnlineStoreThemeConnection!
+}
+
+type Mutation {
+  # Controlled mutations (allowed through offline validator; still gated by runtime approval)
+  productCreate(
+    product: ProductCreateInput!
+    media: [CreateMediaInput!]
+  ): ProductCreatePayload
+  productUpdate(
+    product: ProductUpdateInput!
+    media: [CreateMediaInput!]
+  ): ProductUpdatePayload
+  productVariantsBulkCreate(
+    productId: ID!
+    variants: [ProductVariantsBulkInput!]!
+    strategy: ProductVariantsBulkCreateStrategy
+  ): ProductVariantsBulkCreatePayload
+  productVariantsBulkUpdate(
+    productId: ID!
+    variants: [ProductVariantsBulkInput!]!
+  ): ProductVariantsBulkUpdatePayload
+  metafieldsSet(metafields: [MetafieldsSetInput!]!): MetafieldsSetPayload
+  inventorySetQuantities(
+    input: InventorySetQuantitiesInput!
+  ): InventorySetQuantitiesPayload
+  discountAutomaticBasicUpdate(
+    id: ID!
+    automaticBasicDiscount: DiscountAutomaticBasicInput!
+  ): DiscountAutomaticBasicUpdatePayload
+
+  # Permanently forbidden high-risk mutations (blocked with FORBIDDEN_MUTATION)
+  productDelete(input: ProductDeleteInput!): ProductDeletePayload
+  productDeleteAsync(productId: ID!): ProductDeleteAsyncPayload
+  productVariantsBulkDelete(
+    productId: ID!
+    variantsIds: [ID!]!
+  ): ProductVariantsBulkDeletePayload
+  orderDelete(orderId: ID!): OrderDeletePayload
+  orderCancel(
+    orderId: ID!
+    notifyCustomer: Boolean
+    reason: String!
+    refund: Boolean!
+    restock: Boolean!
+    staffNote: String
+  ): OrderCancelPayload
+  refundCreate(input: RefundInput!): RefundCreatePayload
+  publishablePublish(
+    id: ID!
+    input: [PublicationInput!]!
+  ): PublishablePublishPayload
+  publishablePublishToCurrentChannel(
+    id: ID!
+  ): PublishablePublishToCurrentChannelPayload
+  themePublish(id: ID!): ThemePublishPayload
+  themeDelete(id: ID!): ThemeDeletePayload
+}

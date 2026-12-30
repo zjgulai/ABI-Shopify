@@ -1,15 +1,29 @@
-"""合规算子：准入与广告宣称硬规则（R 级）核验占位实现。"""
+"""合规算子：准入与广告宣称硬规则（R 级）确定性核验实现。"""
 
 from __future__ import annotations
 
 from typing import Any
 
-from ..base import (
-    DeterministicOperator,
-    OperatorContext,
-    OperatorDescriptor,
-    OperatorResult,
-)
+if __package__ and "." in __package__:
+    from ..base import (
+        ContractViolationError,
+        DeterministicOperator,
+        OperatorContext,
+        OperatorDescriptor,
+        OperatorResult,
+        validate_operator_input,
+    )
+else:
+    from base import (
+        ContractViolationError,
+        DeterministicOperator,
+        OperatorContext,
+        OperatorDescriptor,
+        OperatorResult,
+        validate_operator_input,
+    )
+
+from .engine import ComplianceProductInput, audit_product_compliance
 
 
 class ComplianceOpsOperator(DeterministicOperator):
@@ -31,11 +45,18 @@ class ComplianceOpsOperator(DeterministicOperator):
         context: OperatorContext,
         payload: dict[str, Any],
     ) -> OperatorResult:
+        ctx = validate_operator_input(OperatorContext, context)
+        product = validate_operator_input(ComplianceProductInput, payload)
+        if product.tenant_id != ctx.tenant_id or product.store_id != ctx.store_id:
+            raise ContractViolationError(
+                "Isolation context mismatch between OperatorContext and ComplianceProductInput"
+            )
+        audit = audit_product_compliance(product)
         return OperatorResult(
             operator_id=self._DESCRIPTOR.operator_id,
-            tenant_id=context.tenant_id,
-            store_id=context.store_id,
-            status="SKELETON_READY",
-            dry_run=context.dry_run,
-            payload={"domain": self._DESCRIPTOR.domain, "received_keys": sorted(payload.keys())},
+            tenant_id=ctx.tenant_id,
+            store_id=ctx.store_id,
+            status="PASS" if audit.passed else "BLOCKED",
+            dry_run=ctx.dry_run,
+            payload=audit.model_dump(mode="json"),
         )
