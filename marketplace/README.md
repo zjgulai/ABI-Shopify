@@ -1,6 +1,6 @@
 # ABI-Shopify OS v2 — 14 模块外部 Agent 分发中心（`marketplace/`）
 
-本目录是 ABI-Shopify OS v2 的**官方 14 模块品牌中性外部 Agent 分发中心**，由 `scripts/v2/build_marketplace.py` 从 `packages/modules/` 单一事实源确定性生成，覆盖 14 个知识库节点（`m00`–`m10`、`m90`–`m92`）、24 条例行巡检 Routine 与 42 个受控 MCP 工具（26 `READ` + 16 `PROPOSE`）。
+本目录是 ABI-Shopify OS v2 的**官方 14 模块品牌中性外部 Agent 分发中心**，由 `scripts/v2/build_marketplace.py` 从 `packages/modules/` 单一事实源确定性生成，覆盖 14 个知识库节点（`m00`–`m10`、`m90`–`m92`）、24 条例行巡检 Routine 与 46 个受控 MCP 工具（30 `READ` + 16 `PROPOSE`）。
 
 > **与 `kb/marketplace/` 共存说明**：历史知识库插件 `kb/marketplace/` 与 7 条 `kb/skills/` 相对软链原样保留、零修改；根目录 `marketplace/` 专责面向外部 Agent（Claude Code、Cursor、Gemini CLI、Codex）提供按需分发、离线入参预检与窄接口 MCP 挂载。
 
@@ -45,6 +45,6 @@ python3 marketplace/skills/abi-shopify-m03-catalog-compliance/scripts/validate_i
 | `m08` | `08-订单履约与供应链` | `abi-shopify-m08-fulfillment-returns` | `L2` | 2R / 3P | RT-02, DL-04, WK-04, MQ-01 | 1786 |
 | `m09` | `09-客户与会员运营` | `abi-shopify-m09-retention-lifecycle` | `L2` | 2R / 1P | WK-05, WK-07 | 1608 |
 | `m10` | `10-自动化编排` | `abi-shopify-m10-orchestration-vigil` | `L2` | 3R / 1P | DL-09 | 1671 |
-| `m90` | `90-AI能力地图` | `abi-shopify-m90-ai-capability-contract` | `L1` | 2R / 0P | — | 1548 |
+| `m90` | `90-AI能力地图` | `abi-shopify-m90-ai-capability-contract` | `L1` | 4R / 0P | — | 1714 |
 | `m91` | `91-合规与风控` | `abi-shopify-m91-security-gatekeeper` | `L1` | 1R / 1P | MQ-03 | 1543 |
-| `m92` | `92-组织与SOP` | `abi-shopify-m92-sop-knowledge-base` | `L0` | 2R / 0P | — | 1544 |
+| `m92` | `92-组织与SOP` | `abi-shopify-m92-sop-knowledge-base` | `L0` | 4R / 0P | — | 1703 |

@@ -13,6 +13,8 @@ from .catalog_growth_service import CatalogGrowthService
 from .commercial_blindspots_service import CommercialBlindspotsService
 from .commercial_routes import register_commercial_routes
 from .context import require_tenant_store_context
+from .intelligence_routes import register_intelligence_routes
+from .intelligence_service import IntelligenceService
 from .lifecycle_service import LifecycleService
 from .middleware import TenantStoreContextMiddleware
 from .repository import (
@@ -183,11 +185,13 @@ def create_app(
     catalog_growth_service: CatalogGrowthService | None = None,
     lifecycle_service: LifecycleService | None = None,
     commercial_service: CommercialBlindspotsService | None = None,
+    intelligence_service: IntelligenceService | None = None,
 ) -> FastAPI:
     repo = repository or create_repository(database_url or os.getenv("DATABASE_URL"))
     cg_service = catalog_growth_service or CatalogGrowthService()
     lc_service = lifecycle_service or LifecycleService()
     cm_service = commercial_service or CommercialBlindspotsService()
+    in_service = intelligence_service or IntelligenceService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
         version="2.0.0-alpha.4",
@@ -196,8 +200,10 @@ def create_app(
     application.state.catalog_growth_service = cg_service
     application.state.lifecycle_service = lc_service
     application.state.commercial_blindspots_service = cm_service
+    application.state.intelligence_service = in_service
     application.add_middleware(TenantStoreContextMiddleware)
     register_commercial_routes(application, repo=repo, service=cm_service)
+    register_intelligence_routes(application, repo=repo, service=in_service)
 
     def _run_repo(fn: Any) -> Any:
         try:
@@ -339,15 +345,26 @@ def create_app(
         payload: RejectProposalRequest,
     ) -> dict[str, Any]:
         ctx = require_tenant_store_context()
-        return _run_repo(
-            lambda: repo.reject_proposal(
+
+        def _reject_and_record() -> dict[str, Any]:
+            result = repo.reject_proposal(
                 ctx,
                 proposal_id,
                 mode=payload.mode,
                 comment=payload.comment,
                 actor_id=payload.actor_id,
             )
-        )
+            result["intelligence_override"] = in_service.record_human_override_from_reject(
+                ctx,
+                repo,
+                proposal=result["proposal"],
+                mode=payload.mode,
+                comment=payload.comment,
+                actor_id=payload.actor_id,
+            )
+            return result
+
+        return _run_repo(_reject_and_record)
 
     @application.get("/api/v2/ledger")
     async def list_ledger(

@@ -3,7 +3,9 @@
   "bound_capabilities": [
     "modules.contracts.evaluate_rem_evidence_gate",
     "modules.contracts.AICallTrace",
-    "modules.registry.ModuleRegistry"
+    "modules.registry.ModuleRegistry",
+    "ai_runtime.ControlledInferenceRuntime",
+    "control_plane.intelligence_service.IntelligenceService"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -294,6 +296,287 @@
       "summary_en": "Validate R>E>M evidence gate and AICallTrace telemetry contract",
       "summary_zh": "校验 R>E>M 证据门禁与 AICallTrace 审计契约",
       "tool_name": "m90_validate_rem_and_trace_contract"
+    },
+    {
+      "handler_name": "handle_m90_run_controlled_copy_draft",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy_level": {
+            "default": "L2",
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3"
+            ],
+            "title": "Autonomy Level",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "brief": {
+            "default": "",
+            "title": "Brief",
+            "type": "string"
+          },
+          "candidate_copy_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Candidate Copy Override"
+          },
+          "daily_budget_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Daily Budget Usd"
+          },
+          "locale": {
+            "default": "en-US",
+            "enum": [
+              "en-US",
+              "de-DE",
+              "fr-FR",
+              "zh-CN"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "max_tokens": {
+            "default": 512,
+            "maximum": 8192,
+            "minimum": 1,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "module_id": {
+            "default": "m03",
+            "pattern": "^m(?:0[0-9]|10|9[0-2])$",
+            "title": "Module Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Proposal Id"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sku"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "target_field": {
+            "default": "pdp_headline",
+            "minLength": 1,
+            "title": "Target Field",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "use_store_verified_defaults": {
+            "default": true,
+            "title": "Use Store Verified Defaults",
+            "type": "boolean"
+          },
+          "verified_facts": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verified Facts"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M90ControlledCopyDraftInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m90",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Run 4-guardrail controlled copy draft with trace logging",
+      "summary_zh": "运行四护栏受控文案起草并记录调用轨迹",
+      "tool_name": "m90_run_controlled_copy_draft"
+    },
+    {
+      "handler_name": "handle_m90_get_intelligence_trace_summary",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M90TraceSummaryInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m90",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Get store AI trace summary, acceptance rate, and budget spend",
+      "summary_zh": "查询本店智能调用轨迹、采纳率与预算耗用",
+      "tool_name": "m90_get_intelligence_trace_summary"
     }
   ],
   "module_id": "m90",

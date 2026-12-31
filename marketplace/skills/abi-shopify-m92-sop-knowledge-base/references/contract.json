@@ -3,7 +3,9 @@
   "bound_capabilities": [
     "sop_catalog.load_kb_sop_inventory",
     "sop_catalog.search_sop_and_compliance_basis",
-    "voc_audit_ops.rework_attribution.snapshot_agents"
+    "voc_audit_ops.rework_attribution.snapshot_agents",
+    "ai_runtime.evolution.distill_empirical_entry",
+    "ai_runtime.evolution.export_override_eval_cases"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -300,6 +302,190 @@
       "summary_en": "Query offline KB RAG/KG slices and compute 14d rework attribution",
       "summary_zh": "离线检索 KB RAG/KG 知识切片并计算 14 天可信返工率",
       "tool_name": "m92_query_rag_kg_and_rework_rate"
+    },
+    {
+      "handler_name": "handle_m92_query_empirical_knowledge",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "pattern": "^m(?:0[0-9]|10|9[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M92EmpiricalQueryInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m92",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Query store empirical SOP lessons and human override rules",
+      "summary_zh": "检索本店实测有效经验与人工打回规矩",
+      "tool_name": "m92_query_empirical_knowledge"
+    },
+    {
+      "handler_name": "handle_m92_export_override_eval_pack",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "pattern": "^m(?:0[0-9]|10|9[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M92OverrideEvalExportInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m92",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Export brand-scoped human override regression eval pack",
+      "summary_zh": "按品牌导出人工打回归因回归评测用例包",
+      "tool_name": "m92_export_override_eval_pack"
     }
   ],
   "module_id": "m92",

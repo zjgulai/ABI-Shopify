@@ -16,6 +16,8 @@ from schemas.contracts.core import (
     GateCode,
 )
 
+from packages.operators.ai_runtime.evolution import resolve_reverify_ab_for_item
+
 from .models import (
     ReverifyObservation,
     ReverifyOutcome,
@@ -526,10 +528,12 @@ class DelayReverifyEngine:
             updated_items: list[ReverifyWaitpointItem] = []
             outcomes: list[ReverifyOutcome] = []
             rollback_proposals: list[dict[str, Any]] = []
+            distilled_entries: list[dict[str, Any]] = []
 
             due_count = 0
             settled_count = 0
             degraded_count = 0
+            srm_hold_count = 0
             credited_delta = 0
             running_open = current_denominator.current_open_count
 
@@ -561,8 +565,37 @@ class DelayReverifyEngine:
                     and obs.page_error_count == 0
                 )
 
-                if degraded:
+                ab_verdict, ab_eval_dict, entry_dict = None, None, None
+                if obs.ab_experiment is not None:
+                    bp, vp = _resolve_pack_for_reverify(item.tenant_id, item.store_id)
+                    ab_verdict, ab_eval_dict, entry_dict = resolve_reverify_ab_for_item(
+                        item=item,
+                        obs=obs,
+                        brand_id=item.brand_id or (bp.brand_id if bp is not None else item.store_id),
+                        vertical_id=vp.vertical_id if vp is not None else "general",
+                        degraded=degraded,
+                    )
+
+                if ab_verdict == "SRM_DETECTED_INVALID":
+                    srm_hold_count += 1
+                    srm_msg = ab_eval_dict["summary_plain"] if ab_eval_dict else "检测到流量分流异常，已暂停记功。"
+                    updated_items.append(
+                        item.model_copy(update={"verdict": "HOLD_SRM_INVALID", "current_result_label": f"分流异常暂停记功 · {srm_msg}"})
+                    )
+                    outcomes.append(
+                        ReverifyOutcome(
+                            waitpoint_id=item.waitpoint_id, proposal_id=item.proposal_id,
+                            sku=item.sku, title=item.title, window=item.window,
+                            previous_state="WAITING", new_state="WAITING", verdict="HOLD_SRM_INVALID",
+                            credited_remediation=False, cvr_delta_pct=obs.cvr_delta_pct,
+                            return_rate_delta_pct=obs.return_rate_delta_pct, page_error_count=obs.page_error_count,
+                            summary_plain=srm_msg, ab_evaluation=ab_eval_dict, empirical_entry=None,
+                        )
+                    )
+                elif degraded or ab_verdict == "SIGNIFICANT_LOSER_STOP":
                     degraded_count += 1
+                    if entry_dict is not None:
+                        distilled_entries.append(entry_dict)
                     rollback_payload = _build_compensating_rollback_proposal(item, obs, now)
                     rollback_proposals.append(rollback_payload)
                     new_item = item.model_copy(
@@ -597,10 +630,14 @@ class DelayReverifyEngine:
                                 f"未计入真修好数，已生成「{rollback_payload['title']}」。"
                             ),
                             rollback_proposal_payload=rollback_payload,
+                            ab_evaluation=ab_eval_dict,
+                            empirical_entry=entry_dict,
                         )
                     )
-                elif target_met:
+                elif (ab_verdict == "SIGNIFICANT_WINNER") if obs.ab_experiment is not None else target_met:
                     settled_count += 1
+                    if entry_dict is not None:
+                        distilled_entries.append(entry_dict)
                     can_credit = (not item.already_credited) and (running_open > 0)
                     if can_credit:
                         credited_delta += 1
@@ -642,6 +679,8 @@ class DelayReverifyEngine:
                                 f"「{item.title}」在 {item.window.value} 复核达标结案"
                                 + ("，已计入真修好数。" if can_credit else "。")
                             ),
+                            ab_evaluation=ab_eval_dict,
+                            empirical_entry=entry_dict,
                         )
                     )
                 else:
@@ -669,6 +708,8 @@ class DelayReverifyEngine:
                             return_rate_delta_pct=obs.return_rate_delta_pct,
                             page_error_count=obs.page_error_count,
                             summary_plain=f"「{item.title}」波动处于中间区间，暂保持观察不记结案。",
+                            ab_evaluation=ab_eval_dict,
+                            empirical_entry=None,
                         )
                     )
 
@@ -708,10 +749,12 @@ class DelayReverifyEngine:
             due_count=due_count,
             settled_count=settled_count,
             degraded_count=degraded_count,
+            srm_hold_count=srm_hold_count,
             still_waiting_count=still_waiting_count,
             credited_remediation_delta=credited_delta,
             outcomes=tuple(outcomes),
             rollback_proposals=tuple(rollback_proposals),
+            distilled_empirical_entries=tuple(distilled_entries),
             previous_denominator=current_denominator,
             updated_denominator=updated_denominator,
             conservation_error=conservation_error,

@@ -17,7 +17,7 @@
   },
   "module_count": 14,
   "propose_tool_count": 16,
-  "read_tool_count": 26,
+  "read_tool_count": 30,
   "schema_version": "2.0.0",
   "skills": [
     {
@@ -474,9 +474,9 @@
     },
     {
       "autonomy_default": "L1",
-      "char_count": 2205,
+      "char_count": 2572,
       "contract_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/references/contract.json",
-      "estimated_tokens": 1548,
+      "estimated_tokens": 1714,
       "evals_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/evals/golden_cases.json",
       "kb_node": "90-AI能力地图",
       "mcp_tools": [
@@ -487,6 +487,14 @@
         {
           "mode": "READ",
           "tool_name": "m90_validate_rem_and_trace_contract"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m90_run_controlled_copy_draft"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m90_get_intelligence_trace_summary"
         }
       ],
       "module_id": "m90",
@@ -494,9 +502,9 @@
       "name_zh": "AI 能力契约与证据门禁",
       "routine_ids": [],
       "sha256": {
-        "contract_json": "09464693797409b7ed1cfc6246b6931c36eb07d21982c74c4e879163239edfc2",
-        "golden_cases_json": "8dc0728f9936fa9b4ddbb9c0b26fd62fc55b795ca4d8f2b56f040cc799f806a0",
-        "skill_md": "54a509ceb8b6b1d079fdb8870ebc04631e00fd802306c8a02893db3d4c2ea5ce",
+        "contract_json": "983939d92164e11b63485a49f38df6c68056d554b574cfd1883efe79cea3efee",
+        "golden_cases_json": "1d8b37140bb55a6c02084e65de87d003a12f4196dee8a42211568c051d05c285",
+        "skill_md": "2be214d23417551b9c9b8ae5f0044ec9743696e5e21a05336e5bba82ff21fb0e",
         "validate_input_py": "ce995a3d7286140ac1c507ba271db3db7d0ac83b029fe8ab972dfc5fd5dc94a1"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m90-ai-capability-contract",
@@ -542,9 +550,9 @@
     },
     {
       "autonomy_default": "L0",
-      "char_count": 2176,
+      "char_count": 2526,
       "contract_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/references/contract.json",
-      "estimated_tokens": 1544,
+      "estimated_tokens": 1703,
       "evals_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/evals/golden_cases.json",
       "kb_node": "92-组织与SOP",
       "mcp_tools": [
@@ -555,6 +563,14 @@
         {
           "mode": "READ",
           "tool_name": "m92_query_rag_kg_and_rework_rate"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m92_query_empirical_knowledge"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m92_export_override_eval_pack"
         }
       ],
       "module_id": "m92",
@@ -562,9 +578,9 @@
       "name_zh": "SOP 知识库与返工归因",
       "routine_ids": [],
       "sha256": {
-        "contract_json": "fc17165f551af59f0815fe1fe179a24cdd411f42410170e4e9d5269f56535e27",
-        "golden_cases_json": "61db06bcf13f518ba003dc24615d7af22bf2d72022966c8dfdd6dfba0c925d07",
-        "skill_md": "7052fb660edc0efc697ade8cf25b829188df96286fae1ff1c19b0d22d866c037",
+        "contract_json": "8ff1b48e0f6c76782849b845e3b5458c2599da4c722aea0c1dd84565832c2e6f",
+        "golden_cases_json": "6bca88202fce9f9b183d5b19fe96701d64621c7bc50de892aebd3f666218afe4",
+        "skill_md": "9d6667bf34f18694f8a3186c6545400bea46a62a1589e1b5cf36dc7da74b2d20",
         "validate_input_py": "1c81af0b581b059ca054b42216d5a07377a8af44ace50abdaff95d7f7258237d"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m92-sop-knowledge-base",
@@ -577,5 +593,5 @@
   "token_budget_max": 4500,
   "token_estimator": "ceil(cjk_chars * 1.6 + other_chars / 3.5)",
   "total_routines": 24,
-  "total_tools": 42
+  "total_tools": 46
 }

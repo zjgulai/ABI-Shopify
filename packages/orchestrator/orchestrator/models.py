@@ -248,14 +248,22 @@ class ReverifyWaitpointItem(_OrchestratorModel):
     waitpoint_id: str = Field(min_length=1)
     tenant_id: str = Field(min_length=1)
     store_id: str = Field(min_length=1)
+    brand_id: str | None = None
+    module_id: str = Field(default="m06", pattern=r"^m(?:0[0-9]|10|9[0-2])$")
     proposal_id: str = Field(min_length=1)
+    mutation_id: str | None = None
     entity_gid: str = Field(min_length=1)
     sku: str = Field(min_length=1)
     title: str = Field(min_length=1)
     waitpoint_type: Literal["DELAY_REVERIFY"] = "DELAY_REVERIFY"
     window: ReverifyWindow
     state: Literal["WAITING", "RESUMED"] = "WAITING"
-    verdict: Literal["PENDING", "VERIFIED_SETTLED", "DEGRADED_ROLLBACK_QUEUED"] = "PENDING"
+    verdict: Literal[
+        "PENDING",
+        "VERIFIED_SETTLED",
+        "DEGRADED_ROLLBACK_QUEUED",
+        "HOLD_SRM_INVALID",
+    ] = "PENDING"
     launched_at: datetime
     expires_at: datetime
     resumed_at: datetime | None = None
@@ -313,6 +321,9 @@ class ReverifyObservation(_OrchestratorModel):
     page_error_count: int = Field(ge=0)
     estimated_saving_usd: Decimal | None = Field(default=None, ge=Decimal("0"))
     notes_plain: str = ""
+    ab_experiment: dict[str, Any] | None = None
+    actionable_rule: str | None = None
+    avoid_rule: str | None = None
 
     @field_validator("cvr_delta_pct", "return_rate_delta_pct", mode="before")
     @classmethod
@@ -342,13 +353,20 @@ class ReverifyOutcome(_OrchestratorModel):
     window: ReverifyWindow
     previous_state: Literal["WAITING", "RESUMED"]
     new_state: Literal["WAITING", "RESUMED"]
-    verdict: Literal["PENDING", "VERIFIED_SETTLED", "DEGRADED_ROLLBACK_QUEUED"]
+    verdict: Literal[
+        "PENDING",
+        "VERIFIED_SETTLED",
+        "DEGRADED_ROLLBACK_QUEUED",
+        "HOLD_SRM_INVALID",
+    ]
     credited_remediation: bool
     cvr_delta_pct: Decimal
     return_rate_delta_pct: Decimal
     page_error_count: int = Field(ge=0)
     summary_plain: str = Field(min_length=1)
     rollback_proposal_payload: dict[str, Any] | None = None
+    ab_evaluation: dict[str, Any] | None = None
+    empirical_entry: dict[str, Any] | None = None
 
 
 class ReverifyTickResult(_OrchestratorModel):
@@ -360,10 +378,12 @@ class ReverifyTickResult(_OrchestratorModel):
     due_count: int = Field(ge=0)
     settled_count: int = Field(ge=0)
     degraded_count: int = Field(ge=0)
+    srm_hold_count: int = Field(default=0, ge=0)
     still_waiting_count: int = Field(ge=0)
     credited_remediation_delta: int = Field(ge=0)
     outcomes: tuple[ReverifyOutcome, ...] = ()
     rollback_proposals: tuple[dict[str, Any], ...] = ()
+    distilled_empirical_entries: tuple[dict[str, Any], ...] = ()
     previous_denominator: DenominatorAuditRecord
     updated_denominator: DenominatorAuditRecord
     conservation_error: int = 0

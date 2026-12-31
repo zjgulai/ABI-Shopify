@@ -12,6 +12,7 @@ import type {
   SopSearchResponse,
   SyncSourcesResponse,
 } from "@/lib/types";
+import { EmpiricalLearningPanel } from "./EmpiricalLearningPanel";
 import { RollbackConfirmModal } from "./StateFeedbackCards";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
@@ -657,6 +658,7 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
               ))}
             </div>
           </section>
+          <EmpiricalLearningPanel />
         </div>
       ) : null}
 

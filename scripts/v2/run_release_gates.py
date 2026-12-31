@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 10 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 11 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ DEPLOY_V2_ROOT = REPO_ROOT / "deploy" / "v2"
 CMS_SCRIPT = DEPLOY_V2_ROOT / "publish_public_portal_cms.sh"
 MIGRATION_0001 = REPO_ROOT / "migrations" / "pg16" / "0001_core_control_plane.sql"
 MIGRATION_0002 = REPO_ROOT / "migrations" / "pg16" / "0002_wave2_control_plane_proposals_and_wal.sql"
+MIGRATION_0003 = REPO_ROOT / "migrations" / "pg16" / "0003_wave11_ai_traces_and_empirical_kb.sql"
 GRAPHIFY_OUT_ROOT = REPO_ROOT / "graphify-out"
 
 IMMUTABLE_MIGRATION_PATHSPECS = (
@@ -107,6 +108,8 @@ REQUIRED_RLS_TABLES = (
     "audit_denominator_ledger",
     "proposals",
     "proposal_review_notes",
+    "ai_call_traces",
+    "empirical_knowledge_entries",
 )
 
 SEVEN_ROUTES = (
@@ -934,8 +937,8 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     checks: list[CheckResult] = []
     counts: dict[str, int] = {}
 
-    # tests/v2 grouped by wave (Wave 1-10 single-brain suite)
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10")
+    # tests/v2 grouped by wave (Wave 1-11 single-brain suite)
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -1835,8 +1838,8 @@ def _run_gate5() -> GateResult:
         pg_started = True
         db_name = "abi_w5_gate5"
         _run([psql_bin, "-h", str(pg_dir), "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", f"CREATE DATABASE {db_name};"])
-        # Dual migration pass
-        for mig in (MIGRATION_0001, MIGRATION_0002, MIGRATION_0001, MIGRATION_0002):
+        # Dual migration pass (0001 + 0002 + 0003 idempotency)
+        for mig in (MIGRATION_0001, MIGRATION_0002, MIGRATION_0003) * 2:
             res = _run([psql_bin, "-h", str(pg_dir), "-U", "postgres", "-d", db_name, "-v", "ON_ERROR_STOP=1", "-f", str(mig)])
             if res.returncode != 0:
                 raise RuntimeError(f"Migration failed on {mig.name}: {res.stderr}")
@@ -1852,6 +1855,7 @@ def _run_gate5() -> GateResult:
                     GRANT USAGE ON SCHEMA public TO abi_app_runtime;
                     GRANT SELECT, INSERT, UPDATE ON tenants, brands, stores, waitpoints, policy_field_exceptions, proposals TO abi_app_runtime;
                     GRANT SELECT, INSERT ON ledger_mutations, proposal_review_notes, audit_denominator_ledger TO abi_app_runtime;
+                    GRANT SELECT, INSERT, UPDATE ON ai_call_traces, empirical_knowledge_entries TO abi_app_runtime;
                     """
                 )
             conn.commit()
@@ -1920,7 +1924,8 @@ def _run_gate5() -> GateResult:
         l3_rb_hash = str((l3_rb.get("rollback_mutation") or {}).get("after_state_hash") or l3_rb.get("after_state_hash") or "")
         l3_ok = bool(l3_rb.get("hash_verified")) and l3_rb_hash == l3_expected_hash
 
-        # Denominator conservation check
+        # Denominator conservation, 11/11 FORCE RLS & ai_call_traces DELETE 55000 check
+        del_55000_blocked = False
         admin_conn = connect_pg(admin_dsn)
         try:
             with admin_conn.cursor() as cur:
@@ -1935,14 +1940,20 @@ def _run_gate5() -> GateResult:
                     (list(REQUIRED_RLS_TABLES),),
                 )
                 rls_count = int(cur.fetchone()[0])
+                try:
+                    cur.execute("DELETE FROM ai_call_traces WHERE trace_id = 'gate5-probe'")
+                except Exception as del_exc:
+                    code = getattr(del_exc, "pgcode", None) or getattr(del_exc, "sqlstate", None)
+                    del_55000_blocked = code == "55000"
+                    admin_conn.rollback()
         finally:
             admin_conn.close()
 
         checks.append(
             CheckResult(
                 "wal_l2_l3_rollback_and_pg16_mig",
-                l2_ok and l3_ok and drift_rows == 0 and rls_count == len(REQUIRED_RLS_TABLES),
-                f"l2_hash_match={l2_ok} l3_hash_match={l3_ok} drift={drift_rows} force_rls={rls_count}/{len(REQUIRED_RLS_TABLES)}",
+                l2_ok and l3_ok and drift_rows == 0 and rls_count == len(REQUIRED_RLS_TABLES) and del_55000_blocked,
+                f"l2_hash_match={l2_ok} l3_hash_match={l3_ok} drift={drift_rows} force_rls={rls_count}/{len(REQUIRED_RLS_TABLES)} del_55000={del_55000_blocked}",
                 (time.monotonic() - t0) * 1000,
             )
         )
@@ -2121,7 +2132,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 10 Release Gates Summary")
+    print("ABI-Shopify OS Wave 11 Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -2140,7 +2151,7 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 10 single-brain release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 11 single-brain release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
     parser.add_argument(

@@ -12,6 +12,8 @@ required_context:
 mcp_tools:
   - m90_discover_module_capabilities
   - m90_validate_rem_and_trace_contract
+  - m90_run_controlled_copy_draft
+  - m90_get_intelligence_trace_summary
 ---
 
 # abi-shopify-m90-ai-capability-contract — AI 能力契约与证据门禁（AI Capability Map & R>E>M Gate）
@@ -20,11 +22,13 @@ mcp_tools:
 
 - **节点定位**：`m90` 对应知识库节点 `90-AI能力地图`，默认自治等级 `L1`。
 - **业务职责**：14 模块能力目录自发现、R>E>M 证据优先级裁决与 AICallTrace 成本遥测契约。
-- **绑定能力**：`modules.contracts.evaluate_rem_evidence_gate`、`modules.contracts.AICallTrace`、`modules.registry.ModuleRegistry`。
+- **绑定能力**：`modules.contracts.evaluate_rem_evidence_gate`、`modules.contracts.AICallTrace`、`modules.registry.ModuleRegistry`、`ai_runtime.ControlledInferenceRuntime`、`control_plane.intelligence_service.IntelligenceService`。
 - **关联例行巡检**：按需调用（无固定周期 Routine）。
 - **受控工具清单**：
 - `m90_discover_module_capabilities`（`READ`）：发现全部 14 模块能力目录、工具模式与 24 巡检映射
 - `m90_validate_rem_and_trace_contract`（`READ`）：校验 R>E>M 证据门禁与 AICallTrace 审计契约
+- `m90_run_controlled_copy_draft`（`READ`）：运行四护栏受控文案起草并记录调用轨迹
+- `m90_get_intelligence_trace_summary`（`READ`）：查询本店智能调用轨迹、采纳率与预算耗用
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -35,7 +39,7 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool m90_discover_module_capabilities`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `m90_discover_module_capabilities`、`m90_validate_rem_and_trace_contract` 获取确定性诊断、账本指标或合规基线。
+2. **只读取证（READ）**：调用 `m90_discover_module_capabilities`、`m90_validate_rem_and_trace_contract`、`m90_run_controlled_copy_draft`、`m90_get_intelligence_trace_summary` 获取确定性诊断、账本指标或合规基线。
 3. **受控提案（PROPOSE）**：本模块仅提供只读分析工具，不发起写提案；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线

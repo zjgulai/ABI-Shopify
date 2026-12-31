@@ -10,6 +10,7 @@ import {
   parseJsonObjectBody,
   requireNonBlankString,
 } from "@/server/routeHelpers";
+import { recordStandaloneRejectLesson } from "@/server/wave11IntelligenceLocal";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,19 @@ export async function POST(
       { mode, comment, actor_id: actorId },
       ctx,
     );
+    if (!process.env.CONTROL_PLANE_URL?.trim()) {
+      const rememberedRule = recordStandaloneRejectLesson(
+        ctx,
+        proposalId,
+        data,
+        mode,
+        comment,
+      );
+      return NextResponse.json(
+        { ...data, remembered_boundary_rule: rememberedRule },
+        { status: 200 },
+      );
+    }
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
     return handleRouteError(error);

@@ -535,7 +535,9 @@
       "propose_tools": [],
       "read_tools": [
         "m90_discover_module_capabilities",
-        "m90_validate_rem_and_trace_contract"
+        "m90_validate_rem_and_trace_contract",
+        "m90_run_controlled_copy_draft",
+        "m90_get_intelligence_trace_summary"
       ],
       "routine_ids": [],
       "skill_name": "abi-shopify-m90-ai-capability-contract",
@@ -552,6 +554,18 @@
           "summary_en": "Validate R>E>M evidence gate and AICallTrace telemetry contract",
           "summary_zh": "校验 R>E>M 证据门禁与 AICallTrace 审计契约",
           "tool_name": "m90_validate_rem_and_trace_contract"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Run 4-guardrail controlled copy draft with trace logging",
+          "summary_zh": "运行四护栏受控文案起草并记录调用轨迹",
+          "tool_name": "m90_run_controlled_copy_draft"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Get store AI trace summary, acceptance rate, and budget spend",
+          "summary_zh": "查询本店智能调用轨迹、采纳率与预算耗用",
+          "tool_name": "m90_get_intelligence_trace_summary"
         }
       ]
     },
@@ -592,7 +606,9 @@
       "propose_tools": [],
       "read_tools": [
         "search_sop_and_compliance",
-        "m92_query_rag_kg_and_rework_rate"
+        "m92_query_rag_kg_and_rework_rate",
+        "m92_query_empirical_knowledge",
+        "m92_export_override_eval_pack"
       ],
       "routine_ids": [],
       "skill_name": "abi-shopify-m92-sop-knowledge-base",
@@ -609,6 +625,18 @@
           "summary_en": "Query offline KB RAG/KG slices and compute 14d rework attribution",
           "summary_zh": "离线检索 KB RAG/KG 知识切片并计算 14 天可信返工率",
           "tool_name": "m92_query_rag_kg_and_rework_rate"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Query store empirical SOP lessons and human override rules",
+          "summary_zh": "检索本店实测有效经验与人工打回规矩",
+          "tool_name": "m92_query_empirical_knowledge"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Export brand-scoped human override regression eval pack",
+          "summary_zh": "按品牌导出人工打回归因回归评测用例包",
+          "tool_name": "m92_export_override_eval_pack"
         }
       ]
     }
