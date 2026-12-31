@@ -13,6 +13,7 @@ mcp_tools:
   - list_pending_proposals
   - m10_inspect_routines_and_freshness
   - m10_propose_routine_dry_run
+  - m10_run_csv_cold_start
 ---
 
 # abi-shopify-m10-orchestration-vigil — 自动化编排与守夜复核（Orchestration & 48h/7d Vigil）
@@ -21,12 +22,13 @@ mcp_tools:
 
 - **节点定位**：`m10` 对应知识库节点 `10-自动化编排`，默认自治等级 `L2`。
 - **业务职责**：24 项常驻巡检调度、5 源数据新鲜度守护、48h/7d 效果复核与飞书审批卡片同步。
-- **绑定能力**：`orchestrator.RoutineOrchestrator`、`orchestrator.FreshnessTracker`、`orchestrator.DelayReverifyEngine`、`connectors.lark_waitpoint.build_waitpoint_approval_card`。
+- **绑定能力**：`orchestrator.RoutineOrchestrator`、`orchestrator.FreshnessTracker`、`orchestrator.DelayReverifyEngine`、`connectors.lark_waitpoint.build_waitpoint_approval_card`、`connectors.csv_cold_start.run_csv_cold_start_diagnosis`。
 - **关联例行巡检**：`DL-09`。
 - **受控工具清单**：
 - `list_pending_proposals`（`READ`）：查询当前站点待审批提案列表（兼容 Wave 5）
 - `m10_inspect_routines_and_freshness`（`READ`）：巡检 24 项常驻任务、5 源新鲜度、48h/7d 复核与飞书卡预览
 - `m10_propose_routine_dry_run`（`PROPOSE`）：离线预演指定巡检任务并写入四门禁审批提案
+- `m10_run_csv_cold_start`（`READ`）：运行零凭据离线表格冷启动体检与多算子诊断
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -37,7 +39,7 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool list_pending_proposals`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `list_pending_proposals`、`m10_inspect_routines_and_freshness` 获取确定性诊断、账本指标或合规基线。
+2. **只读取证（READ）**：调用 `list_pending_proposals`、`m10_inspect_routines_and_freshness`、`m10_run_csv_cold_start` 获取确定性诊断、账本指标或合规基线。
 3. **受控提案（PROPOSE）**：`m10_propose_routine_dry_run`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线

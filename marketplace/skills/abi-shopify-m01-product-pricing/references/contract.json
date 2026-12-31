@@ -2,7 +2,8 @@
   "autonomy_default": "L2",
   "bound_capabilities": [
     "strategy_media_ops.build_strategy_and_pricing_matrix",
-    "strategy_media_ops.analyze_price_band_valleys"
+    "strategy_media_ops.analyze_price_band_valleys",
+    "fulfillment_returns_ops.compute_landed_cost_and_po"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -585,6 +586,115 @@
       "summary_en": "Enforce brand CM3 floor and enqueue pricing strategy proposal",
       "summary_zh": "校验品牌 CM3 红线并提交定价策略草稿提案",
       "tool_name": "m01_propose_pricing_strategy"
+    },
+    {
+      "handler_name": "handle_m01_compute_landed_cost_and_po",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Items"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M01LandedCostPoInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m01",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Compute landed cost surges, stockout risk, and MOQ PO quantities",
+      "summary_zh": "核算到岸成本波动、断货风险与起订量补货建议",
+      "tool_name": "m01_compute_landed_cost_and_po"
     }
   ],
   "module_id": "m01",

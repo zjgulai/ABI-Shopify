@@ -4,7 +4,8 @@
     "finance_ops.compute_cm_waterfall",
     "finance_ops.simulate_promo_stacking",
     "finance_ops.reconcile_dual_payments",
-    "connectors.order_lakehouse.OrderLakehouse"
+    "connectors.order_lakehouse.OrderLakehouse",
+    "finance_ops.evaluate_creator_unit_economics"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -522,6 +523,115 @@
       "summary_en": "Simulate brand CM3 floor and enqueue promo guardrail patch proposal",
       "summary_zh": "校验品牌 CM3 红线并提交促销叠券上限补丁提案",
       "tool_name": "m07_propose_promo_guardrail_patch"
+    },
+    {
+      "handler_name": "handle_m07_evaluate_creator_economics",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "creators": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Creators"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M07CreatorEconomicsInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m07",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Evaluate all-in creator unit economics against dynamic brand CM3 floor",
+      "summary_zh": "全口径核算达人寄样、坑位费、阶梯佣金与真实净利",
+      "tool_name": "m07_evaluate_creator_economics"
     }
   ],
   "module_id": "m07",

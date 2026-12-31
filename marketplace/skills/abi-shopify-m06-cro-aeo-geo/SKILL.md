@@ -13,6 +13,8 @@ mcp_tools:
   - get_cockpit_overview
   - m06_audit_cro_geo_and_webmcp
   - propose_voc_rewrite
+  - m06_evaluate_ab_experiment
+  - m06_generate_aeo_product_entity
 ---
 
 # abi-shopify-m06-cro-aeo-geo — 转化优化与 AEO/GEO（CRO, AEO/GEO & WebMCP）
@@ -21,12 +23,14 @@ mcp_tools:
 
 - **节点定位**：`m06` 对应知识库节点 `06-转化优化CRO`，默认自治等级 `L2`。
 - **业务职责**：10 视图 30 指标诊断、SEO/质量审计、WebMCP 探测、结账 E2E 沙箱与差评误解改稿。
-- **绑定能力**：`diagnostics_distill.load_brand_diagnostic_bundle`、`visual_theme_ops.catalog_inspectors.audit_product_seo`、`connectors.webmcp_probe.probe_storefront_webmcp`、`sandbox.checkout_e2e.run_checkout_e2e_verification`、`voc_audit_ops.analyze_voc_misunderstandings`。
+- **绑定能力**：`diagnostics_distill.load_brand_diagnostic_bundle`、`visual_theme_ops.catalog_inspectors.audit_product_seo`、`connectors.webmcp_probe.probe_storefront_webmcp`、`sandbox.checkout_e2e.run_checkout_e2e_verification`、`voc_audit_ops.analyze_voc_misunderstandings`、`visual_theme_ops.evaluate_ab_experiment`、`visual_theme_ops.build_aeo_product_entity`。
 - **关联例行巡检**：`WK-01`、`MQ-02`。
 - **受控工具清单**：
 - `get_cockpit_overview`（`READ`）：读取站点经营驾驶舱总览（兼容 Wave 5）
 - `m06_audit_cro_geo_and_webmcp`（`READ`）：执行 10 视图 30 指标、SEO/质量、WebMCP 与结账 E2E 体检
 - `propose_voc_rewrite`（`PROPOSE`）：基于误解差评聚类起草详情页改稿提案（兼容 Wave 5）
+- `m06_evaluate_ab_experiment`（`READ`）：执行 A/B 实验分流偏差守护与双比例显著性检验
+- `m06_generate_aeo_product_entity`（`READ`）：基于核验规格生成结构化商品实体（缺参先 HOLD）
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -37,7 +41,7 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool get_cockpit_overview`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `get_cockpit_overview`、`m06_audit_cro_geo_and_webmcp` 获取确定性诊断、账本指标或合规基线。
+2. **只读取证（READ）**：调用 `get_cockpit_overview`、`m06_audit_cro_geo_and_webmcp`、`m06_evaluate_ab_experiment`、`m06_generate_aeo_product_entity` 获取确定性诊断、账本指标或合规基线。
 3. **受控提案（PROPOSE）**：`propose_voc_rewrite`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线

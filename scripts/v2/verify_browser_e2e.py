@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 8 — 4-Mode Real Headless Chromium E2E + Brand-Switch + Checkout Verifier.
+"""ABI-Shopify OS Wave 10 — 4-Mode Real Headless Chromium E2E + Brand-Switch + Wave 10 + Checkout Verifier.
 
 Verifies:
 1. 4 viewport x theme combinations (desktop_light, desktop_dark, mobile_light, mobile_dark)
@@ -45,7 +45,7 @@ DUAL_PYTHONPATH = os.pathsep.join(
     str(REPO_ROOT / p)
     for p in (
         ".", "packages/control-plane", "packages/operators",
-        "packages/sandbox", "packages/orchestrator", "packages/connectors", "packages/mcp-gateway",
+        "packages/sandbox", "packages/orchestrator", "packages/connectors", "packages/mcp-gateway", "packages/modules",
     )
 )
 for _p in DUAL_PYTHONPATH.split(os.pathsep):
@@ -531,11 +531,52 @@ def _run_interactive_flows(
                     f"NordicAir /catalog cross-brand leak: Momcozy={catalog_momcozy_hits}, 吸奶器={catalog_pump_hits}"
                 )
 
+            # Wave 10: /growth commercial-leaks panel + /launchpad offline CSV cold-start under NordicAir (32.0%, 0 leak)
+            page.goto(f"{workbench_url}/growth", wait_until="networkidle", timeout=25000)
+            leaks_panel = page.locator('[data-testid="commercial-leakage-panel"]')
+            leaks_panel.wait_for(state="visible", timeout=20000)
+            page.wait_for_function(
+                "() => (document.querySelector('[data-testid=\"commercial-leakage-panel\"]')?.innerText || '').includes('32.0%')",
+                timeout=15000,
+            )
+            growth_layout = page.evaluate(_LAYOUT_METRICS_JS)
+            growth_text = page.evaluate("() => document.body?.innerText || ''")
+            growth_leak = len(re.findall(r"momcozy", growth_text, re.IGNORECASE)) + growth_text.count("吸奶器")
+            if int(growth_layout["scrollWidth"]) > int(growth_layout["innerWidth"]) or growth_leak != 0:
+                raise AssertionError(f"NordicAir /growth wave10 failed: overflow={growth_layout['scrollWidth']}>{growth_layout['innerWidth']} leak={growth_leak}")
+
+            page.goto(f"{workbench_url}/launchpad", wait_until="networkidle", timeout=25000)
+            page.locator('[data-testid="csv-cold-start-toggle"]').click()
+            page.locator('[data-testid="load-sample-csv-button"]').click()
+            csv_report = page.locator('[data-testid="csv-cold-start-report"]')
+            csv_report.wait_for(state="visible", timeout=20000)
+            run_diag_btn = page.locator('[data-testid="run-offline-diagnose-button"]')
+            page.wait_for_function(
+                "() => { const b = document.querySelector('[data-testid=\"run-offline-diagnose-button\"]'); return b && !b.hasAttribute('disabled'); }",
+                timeout=15000,
+            )
+            run_diag_btn.click()
+            page.wait_for_function(
+                """() => {
+                  const b = document.querySelector('[data-testid="run-offline-diagnose-button"]');
+                  const r = document.querySelector('[data-testid="csv-cold-start-report"]')?.innerText || '';
+                  return b && !b.hasAttribute('disabled') && r.includes('去重实收与毛利估算') && r.includes('32.0%');
+                }""",
+                timeout=20000,
+            )
+            lp_layout = page.evaluate(_LAYOUT_METRICS_JS)
+            lp_text = page.evaluate("() => document.body?.innerText || ''")
+            lp_leak = len(re.findall(r"momcozy", lp_text, re.IGNORECASE)) + lp_text.count("吸奶器")
+            if int(lp_layout["scrollWidth"]) > int(lp_layout["innerWidth"]) or lp_leak != 0:
+                raise AssertionError(f"NordicAir /launchpad wave10 CSV failed: overflow={lp_layout['scrollWidth']}>{lp_layout['innerWidth']} leak={lp_leak}")
+
             metrics = {
                 "cockpit_momcozy_hits": cockpit_momcozy_hits,
                 "cockpit_pump_hits": cockpit_pump_hits,
                 "catalog_momcozy_hits": catalog_momcozy_hits,
                 "catalog_pump_hits": catalog_pump_hits,
+                "growth_wave10_leak": growth_leak,
+                "launchpad_csv_leak": lp_leak,
                 "overflow": overflow,
                 "asideWidth": aside_width,
                 "navCount": nav_count,
@@ -543,9 +584,8 @@ def _run_interactive_flows(
                 "screenshot": saved_shot,
             }
             detail = (
-                f"switched to NordicAir 美国站 (32.0% floor, AirPure H13 visible, "
-                f"cockpit_leak={cockpit_momcozy_hits}/{cockpit_pump_hits}, "
-                f"catalog_leak={catalog_momcozy_hits}/{catalog_pump_hits}, "
+                f"switched to NordicAir 美国站 (32.0% floor, AirPure H13 + /growth leaks + /launchpad offline CSV ok, "
+                f"leaks={cockpit_momcozy_hits}/{cockpit_pump_hits}/{catalog_momcozy_hits}/{catalog_pump_hits}/{growth_leak}/{lp_leak}, "
                 f"overflow={overflow}, asideWidth={aside_width}, navCount={nav_count}, sidebar_wrap={sidebar_wrap})"
             )
             return detail, metrics

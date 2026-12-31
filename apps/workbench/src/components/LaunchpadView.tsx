@@ -9,6 +9,7 @@ import type {
   LaunchpadStatePayload,
   OnboardingActivationPlan,
 } from "@/lib/types";
+import { CsvColdStartCard } from "./CsvColdStartCard";
 import { SmartOnboardingCard } from "./SmartOnboardingCard";
 import { E2EReplayDrawer } from "./StateFeedbackCards";
 import { StitchIcon } from "./StitchIcon";
@@ -252,6 +253,9 @@ export function LaunchpadView({
             ) : null}
           </div>
         ) : null}
+
+        {/* 离线导出表格冷启动体检（默认折叠，零授权先体验） */}
+        <CsvColdStartCard onStatusNotice={setNotice} />
 
         {/* 第 1 步：3 问智能画像启用器 */}
         <SmartOnboardingCard

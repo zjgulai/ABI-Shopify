@@ -2,7 +2,8 @@
   "autonomy_default": "L2",
   "bound_capabilities": [
     "growth_inv_ops.evaluate_ad_campaigns",
-    "growth_inv_ops.localize_conversion_drop"
+    "growth_inv_ops.localize_conversion_drop",
+    "growth_inv_ops.detect_leaked_discount_codes"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -294,6 +295,228 @@
       "summary_en": "Propose ad budget/pause action (Wave 5 compatible)",
       "summary_zh": "提交广告暂停/降额/放量审批提案（兼容 Wave 5）",
       "tool_name": "propose_ad_action"
+    },
+    {
+      "handler_name": "handle_m05_detect_leaked_discounts",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
+          "non_target_share_threshold": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Non Target Share Threshold",
+            "type": "number"
+          },
+          "policies": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Policies"
+          },
+          "redemptions": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Redemptions"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M05LeakedDiscountsInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m05",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Detect leaked discount codes, scraping spikes, and profit bleed",
+      "summary_zh": "检测私密折扣码外泄、高频抓取与利润失血额",
+      "tool_name": "m05_detect_leaked_discounts"
+    },
+    {
+      "handler_name": "handle_m05_propose_disable_leaked_code",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "default": "ops_lead",
+            "minLength": 1,
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "code": {
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id",
+          "code"
+        ],
+        "title": "M05DisableLeakedCodeInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m05",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Enqueue 4-gate proposal to disable a leaked discount code",
+      "summary_zh": "起草泄露折扣码停用四门禁审批提案",
+      "tool_name": "m05_propose_disable_leaked_code"
     }
   ],
   "module_id": "m05",

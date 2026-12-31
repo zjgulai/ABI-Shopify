@@ -29,6 +29,12 @@ from .registry import (
     ModuleRegistry,
     get_default_module_registry,
 )
+from .specs_wave10 import (
+    WAVE10_CAPABILITIES_BY_MODULE,
+    WAVE10_GOLDEN_CASES_BY_MODULE,
+    WAVE10_TOOLS_BY_MODULE,
+    attach_wave10_extensions,
+)
 
 __all__ = [
     "AICallTrace",
@@ -50,6 +56,10 @@ __all__ = [
     "ModuleToolSpec",
     "ProposalToolOutput",
     "SecurityPolicyError",
+    "WAVE10_CAPABILITIES_BY_MODULE",
+    "WAVE10_GOLDEN_CASES_BY_MODULE",
+    "WAVE10_TOOLS_BY_MODULE",
+    "attach_wave10_extensions",
     "build_tool_spec",
     "enqueue_module_proposal",
     "evaluate_rem_evidence_gate",

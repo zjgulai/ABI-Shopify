@@ -1,17 +1,17 @@
 # Graph Report - shopify  (2026-12-31)
 
 ## Corpus Check
-- 426 files · ~377,118 words
+- 454 files · ~410,373 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 21 file(s) not represented in the graph (top: (none) 6, .Dockerfile 6, .example 2)
 
 ## Summary
-- 5493 nodes · 15002 edges · 235 communities (181 shown, 54 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 708 edges (avg confidence: 0.92)
+- 5977 nodes · 16664 edges · 248 communities (202 shown, 46 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 715 edges (avg confidence: 0.91)
 - Token cost: 339,722 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e789c98d`
+- Built from commit: `a948546e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,11 +30,11 @@
 - RequestTenantStoreContext
 - Any
 - create_app
-- catalog_growth_service.py
+- csv_cold_start.py
 - InMemoryControlPlaneRepository
 - validate_operator_input
 - compliance_ops/engine.py
-- pydantic
+- BrandStoreSpec
 - connectors/__init__.py
 - lifecycle_service.py
 - lark_waitpoint.py
@@ -44,23 +44,23 @@
 - strategyMediaCalc.ts
 - fulfillment_returns_ops/engine.py
 - CredentialEnvelope
-- mcp_gateway/server.py
+- NarrowMcpGateway
 - daemon.py
 - steps
 - launchpad_ops/engine.py
 - RoutineOrchestrator
 - scheduler.py
 - growth_inv_ops/engine.py
-- specs_back.py
+- wave10CommercialLocal.ts
 - QueryCostTokenBucket
 - proxyNormalizers.ts
 - connect_pg
 - environment
-- TestWave3DiagnosticsDistill
+- supply_po.py
 - mcp-gateway
 - run_release_gates.py
 - precheck_rules.py
-- diagnostics_distill/loader.py
+- aeo_entities.py
 - package.json
 - control_plane/__init__.py
 - shopify_draft.py
@@ -68,17 +68,17 @@
 - ContractViolationError
 - sandbox/sandbox/checkout_e2e.py
 - strategy_media_ops/engine.py
-- build_public_portal.py
+- shadow_preflight.py
 - webmcp_probe.py
 - contracts.py
-- ReverifyWaitpointItem
+- DenominatorAuditRecord
 - kb/README.md
 - json
 - struct
 - FreshnessTracker
 - Any
 - specs_front.py
-- TestWave7RepoSingleSourceHygiene
+- TestWave7LarkOpsBoundaries
 - compilerOptions
 - 四、规则目录
 - _iter_text_files
@@ -89,7 +89,7 @@
 - TestWave7ReworkAttribution
 - workbench
 - scripts/kb_baseline.py
-- DraftProductInput
+- creator_economics.py
 - build_marketplace.py
 - Momcozy 商品目录飞书多维表格落库
 - TestWave7CompliancePrecheckAndIntake
@@ -97,8 +97,8 @@
 - AI 能力地图(横切层总索引)
 - METAFIELD_MAX_BYTES
 - benchmark_snapshot
-- catalog_inspectors.py
-- field_validator
+- abi-shopify-m06-cro-aeo-geo — 转化优化与 AEO/GEO（CRO, AEO/GEO & WebMCP）
+- commercial_blindspots_service.py
 - publish_public_portal_cms.sh
 - ComplianceProductInput
 - 订单履约与库存同步 SOP
@@ -112,7 +112,7 @@
 - packLoader.ts
 - interval
 - GitHub 开源仓库萃取(Shopify 工程仓库 · AI · Agent 工具)
-- 站外渠道风控 SOP (Facebook/Slickdeals/Reddit/KOL)
+- leaked_discounts.py
 - kb_index 生产检索包说明 (RAG + 知识图谱)
 - re
 - build_fastmcp_server
@@ -127,10 +127,10 @@
 - abi-shopify-m03-catalog-compliance/scripts/validate_input.py
 - abi-shopify-m04-creative-media-factory/scripts/validate_input.py
 - CM3
-- create_draft
+- support_defense.py
 - abi-shopify-m05-growth-ad-stop-loss/scripts/validate_input.py
 - _asgi_get
-- TestWave7LarkOpsBoundaries
+- simulate_promo_stacking
 - control-plane
 - orchestrator
 - sandbox
@@ -180,7 +180,7 @@
 - networks
 - redis7
 - abi-shopify-m10-orchestration-vigil/scripts/validate_input.py
-- 站外全域增长组合 SOP (冷启动/内容复用/旺季T-90)
+- sandbox/server.py
 - abi-shopify-m90-ai-capability-contract/scripts/validate_input.py
 - abi-shopify-m91-security-gatekeeper/scripts/validate_input.py
 - abi-shopify-m92-sop-knowledge-base/scripts/validate_input.py
@@ -190,18 +190,18 @@
 - egress
 - 三、宣称三分法
 - _IsolatedPG16ClusterW8
-- find_duplicate_products
-- _MutableStoreClock
+- catalog_dedup.py
+- lifecycle_service.py
 - FulfillmentShipmentItem
 - ABI 智能化独立站 · 迭代方案 / PRD 核心 / TODO
-- _load_module_from_path
-- 附：2026-10-30 法条核对后的规则变更记录
+- voc_audit_ops/engine.py
+- build_public_portal.py
 - ABI 智能化独立站 · Shopify AI 全链路经营知识库
 - abi-shopify-m00-strategy-onboarding — 战略定位与冷启动（Strategy & Onboarding）
-- abi-shopify-m01-product-pricing — 选品与定价矩阵（Product & Pricing Matrix）
+- Decimal
 - abi-shopify-m02-storefront-launchpad — 建站与主题基础设施（Storefront Launchpad & Infra）
-- abi-shopify-m04-creative-media-factory — 图文视频素材工厂（Creative Media Factory）
-- test_wave4_operators_full_lifecycle.py
+- orchestrator/models.py
+- _valid_launchpad_state
 - postcss.config.mjs
 - abi-shopify-m08-fulfillment-returns — 履约风控与退货闭环（Fulfillment, SLA & Returns）
 - abi-shopify-connectors
@@ -215,60 +215,73 @@
 - TestWave9ModularMcpGateway
 - ABI-Shopify Workbench（`@abi-shopify/workbench`）
 - install.sh
-- ndarray
+- commercial_routes.py
 - ABI-Shopify OS v2 — 14 模块外部 Agent 分发中心（`marketplace/`）
 - TestControlledMutations
 - TestWave3GrowthAndVocOperators
 - `schemas/shopify-graphql`
 - ABI-Shopify 公开只读知识门户（`apps/public-portal`，Screen 07）
-- EnvelopeCipher
+- apply_recipe
 - shopify-bulk-listing/SKILL.md
 - orchestrator/README.md
 - abi-shopify-modules
-- _ScopedViewModel
-- TestWave8Pg16CrossBrandRlsAnd403Isolation
-- eval_retrieval.py
+- refine_ops/__init__.py
+- _asgi_req
+- app.py
 - _MutableClock
-- mcp_server.py
-- TestShopifyAdminConnector
-- JsonGraphStore
-- _make_header
-- LSAEmbedder
+- sandbox/__init__.py
+- mcp_gateway/server.py
+- mcp_gateway/__main__.py
+- run_csv_cold_start_diagnosis
+- sandbox/sandbox/liquid_sandbox.py
 - _StorefrontHTMLParser
 - _asgi_get
-- Retriever
+- Any
 - _is_non_root_user
-- TestWave9MarketplaceSyncSkillsAndValidators
+- 四、规则目录
 - TestWave9MarketplaceInstallerAndKbCoexistence
-- ABI-Shopify OS v2 — Standard Closed-Loop Module Layer (`packages/modules`)
+- _parse_idempotency_body
 - TestWebMcpProbe
 - TestWave5DeployV2SecurityBaseline
-- TestWave8DynamicFloorComplianceAndPortal
+- _no_proxy_opener
 - TestWave8StaticContaminationAndPackaging
+- _asgi_req
+- _req
+- _rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据)
+- 1. 适用触发场景
+- _all_passing_gates
+- 每节点 AI 工具选型(自建 / 原生 / 外包)
+- abi-shopify-m05-growth-ad-stop-loss — 广告止损与漏斗诊断（Growth Ad Stop-Loss & Funnel）
+- abi-shopify-m09-retention-lifecycle — 复购生命周期与留存（Retention & Lifecycle Cohorts）
+- abi-shopify-m10-orchestration-vigil — 自动化编排与守夜复核（Orchestration & 48h/7d Vigil）
+- abi-shopify-m92-sop-knowledge-base — SOP 知识库与返工归因（SOP Knowledge Base & Rework）
+- FacetSummaryRequest
+- TestWave10BffFrontendAndCodeHygiene
+- TenantStoreContextMiddleware
 
 ## God Nodes (most connected - your core abstractions)
-1. `RequestTenantStoreContext` - 157 edges
-2. `ContractViolationError` - 140 edges
-3. `get_default_pack_registry()` - 89 edges
-4. `resolveRequestStoreContext()` - 85 edges
-5. `handleRouteError()` - 79 edges
-6. `resolvePackForContext()` - 78 edges
-7. `validate_operator_input()` - 76 edges
-8. `create_app()` - 73 edges
+1. `RequestTenantStoreContext` - 176 edges
+2. `ContractViolationError` - 168 edges
+3. `resolveRequestStoreContext()` - 101 edges
+4. `handleRouteError()` - 95 edges
+5. `validate_operator_input()` - 92 edges
+6. `get_default_pack_registry()` - 92 edges
+7. `resolvePackForContext()` - 87 edges
+8. `create_app()` - 76 edges
 9. `OperatorContext` - 72 edges
-10. `InMemoryControlPlaneRepository` - 61 edges
+10. `next` - 72 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `3. 标准受控工作流` --references--> `propose_draft_product()`  [INFERRED]
-  marketplace/skills/abi-shopify-m03-catalog-compliance/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
 - `3. 标准受控工作流` --references--> `propose_ad_action()`  [INFERRED]
   marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
 - `3. 标准受控工作流` --references--> `propose_voc_rewrite()`  [INFERRED]
   marketplace/skills/abi-shopify-m06-cro-aeo-geo/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
-- `关键组件` --references--> `ChangeProposal`  [INFERRED]
-  packages/control-plane/README.md → schemas/contracts/core.py
-- `1. 适用触发场景` --references--> `FieldExceptionRule`  [INFERRED]
-  marketplace/skills/abi-shopify-m91-security-gatekeeper/SKILL.md → schemas/contracts/core.py
+- `3. 标准受控工作流` --references--> `list_pending_proposals()`  [INFERRED]
+  marketplace/skills/abi-shopify-m10-orchestration-vigil/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
+- `3. 标准受控工作流` --references--> `propose_draft_product()`  [INFERRED]
+  marketplace/skills/abi-shopify-m03-catalog-compliance/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
+- `3. 标准受控工作流` --references--> `search_sop_and_compliance()`  [INFERRED]
+  marketplace/skills/abi-shopify-m92-sop-knowledge-base/SKILL.md → packages/mcp-gateway/mcp_gateway/server.py
 
 ## Import Cycles
 - None detected.
@@ -287,19 +300,19 @@
 - **独立站 CRO 承接、全域数据归因、履约库存同步与会员 VOC 经营闭环** — kb_06_转化优化cro_平台运营wiki_home页seo与落地页承接sop_doc, kb_07_数据与归因_平台运营wiki_全域增长数据归因sop_doc, kb_07_数据与归因_广告诊断sop_doc, kb_08_订单履约与供应链_订单履约与库存同步sop_doc, kb_09_客户与会员运营_客户会员与voc闭环sop_doc, kb_10_自动化编排_readme_stage_10_orchestration [INFERRED 0.85]
 - **ABI 全链路写操作人审闸与站外风控治理闭环** — kb_prd_abi智能化独立站_hil_governance, kb_codex交接执行手册_redlines, kb_91_合规与风控_平台运营wiki_社区营销与素材授权风控_human_review_gate, kb_91_合规与风控_站外渠道风控sop_risk_agent_contract, kb_92_组织与sop_readme_agent_engineering_triad [INFERRED 0.95]
 
-## Communities (235 total, 54 thin omitted)
+## Communities (248 total, 46 thin omitted)
 
 ### Community 0 - "controlPlaneClient.ts"
 Cohesion: 0.04
-Nodes (134): nextConfig, dynamic, GET(), dynamic, POST(), dynamic, POST(), dynamic (+126 more)
+Nodes (114): nextConfig, dynamic, GET(), dynamic, POST(), dynamic, POST(), dynamic (+106 more)
 
 ### Community 1 - "onboardingLocal.ts"
-Cohesion: 0.12
-Nodes (18): OnboardingModuleRecommendation, OnboardingProfileInput, RoutineActivationDecision, StoreIsolationContext, AUTONOMY_LABELS, buildPriorityModules(), computeOnboardingPlanLocal(), GROWING_BASE (+10 more)
+Cohesion: 0.13
+Nodes (17): OnboardingModuleRecommendation, OnboardingProfileInput, RoutineActivationDecision, AUTONOMY_LABELS, buildPriorityModules(), computeOnboardingPlanLocal(), GROWING_BASE, LAUNCHING_BASE (+9 more)
 
 ### Community 2 - "golden_fixture.py"
-Cohesion: 0.13
-Nodes (44): build_golden_cross_audit(), build_golden_decision_ledgers(), build_golden_narrative(), _overlay_narrative(), AdRoiDecisionLedger, AttackSurfaceItem, AuditConclusion, AuditContradiction (+36 more)
+Cohesion: 0.07
+Nodes (77): _brand_meta(), build_golden_bundle(), build_golden_collection_history(), build_golden_cross_audit(), build_golden_decision_ledgers(), build_golden_execution_plan(), build_golden_forensics(), build_golden_gaps_360() (+69 more)
 
 ### Community 3 - "controlPlaneStore.ts"
 Cohesion: 0.09
@@ -307,235 +320,247 @@ Nodes (71): AdGroupProfitRow, ApproveProposalResponse, CatalogProductItem, Conve
 
 ### Community 4 - "wave4Store.ts"
 Cohesion: 0.08
-Nodes (95): AbnormalOrderItem, DataSourceFreshnessItem, PostLaunchTrackItem, RetentionCohortItem, RetentionFlowItem, ReturnLoopBucket, RoutineItem, WhitelistExceptionItem (+87 more)
+Nodes (97): AbnormalOrderItem, DataSourceFreshnessItem, FinancePeriod, PostLaunchTrackItem, RetentionCohortItem, RetentionFlowItem, ReturnLoopBucket, RoutineItem (+89 more)
 
 ### Community 5 - "OrderLakehouse"
-Cohesion: 0.10
-Nodes (9): _iter_ym_keys(), OrderLakehouse, _q2(), SilverOrderHeader, SilverOrderLine, _to_utc_datetime(), _validate_finite_decimal(), _validate_safe_segment() (+1 more)
+Cohesion: 0.05
+Nodes (20): detect_lake_engine(), _extract_custom_attributes(), _iter_ym_keys(), OrderLakehouse, _q2(), SilverOrderHeader, SilverOrderLine, _to_utc_datetime() (+12 more)
 
 ### Community 6 - "StitchIcon"
 Cohesion: 0.02
-Nodes (174): CockpitPage(), dynamic, dynamic, GrowthPage(), AppShell(), AppShellFrame(), AppShellProps, NavItem (+166 more)
+Nodes (194): dynamic, dynamic, GrowthPage(), ApprovalFilter, ApprovalsView(), ApprovalsViewProps, mapProposalToView(), NoticeBanner (+186 more)
 
 ### Community 7 - "refine_ops/engine.py"
-Cohesion: 0.06
-Nodes (49): apply_recipe(), ApplyRecipeAction, _ascii_fold_casefold(), _canonical_facet_key(), _canonical_identity_key(), CleaningRecipe, cluster_values(), find() (+41 more)
+Cohesion: 0.16
+Nodes (17): ApplyRecipeAction, ClusterValuesAction, _convert_unit_string(), DeduplicateRecordsOp, FacetSummaryAction, _format_decimal(), _load_default_taxonomy(), MapValuesOp (+9 more)
 
 ### Community 8 - "finance_ops/engine.py"
-Cohesion: 0.07
-Nodes (36): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m07-finance-attribution — 财务利润与湖仓归因（Finance Waterfall & Attribution）, AutoDiscountRule (+28 more)
+Cohesion: 0.16
+Nodes (16): AutoDiscountRule, CmWaterfallResult, CouponRule, DiscountRuleBase, DiscrepancyOrderItem, FreeGiftRule, FullFinanceReconciliationInput, PaymentChannelInput (+8 more)
 
 ### Community 9 - "rework_attribution.py"
-Cohesion: 0.07
-Nodes (36): analyze_voc_misunderstandings(), AnalyzeVocMisunderstandingsAction, AnalyzeVocMisunderstandingsOutput, AnalyzeVocMisunderstandingsRequest, _fmt_usd(), IsolatedDefectCluster, _reject_bool_int(), _reject_bool_nonfinite_float() (+28 more)
+Cohesion: 0.09
+Nodes (35): AGENTS.md — ABI-Shopify OS v2 单脑架构契约与智能体协作规范, Fail-Closed 安全红线 (零凭据 · 零Flask · 零反向MCP · DRAFT硬编码 · 9项分页不变量), KB 单一事实源 (14节点73篇md · Loop A-M · 84条合规规则 · 7条Skills软链), PostgreSQL 16 Expand-and-Contract 不可变迁移与 9/9 FORCE RLS 隔离规范, ABI-Shopify OS v2 单脑可控经营操作系统仓库总览 (README.md), Wave 7 单脑目录拓扑 (packages/ · apps/ · kb/ · deploy/v2/ · tests/v2/), 14 天只读影子观察期与可信返工率解锁门槛 (>=10提案 · 返工率<20%), 5 服务加固容器拓扑 (10001:10001 · read_only · cap_drop ALL · Nginx SSE) (+27 more)
 
 ### Community 10 - "sandbox/sandbox/graphql_validator.py"
 Cohesion: 0.08
-Nodes (38): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m91-security-gatekeeper — 安全守门员与风控审计（Security Gatekeeper & Risk）, `packages/sandbox` (+30 more)
+Nodes (36): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m91-security-gatekeeper — 安全守门员与风控审计（Security Gatekeeper & Risk）, 模块 (+28 more)
 
 ### Community 11 - "RequestTenantStoreContext"
-Cohesion: 0.09
-Nodes (13): _all_green_gates(), _default_e2e_summary(), _resolve_pack(), _resolve_strategy_media_pack(), _stable_gid_num(), RequestTenantStoreContext, _build_unique_proposal_id(), _cached_sop_inventory() (+5 more)
+Cohesion: 0.06
+Nodes (22): _all_green_gates(), _build_cached_main_image_assets(), _build_padded_metafield(), _build_strategy_media_pack_input(), _p(), CatalogGrowthService, _default_e2e_summary(), _ensure_operators_path() (+14 more)
 
 ### Community 12 - "Any"
-Cohesion: 0.07
-Nodes (24): _ensure_pack_registry_path(), canonical_state_hash(), tenant_store_transaction(), ConflictError, ControlPlaneError, _format_store_record(), _iso(), _pgcode() (+16 more)
+Cohesion: 0.06
+Nodes (28): _ensure_pack_registry_path(), get_tenant_store_context(), canonical_state_hash(), tenant_store_transaction(), ConflictError, ContractRejectedError, ControlPlaneError, create_repository() (+20 more)
 
 ### Community 13 - "create_app"
-Cohesion: 0.08
-Nodes (62): AdActionProposalRequest, ApproveProposalRequest, create_app(), approve_proposal(), catalog_create_draft_proposal(), catalog_merge_recipe(), catalog_overview(), catalog_revert_recipe() (+54 more)
+Cohesion: 0.14
+Nodes (38): create_app(), catalog_create_draft_proposal(), catalog_merge_recipe(), catalog_overview(), catalog_revert_recipe(), catalog_strategy_media(), catalog_strategy_media_package_draft(), cockpit_overview() (+30 more)
 
-### Community 14 - "catalog_growth_service.py"
-Cohesion: 0.07
-Nodes (13): _build_cached_main_image_assets(), _build_padded_metafield(), _build_strategy_media_pack_input(), _p(), CatalogGrowthService, _ensure_operators_path(), _fixture_png_assets(), _format_strategy_media_response() (+5 more)
+### Community 14 - "csv_cold_start.py"
+Cohesion: 0.12
+Nodes (26): _cell(), _classify_review(), _col(), ColdStartDiagnosticReport, _csv_dec(), _csv_int(), _hour_bucket(), _money() (+18 more)
 
 ### Community 15 - "InMemoryControlPlaneRepository"
-Cohesion: 0.04
-Nodes (26): InMemoryControlPlaneRepository, store_badge_for_status(), _headers(), TestWave3CatalogGrowthControlPlaneLoop, _run(), _canonical_json(), _collect_visible_card_strings(), _walk() (+18 more)
+Cohesion: 0.05
+Nodes (22): InMemoryControlPlaneRepository, store_badge_for_status(), _headers(), TestWave3CatalogGrowthControlPlaneLoop, _run(), _canonical_json(), _collect_visible_card_strings(), _walk() (+14 more)
 
 ### Community 16 - "validate_operator_input"
 Cohesion: 0.06
-Nodes (19): DeterministicOperator, OperatorContext, OperatorDescriptor, OperatorResult, validate_operator_input(), resolve_field_exception(), ComplianceOpsOperator, DiagnosticsDistillOperator (+11 more)
+Nodes (21): DeterministicOperator, OperatorContext, OperatorDescriptor, OperatorResult, validate_operator_input(), ComplianceOpsOperator, DiagnosticsDistillOperator, GrowthInvOpsOperator (+13 more)
 
 ### Community 17 - "compliance_ops/engine.py"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (21): audit_product_compliance(), _build_claim_patterns(), _build_compat_prefix_re(), _check_certifications(), _check_claims(), _check_metafields(), _check_price_and_inventory(), _check_specs_provenance() (+13 more)
 
-### Community 18 - "pydantic"
-Cohesion: 0.05
-Nodes (22): AutonomyLevel, ChangeProposal, _ContractModel, DenominatorAuditRecord, EvidenceGrade, EvidenceRef, FieldExceptionRule, GateCode (+14 more)
+### Community 18 - "BrandStoreSpec"
+Cohesion: 0.04
+Nodes (15): ChangeProposal, _ContractModel, FieldExceptionRule, StoreContext, BrandCompetitorSpec, BrandDefaultExceptionSpec, BrandStoreSpec, ComplianceProfileContract (+7 more)
 
 ### Community 19 - "connectors/__init__.py"
 Cohesion: 0.12
 Nodes (35): api(), block_text(), bot_event_listener_main(), build_section(), call_lark_cli(), catalog_push_main(), check_secrets(), daily_report_main() (+27 more)
 
 ### Community 20 - "lifecycle_service.py"
-Cohesion: 0.06
-Nodes (31): _build_launchpad_products(), _build_migration_redirects(), _ensure_v2_paths(), _format_currency(), _launchpad_fixture_for_store(), _market_certs_for_vertical(), _all_green_gates(), build_all_brand_proposals() (+23 more)
+Cohesion: 0.08
+Nodes (24): _all_green_gates(), build_all_brand_proposals(), build_all_brand_stores(), build_brand_proposals(), build_brand_stores(), build_cockpit_overview(), build_competitor_geo(), build_g1_g11_matrix() (+16 more)
 
 ### Community 21 - "lark_waitpoint.py"
 Cohesion: 0.08
 Nodes (22): build_waitpoint_approval_card(), CallbackHandleResult, _canonical_json(), compute_lark_callback_signature(), _default_ctx_factory(), drain_waitpoint_race_buffer(), _execute_verified_event(), _extract_callback_event() (+14 more)
 
 ### Community 22 - "retention_sub_ops/engine.py"
-Cohesion: 0.10
-Nodes (29): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m09-retention-lifecycle — 复购生命周期与留存（Retention & Lifecycle Cohorts）, audit_retention_flows_and_upsell() (+21 more)
+Cohesion: 0.12
+Nodes (23): 1. 适用触发场景, audit_retention_flows_and_upsell(), CartUpsellMetricsInput, CustomerLifecycleRecord, _default_value_for_template(), _ensure_aware_utc(), FlowAuditItem, FlowMetricsInput (+15 more)
 
 ### Community 23 - "sop_catalog/loader.py"
-Cohesion: 0.08
-Nodes (21): 1. 适用触发场景, _basis_cards_from_vertical(), _default_repo_root(), load_kb_sop_inventory(), _load_loop_assets(), _LoopAssetSpec, _node_gate_label(), _NodeMeta (+13 more)
+Cohesion: 0.09
+Nodes (20): 1. 适用触发场景, _basis_cards_from_vertical(), _default_repo_root(), load_kb_sop_inventory(), _load_loop_assets(), _LoopAssetSpec, _node_gate_label(), _NodeMeta (+12 more)
 
 ### Community 24 - "visual_theme_ops/engine.py"
-Cohesion: 0.07
-Nodes (29): _analyze_liquid(), audit_product_image(), audit_theme_and_storefront(), AuditProductImageAction, AuditThemeAction, _decode_and_measure_border_pillow(), _decode_and_measure_border_stdlib(), _decode_row_rgba() (+21 more)
+Cohesion: 0.10
+Nodes (26): _analyze_liquid(), audit_product_image(), audit_theme_and_storefront(), AuditProductImageAction, AuditThemeAction, _decode_and_measure_border_pillow(), _decode_and_measure_border_stdlib(), _decode_row_rgba() (+18 more)
 
 ### Community 25 - "strategyMediaCalc.ts"
-Cohesion: 0.13
-Nodes (37): SkuPricingRole, StrategyMediaPriceBand, StrategyMediaPricingRow, StrategyMediaValleyAnalysis, absBig(), addDec(), CENT, CHARM_99 (+29 more)
+Cohesion: 0.12
+Nodes (39): SkuPricingRole, StrategyMediaPriceBand, StrategyMediaPricingRow, StrategyMediaValleyAnalysis, absBig(), addDec(), CENT, CHARM_99 (+31 more)
 
 ### Community 26 - "fulfillment_returns_ops/engine.py"
-Cohesion: 0.15
-Nodes (25): 1. 适用触发场景, _classify_reason_text(), classify_returns_three_way(), ClearancePricingInput, ClearancePricingReport, ClearanceSkuProposal, compute_clearance_pricing(), detect_3pl_sla_breaches() (+17 more)
+Cohesion: 0.13
+Nodes (27): 1. 适用触发场景, _classify_reason_text(), classify_returns_three_way(), ClearancePricingInput, ClearancePricingReport, ClearanceSkuProposal, compute_clearance_pricing(), detect_3pl_sla_breaches() (+19 more)
 
 ### Community 27 - "CredentialEnvelope"
-Cohesion: 0.09
-Nodes (8): CredentialEnvelope, DomainLockError, EnvelopeDecryptor, FailClosedEnvelopeDecryptor, _normalize_domain(), ShopifyAdminGraphQLTransport, `packages/connectors`, 核心约束
+Cohesion: 0.10
+Nodes (9): _build_envelope_aad(), CredentialEnvelope, EnvelopeCipher, EnvelopeCipherError, FailClosedEnvelopeDecryptor, _hkdf_sha256(), _xor_keystream(), `packages/connectors` (+1 more)
 
-### Community 28 - "mcp_gateway/server.py"
-Cohesion: 0.07
-Nodes (18): _build_parser(), _healthcheck_payload(), _list_tools_payload(), main(), _parse_modules_arg(), _copy_arg_value(), _extract_non_blank(), _invoke_custom_handler() (+10 more)
+### Community 28 - "NarrowMcpGateway"
+Cohesion: 0.17
+Nodes (6): _extract_non_blank(), _invoke_custom_handler(), McpAuditEvent, NarrowMcpGateway, _normalize_mode(), _utc_now_iso()
 
 ### Community 29 - "daemon.py"
-Cohesion: 0.08
-Nodes (12): build_healthz_payload(), create_health_server(), do_GET(), _send_json(), detect_runtime_image_engine(), detect_runtime_lake_engine(), main(), _ReusableThreadingHTTPServer (+4 more)
+Cohesion: 0.13
+Nodes (8): build_healthz_payload(), create_health_server(), do_GET(), _send_json(), detect_runtime_image_engine(), detect_runtime_lake_engine(), main(), _ReusableThreadingHTTPServer
 
 ### Community 30 - "steps"
 Cohesion: 0.05
 Nodes (39): CI_PG_DB, CI_PG_HOST, CI_PG_PASSWORD, CI_PG_PORT, CI_PG_USER, POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER (+31 more)
 
 ### Community 31 - "launchpad_ops/engine.py"
-Cohesion: 0.13
-Nodes (25): 1. 适用触发场景, _check_redirect_path_reason(), complete_launchpad_handoff(), evaluate_launchpad_state(), LaunchpadHandoffResult, LaunchpadStateInput, LaunchpadStateResult, LaunchpadStep2Input (+17 more)
+Cohesion: 0.12
+Nodes (26): 1. 适用触发场景, _check_redirect_path_reason(), complete_launchpad_handoff(), evaluate_launchpad_state(), LaunchpadHandoffResult, LaunchpadStateInput, LaunchpadStateResult, LaunchpadStep2Input (+18 more)
 
 ### Community 32 - "RoutineOrchestrator"
-Cohesion: 0.13
-Nodes (5): 1. 适用触发场景, verify_orchestrator_ready(), RoutineStateView, RoutineOrchestrator, _RoutineRuntimeRecord
+Cohesion: 0.16
+Nodes (4): verify_orchestrator_ready(), RoutineStateView, RoutineOrchestrator, _RoutineRuntimeRecord
 
 ### Community 33 - "scheduler.py"
-Cohesion: 0.10
-Nodes (22): build_four_gate_proposal_payload(), DataSourceFreshnessItem, DataSourceFreshnessReport, ensure_repo_paths(), _OrchestratorModel, require_non_blank(), ReverifyOutcome, ReverifyTickResult (+14 more)
+Cohesion: 0.17
+Nodes (12): RoutineDefinition, RoutineDryRunResult, RoutineTier, get_routine_definition(), list_routine_definitions(), _validate_registry(), _build_default_sample_payload(), _build_routine_proposal_payload() (+4 more)
 
 ### Community 34 - "growth_inv_ops/engine.py"
-Cohesion: 0.10
-Nodes (28): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m05-growth-ad-stop-loss — 广告止损与漏斗诊断（Growth Ad Stop-Loss & Funnel）, AdCampaignDecision (+20 more)
+Cohesion: 0.17
+Nodes (18): 1. 适用触发场景, AdCampaignDecision, _classify_campaign(), evaluate_ad_campaigns(), EvaluateAdCampaignsAction, EvaluateAdCampaignsOutput, EvaluateAdCampaignsRequest, _fmt_pct() (+10 more)
 
-### Community 35 - "specs_back.py"
-Cohesion: 0.12
-Nodes (35): detect_lake_engine(), _build(), enqueue_module_proposal(), ModularContextInput, ModuleExecutionRuntime, get_default_module_registry(), build_back_module_specs(), handle_m07_evaluate_finance() (+27 more)
+### Community 35 - "wave10CommercialLocal.ts"
+Cohesion: 0.07
+Nodes (72): CommercialLeakagePanelProps, SCOPE_LABELS, DISPUTE_LABELS, PROOF_LABELS, SupplyDefensePanelProps, SupplyNotice, ProposalRecord, StoreIsolationContext (+64 more)
 
 ### Community 36 - "QueryCostTokenBucket"
-Cohesion: 0.07
-Nodes (13): BulkParseResult, CursorPage, CursorPageInfo, get_product(), graphql(), GraphQLGateRejectedError, iterate_cursor_pages(), list_products() (+5 more)
+Cohesion: 0.06
+Nodes (18): BulkParseResult, CursorPage, CursorPageInfo, DomainLockError, EnvelopeDecryptor, get_product(), graphql(), GraphQLGateRejectedError (+10 more)
 
 ### Community 37 - "proxyNormalizers.ts"
-Cohesion: 0.21
-Nodes (38): LaunchpadE2EResult, LaunchpadMode, findBrandByTenant(), toStoreSummary(), asArr(), asBool(), asNum(), asObj() (+30 more)
+Cohesion: 0.22
+Nodes (37): LaunchpadE2EResult, LaunchpadMode, findBrandByTenant(), asArr(), asBool(), asNum(), asObj(), asStr() (+29 more)
 
 ### Community 38 - "connect_pg"
-Cohesion: 0.06
-Nodes (18): _apply_local_rls_context(), connect_pg(), extract_tenant_store_ids(), _all_gates_json(), _headers(), _pgcode(), TestWave2Pg16RlsAndLedger, _scenario() (+10 more)
+Cohesion: 0.08
+Nodes (12): _apply_local_rls_context(), connect_pg(), extract_tenant_store_ids(), _all_gates_json(), _headers(), _pgcode(), TestWave2Pg16RlsAndLedger, _scenario() (+4 more)
 
 ### Community 39 - "environment"
 Cohesion: 0.10
 Nodes (32): environment, environment, CONTROL_PLANE_HOST, CONTROL_PLANE_PORT, CONTROL_PLANE_SERVICE_TOKEN, CONTROL_PLANE_URL, CREDENTIAL_KEK_ID, CREDENTIAL_KEK_REF (+24 more)
+
+### Community 40 - "supply_po.py"
+Cohesion: 0.11
+Nodes (20): BomCartonComponent, BundleBomSpec, compute_landed_cost_and_po(), LandedCostAndPoInput, LandedCostAndPoOutput, _money(), MultiCartonBomFinding, MultiCartonBomInput (+12 more)
 
 ### Community 41 - "mcp-gateway"
 Cohesion: 0.05
 Nodes (37): context, dockerfile, condition, control-plane, egress, condition, CONTROL_PLANE_SERVICE_TOKEN, CONTROL_PLANE_URL (+29 more)
 
 ### Community 42 - "run_release_gates.py"
-Cohesion: 0.16
-Nodes (32): Fail-Closed 安全红线 (零凭据 · 零Flask · 零反向MCP · DRAFT硬编码 · 9项分页不变量), _check_graphify_single_brain_sync(), _check_public_portal_nordic_zero_leak(), _check_single_brain_cleanliness(), _check_untracked_whitespace(), _check_wave8_cm3_and_onboarding(), _check_wave8_packs_contract_and_zero_leak(), _check_wave9_marketplace_sync_and_skills() (+24 more)
+Cohesion: 0.18
+Nodes (30): _check_graphify_single_brain_sync(), _check_public_portal_nordic_zero_leak(), _check_single_brain_cleanliness(), _check_untracked_whitespace(), _check_wave8_cm3_and_onboarding(), _check_wave8_packs_contract_and_zero_leak(), _check_wave9_marketplace_sync_and_skills(), _check_workbench_components_zero_brand_hardcode() (+22 more)
 
 ### Community 43 - "precheck_rules.py"
-Cohesion: 0.19
-Nodes (15): build_precheck_view(), evaluate_intake_gate(), _get_field(), load_rules(), _opt_name(), _opt_values(), _read_rules_bytes(), _resolve_lock_path() (+7 more)
+Cohesion: 0.18
+Nodes (16): _stable_gid_num(), build_precheck_view(), evaluate_intake_gate(), _get_field(), load_rules(), _opt_name(), _opt_values(), _read_rules_bytes() (+8 more)
 
-### Community 44 - "diagnostics_distill/loader.py"
-Cohesion: 0.14
-Nodes (26): _brand_meta(), build_golden_bundle(), build_golden_collection_history(), build_golden_execution_plan(), build_golden_forensics(), build_golden_gaps_360(), build_golden_geo_competitors(), build_golden_metric_dictionary() (+18 more)
+### Community 44 - "aeo_entities.py"
+Cohesion: 0.11
+Nodes (13): AeoProductEntityInput, AeoProductEntityOutput, build_aeo_product_entity(), MerchantReturnPolicySpec, _money(), _normalize_schema_iri(), _normalize_spec_key(), _parse_decimal() (+5 more)
 
 ### Community 45 - "package.json"
 Cohesion: 0.09
 Nodes (26): dependencies, next@^16.0.0, react@^19.0.0, react-dom@^19.0.0, devDependencies, tailwindcss@^4.0.0, @tailwindcss/postcss@^4.0.0, @types/node@^22.0.0 (+18 more)
 
 ### Community 46 - "control_plane/__init__.py"
-Cohesion: 0.12
-Nodes (8): get_tenant_store_context(), normalize_store_id(), reset_tenant_store_context(), set_tenant_store_context(), _extract_headers(), _send_json_error(), TenantStoreContextMiddleware, create_repository()
+Cohesion: 0.24
+Nodes (5): normalize_store_id(), reset_tenant_store_context(), set_tenant_store_context(), _extract_headers(), _send_json_error()
 
 ### Community 47 - "shopify_draft.py"
-Cohesion: 0.15
-Nodes (14): raise_user_errors(), _assert_draft(), _default_variant_id(), _discard_orphan(), _ensure_operators_on_path(), _finish(), get_product(), graphql() (+6 more)
+Cohesion: 0.08
+Nodes (24): raise_user_errors(), _assert_draft(), create_draft(), _default_variant_id(), _discard_orphan(), DraftProductInput, _ensure_operators_on_path(), _finish() (+16 more)
 
 ### Community 48 - "_issue_codes"
 Cohesion: 0.16
 Nodes (3): _issue_codes(), TestGraphQLQueriesAndVariables, TestValidationErrorsAndBlacklist
 
 ### Community 49 - "ContractViolationError"
-Cohesion: 0.05
-Nodes (24): ContractViolationError, _build_priority_modules(), compute_onboarding_activation_plan(), OnboardingActivationPlan, OnboardingModuleRecommendation, OnboardingProfileInput, _reason_for_routine(), _resolve_brand_pack() (+16 more)
+Cohesion: 0.06
+Nodes (24): _build(), ContractViolationError, _build_priority_modules(), compute_onboarding_activation_plan(), OnboardingActivationPlan, OnboardingModuleRecommendation, OnboardingProfileInput, _reason_for_routine() (+16 more)
 
 ### Community 50 - "sandbox/sandbox/checkout_e2e.py"
-Cohesion: 0.05
-Nodes (43): Wave 3：Liquid strict2 沙箱与本地结账 E2E 回放, _build_loopback_opener(), _build_pdp_html(), CheckoutE2EScenario, detect_checkout_runner(), E2ECheckItem, E2EReplayReport, _evaluate_invariants() (+35 more)
+Cohesion: 0.15
+Nodes (13): _build_loopback_opener(), _build_pdp_html(), CheckoutE2EScenario, _evaluate_invariants(), _http_get_text(), _http_post_json(), _inspect_pdp_html(), IsolatedMockStorefront (+5 more)
 
 ### Community 51 - "strategy_media_ops/engine.py"
-Cohesion: 0.06
-Nodes (46): 1. 适用触发场景, 1. 适用触发场景, analyze_price_band_valleys(), AnalyzeValleyAction, _build_claim_patterns_from_terms(), build_launch_media_pack(), build_strategy_and_pricing_matrix(), BuildLaunchPackAction (+38 more)
+Cohesion: 0.05
+Nodes (57): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m01-product-pricing — 选品与定价矩阵（Product & Pricing Matrix）, 1. 适用触发场景 (+49 more)
 
-### Community 52 - "build_public_portal.py"
-Cohesion: 0.06
-Nodes (39): AGENTS.md — ABI-Shopify OS v2 单脑架构契约与智能体协作规范, KB 单一事实源 (14节点73篇md · Loop A-M · 84条合规规则 · 7条Skills软链), PostgreSQL 16 Expand-and-Contract 不可变迁移与 9/9 FORCE RLS 隔离规范, ABI-Shopify OS v2 单脑可控经营操作系统仓库总览 (README.md), Wave 7 单脑目录拓扑 (packages/ · apps/ · kb/ · deploy/v2/ · tests/v2/), 14 天只读影子观察期与可信返工率解锁门槛 (>=10提案 · 返工率<20%), 5 服务加固容器拓扑 (10001:10001 · read_only · cap_drop ALL · Nginx SSE), Screen 07 公共门户 OpenSSL CMS 原子发布与一键应急回滚 (+31 more)
+### Community 52 - "shadow_preflight.py"
+Cohesion: 0.15
+Nodes (13): _build_ephemeral_strong_env(), _contains_raw_shopify_token(), _evaluate_audit_data(), _evaluate_secret_key(), evaluate_shadow_preflight(), _has_placeholder(), main(), parse_env_file() (+5 more)
 
 ### Community 53 - "webmcp_probe.py"
 Cohesion: 0.12
 Nodes (9): _detect_secret_leak(), _evaluate_crawler_policy(), _flatten_jsonld_nodes(), _node_types(), _parse_robots_groups(), probe_storefront_webmcp(), _StorefrontHtmlScanner, WebMcpProbeInput (+1 more)
 
 ### Community 54 - "contracts.py"
-Cohesion: 0.08
-Nodes (21): 1. 适用触发场景, AICallTrace, build_tool_spec(), ComplianceRedlines, _ensure_module_paths(), evaluate_rem_evidence_gate(), _dec(), EvidenceGateDecision (+13 more)
+Cohesion: 0.06
+Nodes (28): 1. 适用触发场景, AICallTrace, build_tool_spec(), ComplianceRedlines, _ensure_module_paths(), evaluate_rem_evidence_gate(), _dec(), EvidenceGateDecision (+20 more)
 
-### Community 55 - "ReverifyWaitpointItem"
-Cohesion: 0.12
-Nodes (7): ReverifyWaitpointItem, _build_compensating_rollback_proposal(), _build_default_seeded_items(), _default_observation_for(), DelayReverifyEngine, _resolve_pack_for_reverify(), _reverse_snapshot_diff()
+### Community 55 - "DenominatorAuditRecord"
+Cohesion: 0.13
+Nodes (7): 1. 适用触发场景, _OrchestratorModel, require_non_blank(), ReverifyOutcome, ReverifyTickResult, DelayReverifyEngine, DenominatorAuditRecord
 
 ### Community 56 - "kb/README.md"
-Cohesion: 0.09
-Nodes (33): Momcozy 多区域站群与多渠道 DTC 协同矩阵, 00-战略与定位 (宪法层节点), DTC 品牌战略与全域内容营销闭环模型, 00节点结构化战略字段 (target_market/core_audience/pain_itch_gain/manual_review_gate), Accio Work x Shopify 上下游协作 SOP, Accio 选品实操 SOP 与母婴需求 Brief 模板, 选品数据层三件套 (星图竞品价格带 + Sorftime/Semrush市占 + Reddit VOC声量), 01-选品与市场调研 (+25 more)
+Cohesion: 0.08
+Nodes (35): Momcozy 多区域站群与多渠道 DTC 协同矩阵, 00-战略与定位 (宪法层节点), DTC 品牌战略与全域内容营销闭环模型, 00节点结构化战略字段 (target_market/core_audience/pain_itch_gain/manual_review_gate), Accio Work x Shopify 上下游协作 SOP, Accio 选品实操 SOP 与母婴需求 Brief 模板, 选品数据层三件套 (星图竞品价格带 + Sorftime/Semrush市占 + Reddit VOC声量), 01-选品与市场调研 (+27 more)
 
 ### Community 57 - "json"
-Cohesion: 0.07
-Nodes (40): main(), print_hit(), apply_neo4j(), build_cypher(), cypher_literal(), load_graph(), main(), qident() (+32 more)
+Cohesion: 0.06
+Nodes (46): main(), print_hit(), build_and_eval(), main(), evaluate(), hit_ok(), jsonable(), main() (+38 more)
 
 ### Community 58 - "struct"
-Cohesion: 0.33
-Nodes (8): _make_png(), _png_chunk(), _encode_synthetic_png(), _png_chunk(), _make_png(), _png_chunk(), _make_png(), _png_chunk()
+Cohesion: 0.20
+Nodes (11): _png_chunk(), _apply_png_filter(), _encode_synthetic_png(), _paeth(), _png_chunk(), TestWave2DualImportCompatibility, TestWave2VisualThemeOpsGolden, _make_png() (+3 more)
+
+### Community 59 - "FreshnessTracker"
+Cohesion: 0.20
+Nodes (4): _format_age_plain(), FreshnessTracker, DataSourceFreshnessItem, DataSourceFreshnessReport
 
 ### Community 60 - "Any"
 Cohesion: 0.27
 Nodes (5): ClearanceSkuItem, FraudOrderInput, _money(), _parse_decimal(), _parse_non_bool_int()
 
 ### Community 61 - "specs_front.py"
-Cohesion: 0.11
-Nodes (35): ContextInput, M10PendingProposalsInput, M92SopSearchInput, build_front_module_specs(), _custom_pricing_payload(), handle_m00_evaluate_onboarding(), handle_m00_propose_onboarding(), handle_m01_evaluate_pricing() (+27 more)
+Cohesion: 0.04
+Nodes (100): 1. 适用触发场景, ContextInput, enqueue_module_proposal(), ModularContextInput, ModuleExecutionRuntime, get_default_module_registry(), build_back_module_specs(), handle_m07_evaluate_finance() (+92 more)
+
+### Community 62 - "TestWave7LarkOpsBoundaries"
+Cohesion: 0.07
+Nodes (5): _iter_imported_top_modules(), _load_module_from_path(), TestWave7LarkOpsBoundaries, TestWave7RagScopeAndBaseline, TestWave7RepoSingleSourceHygiene
 
 ### Community 63 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
 ### Community 64 - "四、规则目录"
-Cohesion: 0.08
-Nodes (23): 1.1 三种事实必须分开, 1.2 已核对监管原文（可直引）, 1.3 部分核实：方向成立，措辞必须改, 1.4 已证伪：rules.json 原表述错误，必须替换, 1.5 未核实：不得写成确定结论, 1.6 引用纪律, 6.1 规则行为缺陷（实测）, 6.2 未覆盖的宣称与法规 (+15 more)
+Cohesion: 0.06
+Nodes (30): 1.1 三种事实必须分开, 1.2 已核对监管原文（可直引）, 1.3 部分核实：方向成立，措辞必须改, 1.4 已证伪：rules.json 原表述错误，必须替换, 1.5 未核实：不得写成确定结论, 1.6 引用纪律, 6.1 规则行为缺陷（实测）, 6.2 未覆盖的宣称与法规 (+22 more)
 
 ### Community 65 - "_iter_text_files"
 Cohesion: 0.29
@@ -549,9 +574,9 @@ Nodes (17): runs-on, steps, jobs, governance, name, on, pull_request, push (+9 m
 Cohesion: 0.25
 Nodes (4): _has_unclosed_quote_or_delims(), _PythonStrict2Auditor, _split_top_level(), _strip_quoted_strings()
 
-### Community 69 - "os"
+### Community 68 - "_liquid_codes"
 Cohesion: 0.17
-Nodes (5): _compute_tree_sha256(), _load_builder(), _parse_kv_stdout(), TestWave5OpenSslCmsDrill, TestWave5PublicPortalGenerator
+Nodes (3): _liquid_codes(), TestLiquidSandbox, TestWave3ImportsAndEngines
 
 ### Community 71 - "workbench"
 Cohesion: 0.12
@@ -561,13 +586,13 @@ Nodes (16): name, services, workbench, volumes, pg16_data, redis7_data, cap_drop
 Cohesion: 0.18
 Nodes (12): build(), check(), chunk_stats(), count_copies(), count_md(), git_state(), kg_counts(), ledger_stats() (+4 more)
 
-### Community 73 - "DraftProductInput"
-Cohesion: 0.20
-Nodes (8): DraftProductInput, Media, Metafield, precheck_view(), ProductOption, Variant, _variant_input(), _clean_draft_pack()
+### Community 73 - "creator_economics.py"
+Cohesion: 0.15
+Nodes (13): CommissionTierSpec, _compute_progressive_commission(), CreatorCampaignInput, CreatorEconomicsAuditInput, CreatorEconomicsAuditOutput, CreatorUnitEconomicsRow, evaluate_creator_unit_economics(), _money() (+5 more)
 
 ### Community 74 - "build_marketplace.py"
-Cohesion: 0.22
-Nodes (19): _autonomy_str(), build_expected_files(), _check_marketplace(), _dump_json(), estimate_tokens(), _is_ignored(), main(), _render_catalog_json() (+11 more)
+Cohesion: 0.07
+Nodes (31): AbExperimentEvaluation, AbExperimentInput, _chi2_1df_survival(), evaluate_ab_experiment(), _min_sample_size_per_arm(), _norm_ppf(), _parse_finite_float(), _parse_strict_int() (+23 more)
 
 ### Community 75 - "Momcozy 商品目录飞书多维表格落库"
 Cohesion: 0.07
@@ -582,8 +607,8 @@ Cohesion: 0.16
 Nodes (15): build_healthz_payload(), create_egress_server(), do_CONNECT(), do_GET(), _reject(), _send_json(), EgressPolicy, evaluate_target() (+7 more)
 
 ### Community 78 - "AI 能力地图(横切层总索引)"
-Cohesion: 0.12
-Nodes (16): Accio Work 定位边界(强于B2B选品/采购谈判/100+市场合规, 禁止用于Shopify建站), 每节点 AI 工具选型(自建 / 原生 / 外包), AI 开店 10 步工具链 × 流程节点映射表, AI开店10步工具链与后半程经营底座补齐(建站/CRO/归因/履约/会员/合规), AI 能力地图(横切层总索引), 内部实测AI能力底座(nano banana / seedream5.0 / 路小特 / 视频中心 / AI Coding Harness), Shopify 2026 原生AI能力栈(Sidekick Pulse / Magic / Flow / MCP / Campaign Autopilot / Tangent), 内部资料萃取 · 独立站实操资料包(15份Inbox资料只读萃取) (+8 more)
+Cohesion: 0.09
+Nodes (19): AI 开店 10 步工具链 × 流程节点映射表, AI开店10步工具链与后半程经营底座补齐(建站/CRO/归因/履约/会员/合规), AI 能力地图(横切层总索引), 内部实测AI能力底座(nano banana / seedream5.0 / 路小特 / 视频中心 / AI Coding Harness), Shopify 2026 原生AI能力栈(Sidekick Pulse / Magic / Flow / MCP / Campaign Autopilot / Tangent), 内部资料萃取 · 独立站实操资料包(15份Inbox资料只读萃取), 独立站统一增长闭环(社媒前置信号选品→Listing内容工厂→全域站外引流→报表归因→复购沉淀), 平台运营 Wiki 萃取 · AI 工作流与站外 Agent (+11 more)
 
 ### Community 79 - "METAFIELD_MAX_BYTES"
 Cohesion: 0.13
@@ -593,41 +618,41 @@ Nodes (15): str_momcozy_us, benchmark_guardrails, benchmark_guardrails, category
 Cohesion: 0.13
 Nodes (15): baseline_count, current_open_count, newly_introduced_count, scope_excluded_count, true_remediated_count, denominator_conservation, benchmark_snapshot, equation (+7 more)
 
-### Community 81 - "catalog_inspectors.py"
-Cohesion: 0.09
-Nodes (16): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m06-cro-aeo-geo — 转化优化与 AEO/GEO（CRO, AEO/GEO & WebMCP）, audit_product_quality() (+8 more)
+### Community 81 - "abi-shopify-m06-cro-aeo-geo — 转化优化与 AEO/GEO（CRO, AEO/GEO & WebMCP）"
+Cohesion: 0.29
+Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m06-cro-aeo-geo — 转化优化与 AEO/GEO（CRO, AEO/GEO & WebMCP）
 
-### Community 82 - "field_validator"
-Cohesion: 0.10
-Nodes (4): BrandStoreSpec, ComplianceProfileContract, _is_wildcard(), _normalize_non_blank_tuple()
+### Community 82 - "commercial_blindspots_service.py"
+Cohesion: 0.15
+Nodes (16): build_brand_bom_and_address_inputs(), build_brand_chargeback_inputs(), build_brand_creator_economics_input(), build_brand_leaked_discount_input(), build_brand_sample_csvs(), build_brand_supply_po_input(), CommercialBlindspotsService, _context_payload() (+8 more)
 
 ### Community 83 - "publish_public_portal_cms.sh"
 Cohesion: 0.31
 Nodes (12): cmd_deploy(), cmd_package(), cmd_rollback(), resolve_openssl(), safe_extract_tar(), scan_site_dir(), publish_public_portal_cms.sh script, strip_trailing_slash() (+4 more)
 
 ### Community 84 - "ComplianceProductInput"
-Cohesion: 0.14
-Nodes (5): CertificationRecord, ComplianceProductInput, _ensure_aware_utc(), _is_wildcard(), ScopedFieldException
+Cohesion: 0.13
+Nodes (6): CertificationRecord, ComplianceProductInput, _ensure_aware_utc(), _is_wildcard(), ScopedFieldException, _StrictModel
 
 ### Community 85 - "订单履约与库存同步 SOP"
 Cohesion: 0.09
-Nodes (27): HOME 页 SEO 与落地页承接 SOP, 独立站 HOME 页 7 模块 SEO 与 3 秒视觉 CRO, 渠道流量意图分层承接接口 (traffic_intent + content_asset_id), 全域统一归因字段契约 (UTM / creator_id / coupon_code), 全域增长数据归因 SOP, 广告诊断 SOP, Placement / Search Term / Impression Share 三维广告诊断规则, 订单履约与库存同步 SOP (+19 more)
+Nodes (25): HOME 页 SEO 与落地页承接 SOP, 独立站 HOME 页 7 模块 SEO 与 3 秒视觉 CRO, 渠道流量意图分层承接接口 (traffic_intent + content_asset_id), 全域统一归因字段契约 (UTM / creator_id / coupon_code), 全域增长数据归因 SOP, 广告诊断 SOP, Placement / Search Term / Impression Share 三维广告诊断规则, 订单履约与库存同步 SOP (+17 more)
 
 ### Community 86 - "T6 多源深挖执行队列"
-Cohesion: 0.13
+Cohesion: 0.15
 Nodes (15): T6 多源深挖执行队列, 围绕真实社区痛点与复购场景的耐卖品AI选品法(结合AutoDS数据校验), 视频深度萃取 · Ac Hampton AI 无货源与履约小批次, 首单履约双路径SOP(AutoDS平台自动履约 vs 手动下单回填tracking与沙盒走查), 视频深度萃取 · Apps/Theme 与中文建站教程, Online Store 2.0 Theme工程检查表(Liquid/JSON/Blocks/JS)与中文新人建站6步任务包, 视频深度萃取 · CRO诊断与高收入话术识别, 未出单CRO分层诊断树(产品需求→流量质量→500会话样本量→Offer毛利→单变量AB实验) (+7 more)
 
 ### Community 87 - "retriever.py"
-Cohesion: 0.24
-Nodes (9): build_index(), canonical_embedder(), canonical_store(), ChromaVectorStore, dependency_doctor(), index_text(), load_chunks(), read_manifest() (+1 more)
+Cohesion: 0.06
+Nodes (24): kb_ask(), kb_search(), kb_status(), r(), build_index(), canonical_embedder(), canonical_store(), ChromaVectorStore (+16 more)
 
 ### Community 88 - "verify_browser_e2e.py"
-Cohesion: 0.08
-Nodes (11): _find_free_port(), _init_theme_script(), _launch_chromium(), _LiveStack, _LocalPortalServer, main(), _QuietPortalHandler, _run_interactive_flows() (+3 more)
+Cohesion: 0.09
+Nodes (13): _find_free_port(), _init_theme_script(), _launch_chromium(), _LiveStack, _LocalPortalServer, main(), _QuietPortalHandler, _run_checkout_e2e() (+5 more)
 
 ### Community 89 - "信息源清单 (10 源登记与取证边界)"
-Cohesion: 0.12
-Nodes (15): Listing 关键词资产库全量导出 (801行 x 42列结构化资产), Listing Agent 结构化输入输出契约 (禁编造事实/显式输出fact_gaps), Listing 内容工厂 SOP, 10 大信息源融合与离线草稿入库体系, 信息源清单 (10 源登记与取证边界), 覆盖矩阵 (信息源 × 流程阶段), 多源 × 14 节点覆盖度矩阵与内容债边界跟踪, export_listing_keyword_assets.py (3种 row_layout 关键词导出脚本) (+7 more)
+Cohesion: 0.09
+Nodes (19): Listing 关键词资产库全量导出 (801行 x 42列结构化资产), AI 素材生产与授权 SOP (Brief->脚本->分镜->生成->标注->入库), Creator Store Front 联盟红人分销模型, 独立站全域流量增长 SOP (Platform Operations Wiki), Reddit GEO 问答资产与 Meta Andromeda 语义多样性素材策略, 站外增长 Agent 编排契约 (只出草案与追踪计划、禁自动发布), 站外全域增长组合 SOP (冷启动/内容复用/旺季T-90), 10 大信息源融合与离线草稿入库体系 (+11 more)
 
 ### Community 90 - "AI-Toolkit / UCP 测试店受控写验收 Runbook"
 Cohesion: 0.18
@@ -638,12 +663,12 @@ Cohesion: 0.15
 Nodes (13): description, eligible_for_l3_autonomy, label, evidence_grades, E, M, R, description (+5 more)
 
 ### Community 92 - "diagnostics_distill/__init__.py"
-Cohesion: 0.14
-Nodes (12): DiagnosticsDistillInput, evaluate_guardrail(), GuardrailEvaluation, list_metrics(), load_metrics_v1(), MetricDefinition, MetricsRegistryV1, query_metric() (+4 more)
+Cohesion: 0.12
+Nodes (13): evaluate_guardrail(), GuardrailEvaluation, list_metrics(), load_metrics_v1(), MetricDefinition, MetricsRegistryV1, query_metric(), _require_isolation_context() (+5 more)
 
 ### Community 93 - "packLoader.ts"
 Cohesion: 0.04
-Nodes (67): ApprovalsPage(), dynamic, CatalogPage(), dynamic, dynamic, GovernancePage(), dynamic, LaunchpadPage() (+59 more)
+Nodes (89): ApprovalsPage(), CatalogPage(), dynamic, CockpitPage(), dynamic, dynamic, GovernancePage(), dynamic (+81 more)
 
 ### Community 94 - "interval"
 Cohesion: 0.50
@@ -653,29 +678,29 @@ Nodes (12): healthcheck, healthcheck, interval, retries, start_period, test, tim
 Cohesion: 0.09
 Nodes (20): GitHub Hydrogen 与 Liquid Theme 工程选型实践, Hydrogen Agent-First 脚手架与 Oxygen 部署 SOP, Hydrogen /api/mcp 内置 Storefront MCP 代理, App Bridge 四层测试金字塔 (mock-bridge -> smoke -> 测试店E2E -> 生产只读), GitHub Checkout UI Extensions 与 Polaris 工程边界, GitHub Shopify App 与 MCP 工程实践, Shopify App 四层自动化架构 (Shell / API Adapter / Domain Service / Agent Facade), Shopify AI-Toolkit 技能 × 每节点可执行 SOP (+12 more)
 
-### Community 96 - "站外渠道风控 SOP (Facebook/Slickdeals/Reddit/KOL)"
-Cohesion: 0.12
-Nodes (12): 平台运营 Wiki · 社区营销与素材授权风控, KOL/UGC 素材复用授权 11 必填字段规范, 站外渠道风控 SOP (Facebook/Slickdeals/Reddit/KOL), 站外引流 8 项共通预检闸 (go/no-go), 渠道风控预检 Agent JSON 契约 (仅做预检禁自动外发), Agent 工程三件套 (CLAUDE.md/AGENTS.md + 持久记忆 + 人审), 92 组织与 SOP 横切层总览, DTC 7 角色增长协作链路与日周月季复盘机制 (+4 more)
+### Community 96 - "leaked_discounts.py"
+Cohesion: 0.16
+Nodes (15): detect_leaked_discount_codes(), DiscountCodePolicyInput, DiscountRedemptionRecord, _extract_day_bucket(), _is_non_target(), LeakedDiscountAuditInput, LeakedDiscountAuditOutput, LeakedDiscountFinding (+7 more)
 
 ### Community 97 - "kb_index 生产检索包说明 (RAG + 知识图谱)"
-Cohesion: 0.11
-Nodes (23): kb/_build/build_rag.py (RAG 切块构建脚本), kb/_build/build_site_data.py (站点 kb_data.js 构建脚本), Codex 交接执行手册 · ABI 智能化独立站 (T1-T7), _kg 知识图谱说明, Shopify KB 知识图谱 Schema (12 实体类型 × 19 关系类型, graph.json), /kb-ask Slash Command (调用 cli.py ask 带来源问答), /shopify-plan Slash Command (经营目标路由节点 SOP、Skill 与人审闸), 知识库检索(横切,可运行) (+15 more)
+Cohesion: 0.10
+Nodes (22): Agent 工程三件套 (CLAUDE.md/AGENTS.md + 持久记忆 + 人审), 92 组织与 SOP 横切层总览, kb/_build/build_site_data.py (站点 kb_data.js 构建脚本), Codex 交接执行手册 · ABI 智能化独立站 (T1-T7), _kg 知识图谱说明, Shopify KB 知识图谱 Schema (12 实体类型 × 19 关系类型, graph.json), /kb-ask Slash Command (调用 cli.py ask 带来源问答), /shopify-plan Slash Command (经营目标路由节点 SOP、Skill 与人审闸) (+14 more)
 
 ### Community 98 - "re"
 Cohesion: 0.26
 Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _collect_missing(), _compatible(), _core_tokens(), _emit() (+5 more)
 
 ### Community 99 - "build_fastmcp_server"
-Cohesion: 0.10
-Nodes (23): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m10-orchestration-vigil — 自动化编排与守夜复核（Orchestration & 48h/7d Vigil）, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流 (+15 more)
+Cohesion: 0.28
+Nodes (11): build_fastmcp_server(), get_cockpit_overview(), _legacy_payload(), list_pending_proposals(), propose_ad_action(), propose_draft_product(), propose_voc_rewrite(), search_sop_and_compliance() (+3 more)
 
 ### Community 101 - "Any"
 Cohesion: 0.24
 Nodes (3): LaunchpadStep1Input, _parse_decimal(), _resolve_step5_defaults()
 
 ### Community 102 - "abi-shopify-m01-product-pricing/scripts/validate_input.py"
-Cohesion: 0.26
-Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _collect_missing(), _compatible(), _core_tokens(), _emit() (+5 more)
+Cohesion: 0.13
+Nodes (15): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _collect_missing(), _compatible(), _core_tokens(), _emit() (+7 more)
 
 ### Community 103 - "abi-shopify-m02-storefront-launchpad/scripts/validate_input.py"
 Cohesion: 0.26
@@ -686,8 +711,8 @@ Cohesion: 0.18
 Nodes (11): cap_drop, image, networks, pids_limit, read_only, restart, security_opt, tmpfs (+3 more)
 
 ### Community 107 - "typing"
-Cohesion: 0.05
-Nodes (19): _ensure_workspace_paths(), _norm_title(), _tokens(), ViewMode, _request(), _req(), _resolve_openssl(), _parse_from_instructions() (+11 more)
+Cohesion: 0.04
+Nodes (20): _extract_table_block(), TestWave1DesignTokenAudit, TestWave1Pg16StaticAudit, _request(), _req(), _compute_tree_sha256(), _parse_kv_stdout(), _resolve_openssl() (+12 more)
 
 ### Community 108 - "abi-shopify-m03-catalog-compliance/scripts/validate_input.py"
 Cohesion: 0.26
@@ -701,6 +726,10 @@ Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _co
 Cohesion: 0.18
 Nodes (11): category, description, formula, guardrail_floor, guardrail_floor_ratio, label, plain_label, ratio_formula (+3 more)
 
+### Community 111 - "support_defense.py"
+Cohesion: 0.13
+Nodes (14): AddressAuditInput, AddressAuditOutput, AddressRiskFinding, audit_unfulfilled_addresses(), build_chargeback_defense_pack(), ChargebackDefensePackOutput, ChargebackDisputeInput, _clean_optional_text() (+6 more)
+
 ### Community 112 - "abi-shopify-m05-growth-ad-stop-loss/scripts/validate_input.py"
 Cohesion: 0.26
 Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _collect_missing(), _compatible(), _core_tokens(), _emit() (+5 more)
@@ -708,6 +737,10 @@ Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _co
 ### Community 113 - "_asgi_get"
 Cohesion: 0.20
 Nodes (4): _asgi_get(), _contains_key_or_value(), TestWave1ControlPlaneAndRegistry, _run()
+
+### Community 114 - "simulate_promo_stacking"
+Cohesion: 0.10
+Nodes (16): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m07-finance-attribution — 财务利润与湖仓归因（Finance Waterfall & Attribution）, compute_cm_waterfall() (+8 more)
 
 ### Community 115 - "control-plane"
 Cohesion: 0.20
@@ -746,8 +779,8 @@ Cohesion: 0.20
 Nodes (10): category, description, formula, guardrail_ceiling, guardrail_floor, label, plain_label, required_evidence_grade (+2 more)
 
 ### Community 126 - "ensure_aware_utc"
-Cohesion: 0.19
-Nodes (4): ensure_aware_utc(), _parse_finite_decimal(), _reject_bool_int(), ReverifyObservation
+Cohesion: 0.13
+Nodes (6): ensure_aware_utc(), _parse_finite_decimal(), _reject_bool_int(), ReverifyObservation, ReverifyWaitpointItem, _default_observation_for()
 
 ### Community 128 - "pg16"
 Cohesion: 0.22
@@ -881,9 +914,9 @@ Nodes (8): REDIS_PASSWORD, command, environment, image, networks, restart, volum
 Cohesion: 0.26
 Nodes (13): _check_affiliation(), _check_redlines(), _walk(), _check_type(), _collect_missing(), _compatible(), _core_tokens(), _emit() (+5 more)
 
-### Community 164 - "站外全域增长组合 SOP (冷启动/内容复用/旺季T-90)"
-Cohesion: 0.29
-Nodes (6): AI 素材生产与授权 SOP (Brief->脚本->分镜->生成->标注->入库), Creator Store Front 联盟红人分销模型, 独立站全域流量增长 SOP (Platform Operations Wiki), Reddit GEO 问答资产与 Meta Andromeda 语义多样性素材策略, 站外增长 Agent 编排契约 (只出草案与追踪计划、禁自动发布), 站外全域增长组合 SOP (冷启动/内容复用/旺季T-90)
+### Community 164 - "sandbox/server.py"
+Cohesion: 0.11
+Nodes (11): build_healthz_payload(), create_sandbox_server(), do_GET(), do_POST(), _read_json_object(), _send_json(), handle_checkout_e2e_request(), handle_liquid_audit_request() (+3 more)
 
 ### Community 165 - "abi-shopify-m90-ai-capability-contract/scripts/validate_input.py"
 Cohesion: 0.26
@@ -902,8 +935,8 @@ Cohesion: 0.14
 Nodes (14): 2.1 先看结论, 2.2 品类基线总表, 2.3.1 电动吸奶器, 2.3.2 手动吸奶器, 2.3.3 测生命体征的婴儿监护器, 2.3.4 纯音视频婴儿监护器, 2.3.5 推车、餐椅, 2.3.6 哺乳内衣、乳垫 (+6 more)
 
 ### Community 169 - "五、审批流用法"
-Cohesion: 0.09
-Nodes (22): 4.1 评级口径, 4.2 分组总览, 4.3 FDA 器械/药品/SIDS（26 条）, 4.4 FTC 实证与广告（21 条）, 4.5 CPSC/CPSIA（19 条）, 4.6 FIFRA/EPA 抗菌（3 条）, 4.7 21 CFR 101.93/FDCA 疾病宣称（7 条）, 4.8 Amazon 平台政策与认证话术（7 条） (+14 more)
+Cohesion: 0.17
+Nodes (12): 5.10 回归与迭代, 5.11 边界：目标态与现状必须分开, 5.1 位置与最小流程, 5.2 当前实现与契约的差距（2026-10-30）, 5.3 54 个真实商品的基线（不可复现）, 5.4 校准：95 → 83，以及一条规则如何淹没告警, 5.5 五个已知局限（实测）, 5.6 人审三项：强制 attestation（要求，不是现状） (+4 more)
 
 ### Community 170 - "context"
 Cohesion: 0.48
@@ -917,17 +950,25 @@ Nodes (14): condition, depends_on, control-plane, egress, pg16, redis7, sandbox,
 Cohesion: 0.18
 Nodes (11): 3.1 先纠正一个层级错误, 3.2 三类对照, 3.3 疾病宣称的判定要素, 3.4 结构/功能宣称的判定要素, 3.5 general wellness 的判定要素, 3.6 三分法之外的两类硬阻断, 3.7 同一句话在不同品类的后果, 3.8 判定流程（人的判断，不是当前 regex 行为） (+3 more)
 
-### Community 174 - "find_duplicate_products"
-Cohesion: 0.14
-Nodes (11): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m03-catalog-compliance — 商品上架与合规体检（Catalog Listing & Compliance）, find_duplicate_products() (+3 more)
+### Community 174 - "catalog_dedup.py"
+Cohesion: 0.24
+Nodes (6): find_duplicate_products(), _norm_title(), _skus(), suggest_keep_product(), rank(), _tokens()
+
+### Community 175 - "lifecycle_service.py"
+Cohesion: 0.09
+Nodes (10): _build_launchpad_products(), _build_migration_redirects(), _cached_sop_inventory(), _ensure_v2_paths(), _format_currency(), _launchpad_fixture_for_store(), LifecycleService, _market_certs_for_vertical() (+2 more)
 
 ### Community 177 - "ABI 智能化独立站 · 迭代方案 / PRD 核心 / TODO"
 Cohesion: 0.25
 Nodes (7): A. 未完成事项盘点(现状), ABI 智能化独立站 · 迭代方案 / PRD 核心 / TODO, B. 各项执行方案, C. PRD 核心 · 每节点「主-副工具 × 实现方法」, D. 里程碑, E. TODO(勾选清单), F. 风险与对策
 
-### Community 179 - "附：2026-10-30 法条核对后的规则变更记录"
-Cohesion: 0.29
-Nodes (7): 依据（why）修正的规则, 判定结果变化, 判据（regex）收窄的规则, 备份与回滚, 未处理的 21 条部分核实项, 规则数与分级变化, 附：2026-10-30 法条核对后的规则变更记录
+### Community 178 - "voc_audit_ops/engine.py"
+Cohesion: 0.14
+Nodes (12): analyze_voc_misunderstandings(), AnalyzeVocMisunderstandingsAction, AnalyzeVocMisunderstandingsOutput, AnalyzeVocMisunderstandingsRequest, _fmt_usd(), IsolatedDefectCluster, _reject_bool_int(), _reject_bool_nonfinite_float() (+4 more)
+
+### Community 179 - "build_public_portal.py"
+Cohesion: 0.18
+Nodes (15): _build_competitor_rows(), _build_trend_svg(), _check_file(), _esc(), load_brand_portal_snapshot(), _load_snapshot(), main(), _packs_brands_dir() (+7 more)
 
 ### Community 180 - "ABI 智能化独立站 · Shopify AI 全链路经营知识库"
 Cohesion: 0.29
@@ -937,21 +978,17 @@ Nodes (7): ABI 智能化独立站 · Shopify AI 全链路经营知识库, RAG + 
 Cohesion: 0.25
 Nodes (7): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m00-strategy-onboarding — 战略定位与冷启动（Strategy & Onboarding）
 
-### Community 182 - "abi-shopify-m01-product-pricing — 选品与定价矩阵（Product & Pricing Matrix）"
-Cohesion: 0.29
-Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m01-product-pricing — 选品与定价矩阵（Product & Pricing Matrix）
+### Community 182 - "Decimal"
+Cohesion: 0.24
+Nodes (4): CmWaterfallInput, _money(), _parse_decimal(), PromoStackingInput
 
 ### Community 183 - "abi-shopify-m02-storefront-launchpad — 建站与主题基础设施（Storefront Launchpad & Infra）"
 Cohesion: 0.29
 Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m02-storefront-launchpad — 建站与主题基础设施（Storefront Launchpad & Infra）
 
-### Community 184 - "abi-shopify-m04-creative-media-factory — 图文视频素材工厂（Creative Media Factory）"
-Cohesion: 0.29
-Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m04-creative-media-factory — 图文视频素材工厂（Creative Media Factory）
-
-### Community 185 - "test_wave4_operators_full_lifecycle.py"
-Cohesion: 0.32
-Nodes (4): _compliant_product(), TestWave4FulfillmentReturnsOps, TestWave4LaunchpadOps, _valid_launchpad_state()
+### Community 184 - "orchestrator/models.py"
+Cohesion: 0.13
+Nodes (9): build_four_gate_proposal_payload(), ensure_repo_paths(), ReverifyWindow, utc_now(), _build_compensating_rollback_proposal(), _build_default_seeded_items(), _resolve_pack_for_reverify(), _reverse_snapshot_diff() (+1 more)
 
 ### Community 187 - "abi-shopify-m08-fulfillment-returns — 履约风控与退货闭环（Fulfillment, SLA & Returns）"
 Cohesion: 0.29
@@ -969,9 +1006,9 @@ Nodes (5): ABI-Shopify Workbench（`@abi-shopify/workbench`）, BFF Route Handle
 Cohesion: 0.60
 Nodes (5): check_no_symlink_escape(), default_dest_for_target(), install.sh script, skill_dir_for_module(), usage()
 
-### Community 205 - "ndarray"
-Cohesion: 0.22
-Nodes (4): make_embedder(), norm_rows(), OpenAIEmbedder, STEmbedder
+### Community 205 - "commercial_routes.py"
+Cohesion: 0.18
+Nodes (17): AddressFixProposalRequest, build_commercial_router(), cro_ab_evaluate(), cro_aeo_entity(), fulfillment_address_fix(), fulfillment_po_replenish(), fulfillment_supply_defense(), growth_commercial_leaks() (+9 more)
 
 ### Community 206 - "ABI-Shopify OS v2 — 14 模块外部 Agent 分发中心（`marketplace/`）"
 Cohesion: 0.40
@@ -981,57 +1018,117 @@ Nodes (4): 14 模块 Skill 总览（单 Skill 严格 `< 4,500` tokens）, ABI-Sh
 Cohesion: 0.50
 Nodes (3): `schemas/shopify-graphql`, 文件清单, 规范
 
-### Community 211 - "EnvelopeCipher"
+### Community 211 - "apply_recipe"
+Cohesion: 0.12
+Nodes (12): apply_recipe(), _canonical_facet_key(), _canonical_identity_key(), CleaningRecipe, facet_summary(), FacetSummaryOutput, FieldFacetStats, _is_null_or_blank() (+4 more)
+
+### Community 215 - "refine_ops/__init__.py"
+Cohesion: 0.16
+Nodes (15): _ascii_fold_casefold(), cluster_values(), find(), union(), ClusterValuesOutput, ClusterValuesRequest, fingerprint_key(), levenshtein_distance() (+7 more)
+
+### Community 216 - "_asgi_req"
+Cohesion: 0.13
+Nodes (10): _alloc_free_port(), _asgi_req(), _find_leaks(), _pythonpath_value(), _stop_proc(), TestWave8ApiSsrAndDualModeZeroLeak, _run(), TestWave8DynamicFloorComplianceAndPortal (+2 more)
+
+### Community 217 - "app.py"
+Cohesion: 0.17
+Nodes (16): AdActionProposalRequest, ApproveProposalRequest, routines_reverify_tick(), DraftProposalRequest, L3AutoExecuteRequest, LaunchpadModeRequest, MergeRecipeRequest, OrderActionRequest (+8 more)
+
+### Community 218 - "_MutableClock"
+Cohesion: 0.17
+Nodes (4): _assert_valid_four_gate_proposal(), _make_denominator(), _MutableClock, TestWave4OrchestratorAndReverify
+
+### Community 219 - "sandbox/__init__.py"
+Cohesion: 0.14
+Nodes (10): `packages/sandbox`, Wave 3：Liquid strict2 沙箱与本地结账 E2E 回放, 约束, detect_checkout_runner(), E2ECheckItem, E2EReplayReport, audit_liquid_template(), detect_liquid_engine() (+2 more)
+
+### Community 220 - "mcp_gateway/server.py"
+Cohesion: 0.15
+Nodes (8): _copy_arg_value(), _ensure_workspace_paths(), _make_modular_tool_wrapper(), _wrapper(), McpForbiddenToolError, McpGatewayError, McpIsolationError, _resolve_enabled_modules()
+
+### Community 221 - "mcp_gateway/__main__.py"
+Cohesion: 0.20
+Nodes (5): _build_parser(), _healthcheck_payload(), _list_tools_payload(), main(), _parse_modules_arg()
+
+### Community 222 - "run_csv_cold_start_diagnosis"
+Cohesion: 0.17
+Nodes (5): ColdStartDiagnoseInput, _infer_policy(), _parse_specs_cell(), run_csv_cold_start_diagnosis(), TestWave10ColdStartDiagnosisAndBrandIsolation
+
+### Community 223 - "sandbox/sandbox/liquid_sandbox.py"
 Cohesion: 0.23
-Nodes (5): _build_envelope_aad(), EnvelopeCipher, EnvelopeCipherError, _hkdf_sha256(), _xor_keystream()
+Nodes (10): _audit_metafields(), _audit_render_blocking_scripts(), _line_col_at(), _LiquidNode, LiquidSandboxIssue, _mask_html_comments(), _probe_ruby_liquid(), _ruby_subprocess_env() (+2 more)
 
-### Community 215 - "_ScopedViewModel"
-Cohesion: 0.19
-Nodes (6): BrandDiagnosticBundle, DiagnosticGaps360, ExecutionSprintPlan, GeoCompetitorLandscape, MetricDictionaryModel, _ScopedViewModel
-
-### Community 216 - "TestWave8Pg16CrossBrandRlsAnd403Isolation"
-Cohesion: 0.18
-Nodes (6): _asgi_req(), _find_leaks(), _pgcode(), _run(), TestWave8Pg16CrossBrandRlsAnd403Isolation, _run()
-
-### Community 217 - "eval_retrieval.py"
-Cohesion: 0.27
-Nodes (7): build_and_eval(), main(), evaluate(), hit_ok(), jsonable(), main(), print_report()
-
-### Community 219 - "mcp_server.py"
-Cohesion: 0.27
-Nodes (4): kb_ask(), kb_search(), kb_status(), r()
-
-### Community 221 - "JsonGraphStore"
-Cohesion: 0.28
-Nodes (3): JsonGraphStore, make_graph_store(), Neo4jGraphStore
-
-### Community 222 - "_make_header"
-Cohesion: 0.36
-Nodes (4): _make_header(), _make_line(), TestOrderLakehouse, _writer()
+### Community 226 - "Any"
+Cohesion: 0.32
+Nodes (4): AdCampaignInput, FunnelStepInput, _reject_bool_int(), _reject_bool_nonfinite_float()
 
 ### Community 227 - "_is_non_root_user"
 Cohesion: 0.40
 Nodes (3): _is_non_root_user(), _service_networks(), TestWave5ContainerHardening
 
+### Community 228 - "四、规则目录"
+Cohesion: 0.20
+Nodes (10): 4.1 评级口径, 4.2 分组总览, 4.3 FDA 器械/药品/SIDS（26 条）, 4.4 FTC 实证与广告（21 条）, 4.5 CPSC/CPSIA（19 条）, 4.6 FIFRA/EPA 抗菌（3 条）, 4.7 21 CFR 101.93/FDCA 疾病宣称（7 条）, 4.8 Amazon 平台政策与认证话术（7 条） (+2 more)
+
+### Community 230 - "_parse_idempotency_body"
+Cohesion: 0.24
+Nodes (8): approve_proposal(), governance_create_exception(), l3_auto_execute_proposal(), onboarding_apply(), onboarding_recommend(), rollback_mutation(), _parse_idempotency_body(), _parse_json_object_body()
+
+### Community 233 - "_no_proxy_opener"
+Cohesion: 0.24
+Nodes (4): _load_egress_proxy_module(), _no_proxy_opener(), TestWave6EgressProxyPolicyAndServer, TestWave6ServiceDaemons
+
+### Community 236 - "_req"
+Cohesion: 0.28
+Nodes (5): _l3_payload(), _req(), TestWave8SmartOnboardingControlPlaneApi, _run(), _run()
+
+### Community 237 - "_rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据)"
+Cohesion: 0.29
+Nodes (6): kb/_build/build_rag.py (RAG 切块构建脚本), Frontmatter 元数据规范, 人+AI 双用 YAML Frontmatter 与来源标注规范, 分类体系与命名规范, _rag/chunks.jsonl 切块数据层 (676 块 / 96 文档, 含 stage/tags/sources 元数据), _rag 切块层说明
+
+### Community 238 - "1. 适用触发场景"
+Cohesion: 0.25
+Nodes (7): 1. 适用触发场景, 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m03-catalog-compliance — 商品上架与合规体检（Catalog Listing & Compliance）
+
+### Community 240 - "每节点 AI 工具选型(自建 / 原生 / 外包)"
+Cohesion: 0.33
+Nodes (6): Accio Work 定位边界(强于B2B选品/采购谈判/100+市场合规, 禁止用于Shopify建站), 每节点 AI 工具选型(自建 / 原生 / 外包), 外部教程萃取 · Kevin Stratvert YouTube(建站基线与AI客服自动化), 无代码7×24 AI客服自动化与劣质AI建站骗局避坑基线, Metics Media 建站入门、POD按需印刷与Claude×Shopify外部教程目录, 外部教程萃取 · Metics Media YouTube(近2年31条建站/AI无货源/Claude×Shopify)
+
+### Community 241 - "abi-shopify-m05-growth-ad-stop-loss — 广告止损与漏斗诊断（Growth Ad Stop-Loss & Funnel）"
+Cohesion: 0.29
+Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m05-growth-ad-stop-loss — 广告止损与漏斗诊断（Growth Ad Stop-Loss & Funnel）
+
+### Community 242 - "abi-shopify-m09-retention-lifecycle — 复购生命周期与留存（Retention & Lifecycle Cohorts）"
+Cohesion: 0.29
+Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m09-retention-lifecycle — 复购生命周期与留存（Retention & Lifecycle Cohorts）
+
+### Community 243 - "abi-shopify-m10-orchestration-vigil — 自动化编排与守夜复核（Orchestration & 48h/7d Vigil）"
+Cohesion: 0.29
+Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m10-orchestration-vigil — 自动化编排与守夜复核（Orchestration & 48h/7d Vigil）
+
+### Community 244 - "abi-shopify-m92-sop-knowledge-base — SOP 知识库与返工归因（SOP Knowledge Base & Rework）"
+Cohesion: 0.29
+Nodes (6): 2. 必填上下文与缺数据先 HOLD 禁编造铁律, 3. 标准受控工作流, 4. R > E > M 证据分级与合规红线, 5. 母语原生表达规范, 6. 自检清单, abi-shopify-m92-sop-knowledge-base — SOP 知识库与返工归因（SOP Knowledge Base & Rework）
+
 ## Knowledge Gaps
 - **58 isolated node(s):** `abi-shopify-connectors`, `abi-shopify-control-plane`, `abi-shopify-mcp-gateway`, `abi-shopify-operators`, `abi-shopify-orchestrator` (+53 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1825 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **54 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1922 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ContractViolationError` connect `ContractViolationError` to `golden_fixture.py`, `refine_ops/engine.py`, `finance_ops/engine.py`, `RequestTenantStoreContext`, `catalog_growth_service.py`, `validate_operator_input`, `compliance_ops/engine.py`, `retention_sub_ops/engine.py`, `sop_catalog/loader.py`, `visual_theme_ops/engine.py`, `fulfillment_returns_ops/engine.py`, `launchpad_ops/engine.py`, `RoutineOrchestrator`, `scheduler.py`, `growth_inv_ops/engine.py`, `specs_back.py`, `TestWave3DiagnosticsDistill`, `diagnostics_distill/loader.py`, `strategy_media_ops/engine.py`, `contracts.py`, `test_wave4_operators_full_lifecycle.py`, `specs_front.py`, `TestWave3GrowthAndVocOperators`, `diagnostics_distill/__init__.py`, `TestWave8DynamicFloorComplianceAndPortal`, `typing`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
-- **Are the 33 inferred relationships involving `RequestTenantStoreContext` (e.g. with `_default_ctx_factory()` and `_build_strategy_media_pack_input()`) actually correct?**
-  _`RequestTenantStoreContext` has 33 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `ContractViolationError` connect `ContractViolationError` to `golden_fixture.py`, `refine_ops/engine.py`, `finance_ops/engine.py`, `RequestTenantStoreContext`, `csv_cold_start.py`, `validate_operator_input`, `compliance_ops/engine.py`, `retention_sub_ops/engine.py`, `sop_catalog/loader.py`, `visual_theme_ops/engine.py`, `fulfillment_returns_ops/engine.py`, `launchpad_ops/engine.py`, `RoutineOrchestrator`, `scheduler.py`, `growth_inv_ops/engine.py`, `supply_po.py`, `aeo_entities.py`, `lifecycle_service.py`, `strategy_media_ops/engine.py`, `contracts.py`, `struct`, `specs_front.py`, `creator_economics.py`, `commercial_routes.py`, `TestWave3GrowthAndVocOperators`, `commercial_blindspots_service.py`, `apply_recipe`, `refine_ops/__init__.py`, `_asgi_req`, `diagnostics_distill/__init__.py`, `run_csv_cold_start_diagnosis`, `leaked_discounts.py`, `typing`, `simulate_promo_stacking`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
+- **Are the 34 inferred relationships involving `RequestTenantStoreContext` (e.g. with `_default_ctx_factory()` and `_build_strategy_media_pack_input()`) actually correct?**
+  _`RequestTenantStoreContext` has 34 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `abi-shopify-connectors`, `abi-shopify-control-plane`, `abi-shopify-mcp-gateway` to the rest of the system?**
   _58 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `controlPlaneClient.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.04042432992279204 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04008762322015334 - nodes in this community are weakly interconnected._
 - **Why does `T7 测试店授权前置包 (Loop C Preflight)` connect `AI-Toolkit / UCP 测试店受控写验收 Runbook` to `sop_catalog/loader.py`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **Are the 26 inferred relationships involving `ContractViolationError` (e.g. with `CatalogGrowthService` and `LifecycleService`) actually correct?**
-  _`ContractViolationError` has 26 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Are the 25 inferred relationships involving `ContractViolationError` (e.g. with `CatalogGrowthService` and `LifecycleService`) actually correct?**
+  _`ContractViolationError` has 25 INFERRED edges - model-reasoned connections that need verification._
 - **Should `onboardingLocal.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.11578947368421053 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13071895424836602 - nodes in this community are weakly interconnected._

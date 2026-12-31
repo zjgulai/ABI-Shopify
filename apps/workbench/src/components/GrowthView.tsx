@@ -9,6 +9,7 @@ import type {
   ReviewThemeCluster,
   VocRewriteProposalResponse,
 } from "@/lib/types";
+import { CommercialLeakagePanel } from "./CommercialLeakagePanel";
 import { RetentionSubPanel } from "./RetentionSubPanel";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
@@ -427,6 +428,9 @@ export function GrowthView({ initialData }: GrowthViewProps) {
           </div>
         </section>
       ) : null}
+
+      {/* Wave 10：私密折扣码泄露拦截 + 达人合作真实盈亏 */}
+      {activeTab === "ads" ? <CommercialLeakagePanel onNotice={setNotice} /> : null}
 
       {/* 均衡底部 2 列：深林绿 5 步转化定位 + 2 类差评改稿卡 */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">

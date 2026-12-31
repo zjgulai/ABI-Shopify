@@ -4,7 +4,9 @@
     "fulfillment_returns_ops.score_order_fraud_risk",
     "fulfillment_returns_ops.detect_3pl_sla_breaches",
     "fulfillment_returns_ops.compute_clearance_pricing",
-    "fulfillment_returns_ops.classify_returns_three_way"
+    "fulfillment_returns_ops.classify_returns_three_way",
+    "fulfillment_returns_ops.verify_multi_carton_bom",
+    "fulfillment_returns_ops.audit_unfulfilled_addresses"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -256,6 +258,340 @@
       "summary_en": "Propose 90d breakeven clearance or 3-way return routing",
       "summary_zh": "生成超 90 天保本清仓或退货三分派单提案",
       "tool_name": "m08_propose_clearance_or_return_route"
+    },
+    {
+      "handler_name": "handle_m08_verify_bom_and_addresses",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "addresses": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Addresses"
+          },
+          "bom_specs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bom Specs"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "shipments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shipments"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M08BomAddressAuditInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m08",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Verify multi-carton bundle BOM completeness and unfulfilled addresses",
+      "summary_zh": "核验多箱套装齐套与发货前异常收货地址",
+      "tool_name": "m08_verify_bom_and_addresses"
+    },
+    {
+      "handler_name": "handle_m08_propose_po_replenish",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "default": "ops_lead",
+            "minLength": 1,
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "po_qty": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Po Qty"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sku"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M08PoReplenishProposalInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m08",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Enqueue 4-gate PO replenishment proposal",
+      "summary_zh": "起草起订量补货采购四门禁审批提案",
+      "tool_name": "m08_propose_po_replenish"
+    },
+    {
+      "handler_name": "handle_m08_propose_address_fix",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "default": "ops_lead",
+            "minLength": 1,
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order Id"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "suggested_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Suggested Address"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M08AddressFixProposalInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m08",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Enqueue 4-gate pre-shipment address fix proposal",
+      "summary_zh": "起草发货前地址纠错挂起四门禁审批提案",
+      "tool_name": "m08_propose_address_fix"
     }
   ],
   "module_id": "m08",

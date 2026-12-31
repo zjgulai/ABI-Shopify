@@ -12,6 +12,7 @@ required_context:
 mcp_tools:
   - m09_analyze_lifecycle_cohorts
   - m09_propose_retention_recall
+  - m09_build_chargeback_defense_pack
 ---
 
 # abi-shopify-m09-retention-lifecycle — 复购生命周期与留存（Retention & Lifecycle Cohorts）
@@ -20,11 +21,12 @@ mcp_tools:
 
 - **节点定位**：`m09` 对应知识库节点 `09-客户与会员运营`，默认自治等级 `L2`。
 - **业务职责**：基于行业包生命周期模板的耗材换新分群、退订过滤与弃购增销流审计。
-- **绑定能力**：`retention_sub_ops.segment_lifecycle_cohorts`、`retention_sub_ops.audit_retention_flows_and_upsell`。
+- **绑定能力**：`retention_sub_ops.segment_lifecycle_cohorts`、`retention_sub_ops.audit_retention_flows_and_upsell`、`fulfillment_returns_ops.build_chargeback_defense_pack`。
 - **关联例行巡检**：`WK-05`、`WK-07`。
 - **受控工具清单**：
 - `m09_analyze_lifecycle_cohorts`（`READ`）：按行业包生命周期模板分群复购耗材并审计挽回自动化流
 - `m09_propose_retention_recall`（`PROPOSE`）：过滤退订人群并起草耗材换新或订阅挽留提案
+- `m09_build_chargeback_defense_pack`（`READ`）：组装防编造拒付抗辩证据包并评估就绪度
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -35,7 +37,7 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool m09_analyze_lifecycle_cohorts`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `m09_analyze_lifecycle_cohorts` 获取确定性诊断、账本指标或合规基线。
+2. **只读取证（READ）**：调用 `m09_analyze_lifecycle_cohorts`、`m09_build_chargeback_defense_pack` 获取确定性诊断、账本指标或合规基线。
 3. **受控提案（PROPOSE）**：`m09_propose_retention_recall`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线

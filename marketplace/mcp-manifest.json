@@ -125,7 +125,8 @@
         "m01_propose_pricing_strategy"
       ],
       "read_tools": [
-        "m01_evaluate_pricing_matrix"
+        "m01_evaluate_pricing_matrix",
+        "m01_compute_landed_cost_and_po"
       ],
       "routine_ids": [
         "WK-06"
@@ -144,6 +145,12 @@
           "summary_en": "Enforce brand CM3 floor and enqueue pricing strategy proposal",
           "summary_zh": "校验品牌 CM3 红线并提交定价策略草稿提案",
           "tool_name": "m01_propose_pricing_strategy"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Compute landed cost surges, stockout risk, and MOQ PO quantities",
+          "summary_zh": "核算到岸成本波动、断货风险与起订量补货建议",
+          "tool_name": "m01_compute_landed_cost_and_po"
         }
       ]
     },
@@ -252,10 +259,12 @@
       "kb_node": "05-营销与引流",
       "module_id": "m05",
       "propose_tools": [
-        "propose_ad_action"
+        "propose_ad_action",
+        "m05_propose_disable_leaked_code"
       ],
       "read_tools": [
-        "m05_evaluate_ad_and_funnel_health"
+        "m05_evaluate_ad_and_funnel_health",
+        "m05_detect_leaked_discounts"
       ],
       "routine_ids": [
         "RT-03",
@@ -277,6 +286,18 @@
           "summary_en": "Propose ad budget/pause action (Wave 5 compatible)",
           "summary_zh": "提交广告暂停/降额/放量审批提案（兼容 Wave 5）",
           "tool_name": "propose_ad_action"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Detect leaked discount codes, scraping spikes, and profit bleed",
+          "summary_zh": "检测私密折扣码外泄、高频抓取与利润失血额",
+          "tool_name": "m05_detect_leaked_discounts"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate proposal to disable a leaked discount code",
+          "summary_zh": "起草泄露折扣码停用四门禁审批提案",
+          "tool_name": "m05_propose_disable_leaked_code"
         }
       ]
     },
@@ -289,7 +310,9 @@
       ],
       "read_tools": [
         "get_cockpit_overview",
-        "m06_audit_cro_geo_and_webmcp"
+        "m06_audit_cro_geo_and_webmcp",
+        "m06_evaluate_ab_experiment",
+        "m06_generate_aeo_product_entity"
       ],
       "routine_ids": [
         "WK-01",
@@ -315,6 +338,18 @@
           "summary_en": "Propose PDP copy rewrite for VOC cluster (Wave 5 compatible)",
           "summary_zh": "基于误解差评聚类起草详情页改稿提案（兼容 Wave 5）",
           "tool_name": "propose_voc_rewrite"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate A/B experiment with SRM guard, Z-test, and sample power",
+          "summary_zh": "执行 A/B 实验分流偏差守护与双比例显著性检验",
+          "tool_name": "m06_evaluate_ab_experiment"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Generate verified AEO Product JSON-LD entity (fail-closed on missing specs)",
+          "summary_zh": "基于核验规格生成结构化商品实体（缺参先 HOLD）",
+          "tool_name": "m06_generate_aeo_product_entity"
         }
       ]
     },
@@ -326,7 +361,8 @@
         "m07_propose_promo_guardrail_patch"
       ],
       "read_tools": [
-        "m07_evaluate_cm_waterfall_and_reconcile"
+        "m07_evaluate_cm_waterfall_and_reconcile",
+        "m07_evaluate_creator_economics"
       ],
       "routine_ids": [
         "RT-01",
@@ -347,6 +383,12 @@
           "summary_en": "Simulate brand CM3 floor and enqueue promo guardrail patch proposal",
           "summary_zh": "校验品牌 CM3 红线并提交促销叠券上限补丁提案",
           "tool_name": "m07_propose_promo_guardrail_patch"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate all-in creator unit economics against dynamic brand CM3 floor",
+          "summary_zh": "全口径核算达人寄样、坑位费、阶梯佣金与真实净利",
+          "tool_name": "m07_evaluate_creator_economics"
         }
       ]
     },
@@ -355,10 +397,13 @@
       "kb_node": "08-订单履约与供应链",
       "module_id": "m08",
       "propose_tools": [
-        "m08_propose_clearance_or_return_route"
+        "m08_propose_clearance_or_return_route",
+        "m08_propose_po_replenish",
+        "m08_propose_address_fix"
       ],
       "read_tools": [
-        "m08_inspect_fulfillment_and_returns"
+        "m08_inspect_fulfillment_and_returns",
+        "m08_verify_bom_and_addresses"
       ],
       "routine_ids": [
         "RT-02",
@@ -380,6 +425,24 @@
           "summary_en": "Propose 90d breakeven clearance or 3-way return routing",
           "summary_zh": "生成超 90 天保本清仓或退货三分派单提案",
           "tool_name": "m08_propose_clearance_or_return_route"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Verify multi-carton bundle BOM completeness and unfulfilled addresses",
+          "summary_zh": "核验多箱套装齐套与发货前异常收货地址",
+          "tool_name": "m08_verify_bom_and_addresses"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate PO replenishment proposal",
+          "summary_zh": "起草起订量补货采购四门禁审批提案",
+          "tool_name": "m08_propose_po_replenish"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate pre-shipment address fix proposal",
+          "summary_zh": "起草发货前地址纠错挂起四门禁审批提案",
+          "tool_name": "m08_propose_address_fix"
         }
       ]
     },
@@ -391,7 +454,8 @@
         "m09_propose_retention_recall"
       ],
       "read_tools": [
-        "m09_analyze_lifecycle_cohorts"
+        "m09_analyze_lifecycle_cohorts",
+        "m09_build_chargeback_defense_pack"
       ],
       "routine_ids": [
         "WK-05",
@@ -411,6 +475,12 @@
           "summary_en": "Propose opt-out-safe consumable recall or retention action",
           "summary_zh": "过滤退订人群并起草耗材换新或订阅挽留提案",
           "tool_name": "m09_propose_retention_recall"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Assemble anti-fabrication chargeback defense pack and readiness score",
+          "summary_zh": "组装防编造拒付抗辩证据包并评估就绪度",
+          "tool_name": "m09_build_chargeback_defense_pack"
         }
       ]
     },
@@ -423,7 +493,8 @@
       ],
       "read_tools": [
         "list_pending_proposals",
-        "m10_inspect_routines_and_freshness"
+        "m10_inspect_routines_and_freshness",
+        "m10_run_csv_cold_start"
       ],
       "routine_ids": [
         "DL-09"
@@ -448,6 +519,12 @@
           "summary_en": "Dry-run a routine and enqueue 4-gate approval proposal",
           "summary_zh": "离线预演指定巡检任务并写入四门禁审批提案",
           "tool_name": "m10_propose_routine_dry_run"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Run Day-1 zero-token offline CSV cold-start diagnostic report",
+          "summary_zh": "运行零凭据离线表格冷启动体检与多算子诊断",
+          "tool_name": "m10_run_csv_cold_start"
         }
       ]
     },

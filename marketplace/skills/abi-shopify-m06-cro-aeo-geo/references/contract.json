@@ -5,7 +5,9 @@
     "visual_theme_ops.catalog_inspectors.audit_product_seo",
     "connectors.webmcp_probe.probe_storefront_webmcp",
     "sandbox.checkout_e2e.run_checkout_e2e_verification",
-    "voc_audit_ops.analyze_voc_misunderstandings"
+    "voc_audit_ops.analyze_voc_misunderstandings",
+    "visual_theme_ops.evaluate_ab_experiment",
+    "visual_theme_ops.build_aeo_product_entity"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -417,6 +419,399 @@
       "summary_en": "Propose PDP copy rewrite for VOC cluster (Wave 5 compatible)",
       "summary_zh": "基于误解差评聚类起草详情页改稿提案（兼容 Wave 5）",
       "tool_name": "propose_voc_rewrite"
+    },
+    {
+      "handler_name": "handle_m06_evaluate_ab_experiment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 0.05,
+            "exclusiveMaximum": 0.5,
+            "exclusiveMinimum": 0.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "control_conversions": {
+            "default": 150,
+            "minimum": 0,
+            "title": "Control Conversions",
+            "type": "integer"
+          },
+          "control_visitors": {
+            "default": 5000,
+            "exclusiveMinimum": 0,
+            "title": "Control Visitors",
+            "type": "integer"
+          },
+          "expected_variant_traffic_share": {
+            "default": 0.5,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Variant Traffic Share",
+            "type": "number"
+          },
+          "experiment_id": {
+            "default": "EXP-PDP-001",
+            "minLength": 1,
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "mde_relative": {
+            "default": 0.1,
+            "exclusiveMaximum": 5.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Mde Relative",
+            "type": "number"
+          },
+          "statistical_power": {
+            "default": 0.8,
+            "exclusiveMaximum": 0.9999,
+            "exclusiveMinimum": 0.5,
+            "title": "Statistical Power",
+            "type": "number"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "variant_conversions": {
+            "default": 205,
+            "minimum": 0,
+            "title": "Variant Conversions",
+            "type": "integer"
+          },
+          "variant_visitors": {
+            "default": 5000,
+            "exclusiveMinimum": 0,
+            "title": "Variant Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M06AbEvaluateInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m06",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Evaluate A/B experiment with SRM guard, Z-test, and sample power",
+      "summary_zh": "执行 A/B 实验分流偏差守护与双比例显著性检验",
+      "tool_name": "m06_evaluate_ab_experiment"
+    },
+    {
+      "handler_name": "handle_m06_generate_aeo_product_entity",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "default": "InStock",
+            "minLength": 1,
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Name"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "gtin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gtin"
+          },
+          "image_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image Urls"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Product Name"
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Product Url"
+          },
+          "required_specs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Required Specs"
+          },
+          "return_policy": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Return Policy"
+          },
+          "shipping_details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shipping Details"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sku"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "verified_specs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verified Specs"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M06AeoEntityInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m06",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Generate verified AEO Product JSON-LD entity (fail-closed on missing specs)",
+      "summary_zh": "基于核验规格生成结构化商品实体（缺参先 HOLD）",
+      "tool_name": "m06_generate_aeo_product_entity"
     }
   ],
   "module_id": "m06",

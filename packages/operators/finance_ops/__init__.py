@@ -1,5 +1,14 @@
 """财务与毛利护栏算子域。"""
 
+from .creator_economics import (
+    CommissionTierSpec,
+    CreatorCampaignInput,
+    CreatorEconomicsAuditInput,
+    CreatorEconomicsAuditOutput,
+    CreatorUnitEconomicsRow,
+    CreatorVerdict,
+    evaluate_creator_unit_economics,
+)
 from .engine import (
     DEFAULT_CM3_FLOOR_PCT,
     AutoDiscountRule,
@@ -28,7 +37,13 @@ __all__ = [
     "AutoDiscountRule",
     "CmWaterfallInput",
     "CmWaterfallResult",
+    "CommissionTierSpec",
     "CouponRule",
+    "CreatorCampaignInput",
+    "CreatorEconomicsAuditInput",
+    "CreatorEconomicsAuditOutput",
+    "CreatorUnitEconomicsRow",
+    "CreatorVerdict",
     "DiscrepancyOrderItem",
     "FinanceOpsOperator",
     "FreeGiftRule",
@@ -42,6 +57,7 @@ __all__ = [
     "PromoStackingResult",
     "WaterfallRow",
     "compute_cm_waterfall",
+    "evaluate_creator_unit_economics",
     "reconcile_dual_payments",
     "simulate_promo_stacking",
 ]

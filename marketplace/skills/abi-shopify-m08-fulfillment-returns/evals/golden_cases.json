@@ -36,6 +36,84 @@
         "tenant_id": "tnt_acme_demo"
       },
       "tool_name": "m08_inspect_fulfillment_and_returns"
+    },
+    {
+      "case_id": "m08-w10-pass-04",
+      "description": "Valid multi-carton BOM and address audit",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_verify_bom_and_addresses"
+    },
+    {
+      "case_id": "m08-w10-iso-05",
+      "description": "Cross-brand BOM/address context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_verify_bom_and_addresses"
+    },
+    {
+      "case_id": "m08-w10-pass-06",
+      "description": "Valid PO replenishment proposal",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "po_qty": 200,
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_propose_po_replenish"
+    },
+    {
+      "case_id": "m08-w10-schema-07",
+      "description": "Zero po_qty rejected by schema",
+      "expected_error_code": "SCHEMA_VALIDATION_ERROR",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "po_qty": 0,
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_propose_po_replenish"
+    },
+    {
+      "case_id": "m08-w10-pass-08",
+      "description": "Valid address-fix proposal",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "order_id": "#ACME-1001",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_propose_address_fix"
+    },
+    {
+      "case_id": "m08-w10-iso-09",
+      "description": "Cross-brand address-fix context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "order_id": "#ACME-1001",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m08_propose_address_fix"
     }
   ],
   "module_id": "m08",

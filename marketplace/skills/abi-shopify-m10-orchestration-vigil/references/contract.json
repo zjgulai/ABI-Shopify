@@ -4,7 +4,8 @@
     "orchestrator.RoutineOrchestrator",
     "orchestrator.FreshnessTracker",
     "orchestrator.DelayReverifyEngine",
-    "connectors.lark_waitpoint.build_waitpoint_approval_card"
+    "connectors.lark_waitpoint.build_waitpoint_approval_card",
+    "connectors.csv_cold_start.run_csv_cold_start_diagnosis"
   ],
   "compliance_redlines": {
     "hold_conditions": [
@@ -365,6 +366,143 @@
       "summary_en": "Dry-run a routine and enqueue 4-gate approval proposal",
       "summary_zh": "离线预演指定巡检任务并写入四门禁审批提案",
       "tool_name": "m10_propose_routine_dry_run"
+    },
+    {
+      "handler_name": "handle_m10_run_csv_cold_start",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "ads_csv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ads Csv"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "neutral_mode": {
+            "default": false,
+            "title": "Neutral Mode",
+            "type": "boolean"
+          },
+          "orders_csv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Orders Csv"
+          },
+          "products_csv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Products Csv"
+          },
+          "reviews_csv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reviews Csv"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "use_sample": {
+            "default": false,
+            "title": "Use Sample",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M10CsvColdStartInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m10",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Run Day-1 zero-token offline CSV cold-start diagnostic report",
+      "summary_zh": "运行零凭据离线表格冷启动体检与多算子诊断",
+      "tool_name": "m10_run_csv_cold_start"
     }
   ],
   "module_id": "m10",

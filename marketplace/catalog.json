@@ -16,8 +16,8 @@
     "92-组织与SOP": "m92"
   },
   "module_count": 14,
-  "propose_tool_count": 13,
-  "read_tool_count": 18,
+  "propose_tool_count": 16,
+  "read_tool_count": 26,
   "schema_version": "2.0.0",
   "skills": [
     {
@@ -55,9 +55,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2022,
+      "char_count": 2208,
       "contract_path": "marketplace/skills/abi-shopify-m01-product-pricing/references/contract.json",
-      "estimated_tokens": 1475,
+      "estimated_tokens": 1562,
       "evals_path": "marketplace/skills/abi-shopify-m01-product-pricing/evals/golden_cases.json",
       "kb_node": "01-选品与市场调研",
       "mcp_tools": [
@@ -68,6 +68,10 @@
         {
           "mode": "PROPOSE",
           "tool_name": "m01_propose_pricing_strategy"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m01_compute_landed_cost_and_po"
         }
       ],
       "module_id": "m01",
@@ -77,9 +81,9 @@
         "WK-06"
       ],
       "sha256": {
-        "contract_json": "860111657afc0e3e565d382cdf71ea51d297fd492b3f5b7b2347bd2dad876d0f",
-        "golden_cases_json": "c0a111e338aaeff831dcc2b33f268860b8fedbd9520122b9c7c33a6d6b3e03ef",
-        "skill_md": "703bf9be1419b7d7d16838c7375eb556d8c1c24a00ef092455ad2141ba59381e",
+        "contract_json": "3f4137192cd0bcccbe8a824bd0cc81f53e308eb46ba8f26ebb67a23a2e23cecf",
+        "golden_cases_json": "3503467de8d363ce7ac5873e38893c90a5c88a6d93cf8e5c228abd1baee9c372",
+        "skill_md": "7b532a351ec299020c5e23dafe17b5a516a4f10b592ec8ebc0c4437228711e67",
         "validate_input_py": "a7c2f178cdb4aff468101c0a8cdb78135db80721afbae92bd8c99702148419ec"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m01-product-pricing",
@@ -202,9 +206,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2070,
+      "char_count": 2373,
       "contract_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/references/contract.json",
-      "estimated_tokens": 1504,
+      "estimated_tokens": 1650,
       "evals_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/evals/golden_cases.json",
       "kb_node": "05-营销与引流",
       "mcp_tools": [
@@ -215,6 +219,14 @@
         {
           "mode": "PROPOSE",
           "tool_name": "propose_ad_action"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m05_detect_leaked_discounts"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m05_propose_disable_leaked_code"
         }
       ],
       "module_id": "m05",
@@ -227,9 +239,9 @@
         "DL-06"
       ],
       "sha256": {
-        "contract_json": "c80c51327abe58e57c2735ecb643aa8eaa33fb390f322bbdb95ce176b36213a7",
-        "golden_cases_json": "e29d18ed2b44aa2a4018866e11f3a63c1774f45f01bf470e8f2cac9ad97e6216",
-        "skill_md": "139587c20dd9387cae7d2f41ae8951ec0b209a40b1225183a2b57605f91b9acb",
+        "contract_json": "6d556292aef4bcbb4c9bad7ad291af74ea91a2e503d4f9a8a080a36563c353b3",
+        "golden_cases_json": "7f8838b0923b50ac10114a66406fd77cc46f031f1123687fc81bab7694576ed7",
+        "skill_md": "ec0b64529f80ae7902380f60f052e5589b5ebb86cb338c136f1464fbf43879b6",
         "validate_input_py": "823f1c053333c05790db499e30635ed11a7b44a8512c382967f8af2ba1f0c817"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss",
@@ -240,9 +252,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2316,
+      "char_count": 2666,
       "contract_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/references/contract.json",
-      "estimated_tokens": 1593,
+      "estimated_tokens": 1757,
       "evals_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/evals/golden_cases.json",
       "kb_node": "06-转化优化CRO",
       "mcp_tools": [
@@ -257,6 +269,14 @@
         {
           "mode": "PROPOSE",
           "tool_name": "propose_voc_rewrite"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m06_evaluate_ab_experiment"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m06_generate_aeo_product_entity"
         }
       ],
       "module_id": "m06",
@@ -267,9 +287,9 @@
         "MQ-02"
       ],
       "sha256": {
-        "contract_json": "3feb96e2940ec2de2bc2b01d4d107c7d802b52d5ba9cd1b46f79628eefef98a5",
-        "golden_cases_json": "1f7006b80cc94e8e51b9fceb9d0c17ecf9c2ffff02b31cf65fd316fc6b75ecbf",
-        "skill_md": "293c2d59851291385c07d86b4d288f0c18433fc0e53af488f71a8229a3297437",
+        "contract_json": "623a82d3d85ce08be865b5e96d518c929fd0e74f6804d80278bfd5aa2d599b1e",
+        "golden_cases_json": "5caedf4d1ee27748b16e4f92469975dc920f024ceec4e42fe06496f2fcf6144d",
+        "skill_md": "0095f8d49453ffdbc65664ca18e378f8929e3fc19bdd8265a55c7242d40be73c",
         "validate_input_py": "4ea79459c1cf14d6e69cc4d37c518c3ffb90adab53e92ae5fb5068cedd501f7c"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m06-cro-aeo-geo",
@@ -280,9 +300,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2249,
+      "char_count": 2430,
       "contract_path": "marketplace/skills/abi-shopify-m07-finance-attribution/references/contract.json",
-      "estimated_tokens": 1549,
+      "estimated_tokens": 1637,
       "evals_path": "marketplace/skills/abi-shopify-m07-finance-attribution/evals/golden_cases.json",
       "kb_node": "07-数据与归因",
       "mcp_tools": [
@@ -293,6 +313,10 @@
         {
           "mode": "PROPOSE",
           "tool_name": "m07_propose_promo_guardrail_patch"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m07_evaluate_creator_economics"
         }
       ],
       "module_id": "m07",
@@ -304,9 +328,9 @@
         "DL-08"
       ],
       "sha256": {
-        "contract_json": "6aaaa329d193bcede1d460043ca1a03d773e79a96ffcd4f7d2b32711242627f7",
-        "golden_cases_json": "5c8f94405a66dd72ce4ca6ce84ac9fbd04fa832fe23ec4a19318c7d365678e9c",
-        "skill_md": "bd87c394f595f018c320c448fcabbe4248a8c637950e22123bea537958ed2b02",
+        "contract_json": "c5d0988aa3f4c1bc632552bad4d0a3f5d6c1387a1fcdba01fba9523b7b680bd8",
+        "golden_cases_json": "42a39edc633131eb35bb6d8bdf62ff6042b7909c957160b2c78e01fc198bd386",
+        "skill_md": "f3d68112b5c953ec498d696c618b3bb9451f9db2ba0c1fd7f47be1a831a25233",
         "validate_input_py": "3e99ade2f2b8c7910ba03883cccd37784aa154a4d729942cd17164df473c4226"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m07-finance-attribution",
@@ -317,9 +341,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2264,
+      "char_count": 2717,
       "contract_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/references/contract.json",
-      "estimated_tokens": 1570,
+      "estimated_tokens": 1786,
       "evals_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/evals/golden_cases.json",
       "kb_node": "08-订单履约与供应链",
       "mcp_tools": [
@@ -330,6 +354,18 @@
         {
           "mode": "PROPOSE",
           "tool_name": "m08_propose_clearance_or_return_route"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m08_verify_bom_and_addresses"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m08_propose_po_replenish"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m08_propose_address_fix"
         }
       ],
       "module_id": "m08",
@@ -342,9 +378,9 @@
         "MQ-01"
       ],
       "sha256": {
-        "contract_json": "12fdca906ca9c28b8755da300648dd3848c8677fdd16a88f3d50f105d9d43082",
-        "golden_cases_json": "a760ba7ccefbb1d89052adb603f2e8bda934bb7bae900ebf9a77d9c87832ea8c",
-        "skill_md": "8087980a32f2510e8d617c41547d3ae005d25a2513b4c00af4120e2bb006c0aa",
+        "contract_json": "0bde6a42baf182da32ed17b2f61bb16a07e19a3f13bf41395a3744234d5d869b",
+        "golden_cases_json": "5c2e7571a79b4b3cf3356cffdb039b182f64fc40b1019601edd9f6a6aa9d38a9",
+        "skill_md": "d0ef9c92b73e8733f90420cc32ba3fd8281221ac0f2f97a27858dcb18eb7521d",
         "validate_input_py": "54692decdc1a15b5af0cfcf113aef154221c8554af58a04bc9b8bf49503c79c9"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m08-fulfillment-returns",
@@ -355,9 +391,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2059,
+      "char_count": 2254,
       "contract_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/references/contract.json",
-      "estimated_tokens": 1522,
+      "estimated_tokens": 1608,
       "evals_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/evals/golden_cases.json",
       "kb_node": "09-客户与会员运营",
       "mcp_tools": [
@@ -368,6 +404,10 @@
         {
           "mode": "PROPOSE",
           "tool_name": "m09_propose_retention_recall"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m09_build_chargeback_defense_pack"
         }
       ],
       "module_id": "m09",
@@ -378,9 +418,9 @@
         "WK-07"
       ],
       "sha256": {
-        "contract_json": "b4b7fde2fc46f6145473e6af5285cf0ff53c0049c4cd6849738b2a9a702e6e0f",
-        "golden_cases_json": "d0460820bd490b09c243ab74be09a1fac1ce46eac7cd860cbdaf3f53d5532e34",
-        "skill_md": "bd667f52a161d180bc53f2f7f7fbe3e346b7449ead46f02986a883c47e46bfc9",
+        "contract_json": "95130d74ae77aedca579f12dec3da4c802b51d9b0040df09baf51b3d60e9126b",
+        "golden_cases_json": "06254ab34ba4d6c5bf1cab5da636a227553a2f04b1e1de72814b96a0a75c7788",
+        "skill_md": "ef80fedc44227d20d8305159a456c8449cf74dddfa8f496ba79969b9e2552b04",
         "validate_input_py": "bbf2c8e5b0aef9d340f0e60c5644193b1f0725b12228b438be552d68555f9e4b"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m09-retention-lifecycle",
@@ -391,9 +431,9 @@
     },
     {
       "autonomy_default": "L2",
-      "char_count": 2250,
+      "char_count": 2415,
       "contract_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/references/contract.json",
-      "estimated_tokens": 1591,
+      "estimated_tokens": 1671,
       "evals_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/evals/golden_cases.json",
       "kb_node": "10-自动化编排",
       "mcp_tools": [
@@ -408,6 +448,10 @@
         {
           "mode": "PROPOSE",
           "tool_name": "m10_propose_routine_dry_run"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m10_run_csv_cold_start"
         }
       ],
       "module_id": "m10",
@@ -417,9 +461,9 @@
         "DL-09"
       ],
       "sha256": {
-        "contract_json": "37c1b2365a3369a9b9ef125e18be45fa2f606192a96ce82ee8b7d28ae41876de",
-        "golden_cases_json": "35735f5b0a3c91898c062e8994389fb4cedc7f0c8311d7889a2f40c05abe9cba",
-        "skill_md": "3561784da79baba722daf3301ba7eca1a21f90e0db42a4493580dbcf3ba31abb",
+        "contract_json": "97bfc097a10b94f76d94448c16432e829f12f71e211908fd5d7c568484870f62",
+        "golden_cases_json": "fa26b01cad895f1b2165d5d0824463f3d9a1b74e6e4ce980da13a3ea40b43a44",
+        "skill_md": "f455da7e0c1abcca7b8e6abda3af9a7916bfc55c248c0fb6aab21d7c64bb395a",
         "validate_input_py": "a8a23ead954d392b8901c27f7218707283e65679555d1485756e742bc56c4231"
       },
       "skill_dir": "marketplace/skills/abi-shopify-m10-orchestration-vigil",
@@ -533,5 +577,5 @@
   "token_budget_max": 4500,
   "token_estimator": "ceil(cjk_chars * 1.6 + other_chars / 3.5)",
   "total_routines": 24,
-  "total_tools": 31
+  "total_tools": 42
 }

@@ -24,6 +24,7 @@ from .contracts import (
     ModuleSpec, ModuleToolOutput, ProposalToolOutput, build_tool_spec,
     enqueue_module_proposal, evaluate_rem_evidence_gate, make_golden_cases,
 )
+from .specs_wave10 import attach_wave10_extensions
 
 _DEFAULT_SAFE_GQL = "query { shop { name currencyCode } }"
 
@@ -387,7 +388,7 @@ def handle_m92_query_rag_kg_rework(ctx: Any, args: Mapping[str, Any], rt: Module
 def build_back_module_specs() -> tuple[ModuleSpec, ...]:
     _t, _g, _r = build_tool_spec, make_golden_cases, ComplianceRedlines
     _miss_ctx = {"tenant_id": "tnt_acme_demo", "brand_id": "acme-neutral-demo"}
-    return (
+    return attach_wave10_extensions((
         ModuleSpec(
             module_id="m07", slug="finance-attribution", kb_node="07-数据与归因", name_zh="财务利润与湖仓归因", name_en="Finance Waterfall & Attribution",
             summary="品牌动态 CM1-CM3 瀑布流、促销叠券零元防穿透、双支付通道对账与 180 天订单湖仓去重。", autonomy_default=AutonomyLevel.L2,
@@ -473,7 +474,7 @@ def build_back_module_specs() -> tuple[ModuleSpec, ...]:
             compliance_redlines=_r(hold_conditions=("14 天返工率样本不足时必须如实返回 None 与 blockers，严禁编造指标或污染 T0 只读 Agent",), native_locale_requirements=("知识检索结果须保留一手出处路径，严禁拼接未核实外部结论",), privilege_boundaries=("本模块严格 L0 READ-only，不产生任何外部或内部状态写入",)),
             golden_eval_cases=_g("m92", "m92_query_rag_kg_and_rework_rate", {**NEUTRAL_CTX, "top_k": 3}, "m92_query_rag_kg_and_rework_rate", _miss_ctx, "m92_query_rag_kg_and_rework_rate", {**MIXED_CTX, "top_k": 3}, "CONTEXT_ISOLATION_VIOLATION", "Cross-brand knowledge query context rejected"),
         ),
-    )
+    ))
 
 
 __all__ = ["build_back_module_specs"]

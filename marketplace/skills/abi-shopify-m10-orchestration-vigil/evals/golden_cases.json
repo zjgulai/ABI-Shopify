@@ -36,6 +36,32 @@
         "tenant_id": "tnt_acme_demo"
       },
       "tool_name": "m10_inspect_routines_and_freshness"
+    },
+    {
+      "case_id": "m10-w10-pass-04",
+      "description": "Valid Day-1 CSV cold-start sample diagnosis",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo",
+        "use_sample": true
+      },
+      "tool_name": "m10_run_csv_cold_start"
+    },
+    {
+      "case_id": "m10-w10-iso-05",
+      "description": "Cross-brand CSV cold-start context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo",
+        "use_sample": true
+      },
+      "tool_name": "m10_run_csv_cold_start"
     }
   ],
   "module_id": "m10",

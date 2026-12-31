@@ -12,6 +12,8 @@ required_context:
 mcp_tools:
   - m05_evaluate_ad_and_funnel_health
   - propose_ad_action
+  - m05_detect_leaked_discounts
+  - m05_propose_disable_leaked_code
 ---
 
 # abi-shopify-m05-growth-ad-stop-loss — 广告止损与漏斗诊断（Growth Ad Stop-Loss & Funnel）
@@ -20,11 +22,13 @@ mcp_tools:
 
 - **节点定位**：`m05` 对应知识库节点 `05-营销与引流`，默认自治等级 `L2`。
 - **业务职责**：按品牌动态 CM3 底线与库存可售天数输出广告 P0/P1/P2 分级，并定位 5 步漏斗主因。
-- **绑定能力**：`growth_inv_ops.evaluate_ad_campaigns`、`growth_inv_ops.localize_conversion_drop`。
+- **绑定能力**：`growth_inv_ops.evaluate_ad_campaigns`、`growth_inv_ops.localize_conversion_drop`、`growth_inv_ops.detect_leaked_discount_codes`。
 - **关联例行巡检**：`RT-03`、`DL-02`、`DL-03`、`DL-06`。
 - **受控工具清单**：
 - `m05_evaluate_ad_and_funnel_health`（`READ`）：按品牌净利底线评估广告 P0/P1/P2 与 5 步漏斗
 - `propose_ad_action`（`PROPOSE`）：提交广告暂停/降额/放量审批提案（兼容 Wave 5）
+- `m05_detect_leaked_discounts`（`READ`）：检测私密折扣码外泄、高频抓取与利润失血额
+- `m05_propose_disable_leaked_code`（`PROPOSE`）：起草泄露折扣码停用四门禁审批提案
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -35,8 +39,8 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool m05_evaluate_ad_and_funnel_health`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `m05_evaluate_ad_and_funnel_health` 获取确定性诊断、账本指标或合规基线。
-3. **受控提案（PROPOSE）**：`propose_ad_action`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
+2. **只读取证（READ）**：调用 `m05_evaluate_ad_and_funnel_health`、`m05_detect_leaked_discounts` 获取确定性诊断、账本指标或合规基线。
+3. **受控提案（PROPOSE）**：`propose_ad_action`、`m05_propose_disable_leaked_code`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线
 

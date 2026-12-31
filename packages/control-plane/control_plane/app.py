@@ -10,6 +10,8 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .catalog_growth_service import CatalogGrowthService
+from .commercial_blindspots_service import CommercialBlindspotsService
+from .commercial_routes import register_commercial_routes
 from .context import require_tenant_store_context
 from .lifecycle_service import LifecycleService
 from .middleware import TenantStoreContextMiddleware
@@ -180,10 +182,12 @@ def create_app(
     database_url: str | None = None,
     catalog_growth_service: CatalogGrowthService | None = None,
     lifecycle_service: LifecycleService | None = None,
+    commercial_service: CommercialBlindspotsService | None = None,
 ) -> FastAPI:
     repo = repository or create_repository(database_url or os.getenv("DATABASE_URL"))
     cg_service = catalog_growth_service or CatalogGrowthService()
     lc_service = lifecycle_service or LifecycleService()
+    cm_service = commercial_service or CommercialBlindspotsService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
         version="2.0.0-alpha.4",
@@ -191,7 +195,9 @@ def create_app(
     application.state.repository = repo
     application.state.catalog_growth_service = cg_service
     application.state.lifecycle_service = lc_service
+    application.state.commercial_blindspots_service = cm_service
     application.add_middleware(TenantStoreContextMiddleware)
+    register_commercial_routes(application, repo=repo, service=cm_service)
 
     def _run_repo(fn: Any) -> Any:
         try:

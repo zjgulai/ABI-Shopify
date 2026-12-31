@@ -12,6 +12,9 @@ required_context:
 mcp_tools:
   - m08_inspect_fulfillment_and_returns
   - m08_propose_clearance_or_return_route
+  - m08_verify_bom_and_addresses
+  - m08_propose_po_replenish
+  - m08_propose_address_fix
 ---
 
 # abi-shopify-m08-fulfillment-returns — 履约风控与退货闭环（Fulfillment, SLA & Returns）
@@ -20,11 +23,14 @@ mcp_tools:
 
 - **节点定位**：`m08` 对应知识库节点 `08-订单履约与供应链`，默认自治等级 `L2`。
 - **业务职责**：欺诈大单评分、3PL 48h 揽收超时预警、超 90 天保本清仓与退货三分派单。
-- **绑定能力**：`fulfillment_returns_ops.score_order_fraud_risk`、`fulfillment_returns_ops.detect_3pl_sla_breaches`、`fulfillment_returns_ops.compute_clearance_pricing`、`fulfillment_returns_ops.classify_returns_three_way`。
+- **绑定能力**：`fulfillment_returns_ops.score_order_fraud_risk`、`fulfillment_returns_ops.detect_3pl_sla_breaches`、`fulfillment_returns_ops.compute_clearance_pricing`、`fulfillment_returns_ops.classify_returns_three_way`、`fulfillment_returns_ops.verify_multi_carton_bom`、`fulfillment_returns_ops.audit_unfulfilled_addresses`。
 - **关联例行巡检**：`RT-02`、`DL-04`、`WK-04`、`MQ-01`。
 - **受控工具清单**：
 - `m08_inspect_fulfillment_and_returns`（`READ`）：扫描欺诈订单、3PL 48h 履约超时、库龄清仓与退货三分归因
 - `m08_propose_clearance_or_return_route`（`PROPOSE`）：生成超 90 天保本清仓或退货三分派单提案
+- `m08_verify_bom_and_addresses`（`READ`）：核验多箱套装齐套与发货前异常收货地址
+- `m08_propose_po_replenish`（`PROPOSE`）：起草起订量补货采购四门禁审批提案
+- `m08_propose_address_fix`（`PROPOSE`）：起草发货前地址纠错挂起四门禁审批提案
 
 ## 2. 必填上下文与缺数据先 HOLD 禁编造铁律
 
@@ -35,8 +41,8 @@ mcp_tools:
 ## 3. 标准受控工作流
 
 1. **离线入参预检**：先执行 `python3 scripts/validate_input.py --input payload.json --tool m08_inspect_fulfillment_and_returns`，返回 `status=PASS` 后方可调用 MCP。
-2. **只读取证（READ）**：调用 `m08_inspect_fulfillment_and_returns` 获取确定性诊断、账本指标或合规基线。
-3. **受控提案（PROPOSE）**：`m08_propose_clearance_or_return_route`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
+2. **只读取证（READ）**：调用 `m08_inspect_fulfillment_and_returns`、`m08_verify_bom_and_addresses` 获取确定性诊断、账本指标或合规基线。
+3. **受控提案（PROPOSE）**：`m08_propose_clearance_or_return_route`、`m08_propose_po_replenish`、`m08_propose_address_fix`；所有写操作仅生成 4 门禁审批提案并进入人工复核与 WAL 可回滚链路，严禁 `DIRECT_WRITE`。
 
 ## 4. R > E > M 证据分级与合规红线
 

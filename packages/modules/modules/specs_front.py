@@ -33,6 +33,7 @@ from .contracts import (
     ModuleExecutionRuntime, ModuleSpec, ModuleToolOutput, ProposalToolOutput,
     SecurityPolicyError, build_tool_spec, enqueue_module_proposal, make_golden_cases,
 )
+from .specs_wave10 import attach_wave10_extensions
 
 _DEFAULT_LIQUID = '{% assign p_title = product.title | escape %}<section class="pdp"><h1>{{ p_title }}</h1></section>'
 
@@ -442,7 +443,7 @@ def handle_m06_propose_voc_rewrite(ctx: Any, args: Mapping[str, Any], rt: Module
 def build_front_module_specs() -> tuple[ModuleSpec, ...]:
     _t, _g, _r = build_tool_spec, make_golden_cases, ComplianceRedlines
     _miss_ctx = {"tenant_id": "tnt_acme_demo", "brand_id": "acme-neutral-demo"}
-    return (
+    return attach_wave10_extensions((
         ModuleSpec(
             module_id="m00", slug="strategy-onboarding", kb_node="00-战略与定位", name_zh="战略定位与冷启动", name_en="Strategy & Onboarding",
             summary="三问冷启动画像与行业包/品牌包动态配置加载，确定性推荐巡检与自治上限。", autonomy_default=AutonomyLevel.L1,
@@ -529,7 +530,7 @@ def build_front_module_specs() -> tuple[ModuleSpec, ...]:
             compliance_redlines=_r(hold_conditions=("硬件/物流缺陷聚类必须隔离不予改稿；缺少真实差评或 E2E 报错时必须 HOLD",), native_locale_requirements=("详情页改稿与结构化问答须采用目标市场原生表达，零医疗夸大宣称",), privilege_boundaries=("详情页改稿仅限 PROPOSE 并绑定上线后 7 天复查，禁止直接覆写线上 PDP",)),
             golden_eval_cases=_g("m06", "m06_audit_cro_geo_and_webmcp", {**NEUTRAL_CTX, "run_checkout_e2e": False}, "propose_voc_rewrite", {**NEUTRAL_CTX}, "propose_voc_rewrite", {**NEUTRAL_CTX, "cluster_id": "VOC-STD-01", "custom_after_copy": "Guaranteed to cure chronic illness fast"}, "COMPLIANCE_REDLINE_VIOLATION", "Forbidden medical claim in VOC rewrite rejected"),
         ),
-    )
+    ))
 
 
 __all__ = ["build_front_module_specs"]

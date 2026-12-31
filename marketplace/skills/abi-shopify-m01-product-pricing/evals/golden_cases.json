@@ -40,6 +40,32 @@
         "tenant_id": "tnt_acme_demo"
       },
       "tool_name": "m01_propose_pricing_strategy"
+    },
+    {
+      "case_id": "m01-w10-pass-04",
+      "description": "Valid brand-neutral landed cost and PO check",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "currency": "USD",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m01_compute_landed_cost_and_po"
+    },
+    {
+      "case_id": "m01-w10-iso-05",
+      "description": "Cross-brand landed cost context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "currency": "USD",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m01_compute_landed_cost_and_po"
     }
   ],
   "module_id": "m01",

@@ -36,6 +36,32 @@
         "tenant_id": "tnt_acme_demo"
       },
       "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+    },
+    {
+      "case_id": "m07-w10-pass-04",
+      "description": "Valid brand-neutral creator unit economics audit",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "currency": "USD",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m07_evaluate_creator_economics"
+    },
+    {
+      "case_id": "m07-w10-iso-05",
+      "description": "Cross-brand creator economics context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "currency": "USD",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m07_evaluate_creator_economics"
     }
   ],
   "module_id": "m07",
