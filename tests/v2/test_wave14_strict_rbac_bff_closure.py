@@ -63,7 +63,7 @@ class TestWave14StrictRbacFineGrainedMatrix(unittest.TestCase):
     def test_viewer_and_no_header_stateless_posts_allowed_writes_blocked(self) -> None:
         with mock.patch.dict(os.environ, {"ENFORCE_STRICT_RBAC": "true"}):
             app = create_app(repository=InMemoryControlPlaneRepository())
-            self.assertEqual(app.version, "2.0.0-rc2")
+            self.assertEqual(app.version, "2.0.0-rc3")
 
             for path in (
                 "/api/v2/launchpad/csv-diagnose",
@@ -203,13 +203,65 @@ class TestWave14StrictRbacFineGrainedMatrix(unittest.TestCase):
             ))
             self.assertEqual(r_adm_ok.status_code, 200, r_adm_ok.text)
 
+    def test_ad_action_frontend_alias_strict_rbac_lifecycle_and_fail_closed_422(self) -> None:
+        with mock.patch.dict(os.environ, {"ENFORCE_STRICT_RBAC": "true"}):
+            app = create_app(repository=InMemoryControlPlaneRepository())
+            op_lin = {**MOMCOZY_HDRS, "x-operator-role": "OPERATOR", "x-operator-id": "op_lin"}
+            appr_zhou = {**MOMCOZY_HDRS, "x-operator-role": "APPROVER", "x-operator-id": "appr_zhou"}
+
+            # Standard frontend payload {ad_group_id, action: "pause", actor_id} -> 200/201 -> queue -> approve -> rollback
+            r_ad = asyncio.run(_asgi_req(
+                app, "POST", "/api/v2/growth/proposals/ad-action", headers=op_lin,
+                json_body={"ad_group_id": "CMP-META-089", "action": "pause", "actor_id": "op_lin"},
+            ))
+            self.assertIn(r_ad.status_code, (200, 201), r_ad.text)
+            ad_body = r_ad.json()
+            self.assertEqual((ad_body["campaign_id"], ad_body["action_code"]), ("CMP-META-089", "PAUSE"))
+            ad_pid = ad_body["proposal_id"]
+
+            r_q = asyncio.run(_asgi_req(app, "GET", f"/api/v2/proposals/{ad_pid}", headers=MOMCOZY_HDRS))
+            self.assertEqual((r_q.status_code, r_q.json()["status"]), (200, "WAITING_APPROVAL"))
+
+            r_app = asyncio.run(_asgi_req(
+                app, "POST", f"/api/v2/proposals/{ad_pid}/approve", headers=appr_zhou,
+                json_body={"idempotency_key": "rc3-ad-app", "actor_id": "appr_zhou"},
+            ))
+            self.assertEqual(r_app.status_code, 200, r_app.text)
+            mut_id = r_app.json()["mutation"]["mutation_id"]
+
+            r_rb = asyncio.run(_asgi_req(
+                app, "POST", f"/api/v2/ledger/{mut_id}/rollback", headers=appr_zhou,
+                json_body={"idempotency_key": "rc3-ad-rb", "actor_id": "appr_zhou", "reason": "rc3"},
+            ))
+            self.assertEqual((r_rb.status_code, r_rb.json()["hash_verified"]), (200, True))
+
+            # Verify reduce/scale aliases and Fail-Closed 422 on missing id, invalid action, extra field, or conflict
+            r_red = asyncio.run(_asgi_req(
+                app, "POST", "/api/v2/growth/proposals/ad-action", headers=op_lin,
+                json_body={"ad_group_id": "CMP-GOOGLE-S12P", "action": "reduce"},
+            ))
+            self.assertEqual((r_red.status_code, r_red.json()["action_code"]), (200, "CUT_30"))
+
+            for bad_payload in (
+                {"action": "pause"},
+                {"campaign_id": "   ", "action": "pause"},
+                {"ad_group_id": "CMP-META-089", "action": "delete_all"},
+                {"ad_group_id": "CMP-META-089", "action": "pause", "rogue_field": 1},
+                {"campaign_id": "CMP-META-089", "ad_group_id": "CMP-TIKTOK-M9", "action": "pause"},
+                {"ad_group_id": "CMP-META-089", "action": "pause", "action_override": "SCALE_UP"},
+            ):
+                r_bad = asyncio.run(_asgi_req(
+                    app, "POST", "/api/v2/growth/proposals/ad-action", headers=op_lin, json_body=bad_payload,
+                ))
+                self.assertEqual(r_bad.status_code, 422, f"Expected 422 for {bad_payload}, got {r_bad.status_code}")
+
 
 class TestWave14BffSessionContractAndHygiene(unittest.TestCase):
-    """Verify rc2 version, BFF operator session contract, zero UI jargon, line limits, and AST purity."""
+    """Verify rc3 version, BFF operator session contract, zero UI jargon, line limits, and AST purity."""
 
-    def test_rc2_version_and_bff_operator_session_contract(self) -> None:
+    def test_rc3_version_and_bff_operator_session_contract(self) -> None:
         app_py = (REPO_ROOT / "packages/control-plane/control_plane/app.py").read_text(encoding="utf-8")
-        self.assertIn('version="2.0.0-rc2"', app_py)
+        self.assertIn('version="2.0.0-rc3"', app_py)
 
         session_ts = REPO_ROOT / "apps/workbench/src/server/operatorSession.ts"
         route_ts = REPO_ROOT / "apps/workbench/src/app/api/v2/session/operator/route.ts"

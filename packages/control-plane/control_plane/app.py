@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .catalog_growth_service import CatalogGrowthService
 from .commercial_blindspots_service import CommercialBlindspotsService
@@ -67,12 +67,40 @@ class DraftProposalRequest(BaseModel):
     inventory_quantity: int | None = Field(default=None, ge=0)
 
 
+_AD_ACTION_ALIAS_MAP: dict[str, Literal["PAUSE", "CUT_30", "SCALE_UP"]] = {
+    "pause": "PAUSE",
+    "PAUSE": "PAUSE",
+    "reduce": "CUT_30",
+    "CUT_30": "CUT_30",
+    "scale": "SCALE_UP",
+    "SCALE_UP": "SCALE_UP",
+}
+
+
 class AdActionProposalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    campaign_id: str = Field(min_length=1)
+    campaign_id: str | None = None
+    ad_group_id: str | None = None
     action_override: Literal["PAUSE", "CUT_30", "SCALE_UP"] | None = None
+    action: Literal["pause", "reduce", "scale", "PAUSE", "CUT_30", "SCALE_UP"] | None = None
     reason: str = Field(default="")
+    actor_id: str | None = None
+
+    @model_validator(mode="after")
+    def _normalize_aliases(self) -> AdActionProposalRequest:
+        resolved_id = (self.campaign_id or "").strip() or (self.ad_group_id or "").strip()
+        if not resolved_id:
+            raise ValueError("campaign_id or ad_group_id must be a non-empty string")
+        if self.campaign_id and self.ad_group_id and self.campaign_id != self.ad_group_id:
+            raise ValueError("campaign_id and ad_group_id conflict")
+        self.campaign_id = resolved_id
+        if self.action is not None:
+            mapped = _AD_ACTION_ALIAS_MAP[self.action]
+            if self.action_override is not None and self.action_override != mapped:
+                raise ValueError("action and action_override conflict")
+            self.action_override = mapped
+        return self
 
 
 class VocRewriteProposalRequest(BaseModel):
@@ -201,7 +229,7 @@ def create_app(
     in_service = intelligence_service or IntelligenceService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
-        version="2.0.0-rc2",
+        version="2.0.0-rc3",
     )
     application.state.repository = repo
     application.state.rbac_guard = rbac_guard
@@ -471,7 +499,7 @@ def create_app(
             lambda: cg_service.create_ad_action_proposal(
                 ctx,
                 repo,
-                campaign_id=payload.campaign_id,
+                campaign_id=payload.campaign_id or "",
                 action_override=payload.action_override,
                 reason=payload.reason,
             )

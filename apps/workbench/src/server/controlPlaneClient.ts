@@ -1,6 +1,7 @@
 import type {
   AdActionProposalRequest,
   AdActionProposalResponse,
+  AdGroupProfitRow,
   ApproveProposalRequest,
   ApproveProposalResponse,
   CatalogMergeRequest,
@@ -246,18 +247,91 @@ export async function fetchGrowthOverview(
   return getGrowthOverview(ctx);
 }
 
+const AD_ACTION_TO_CONTROL_PLANE: Record<
+  AdActionProposalRequest["action"],
+  "PAUSE" | "CUT_30" | "SCALE_UP"
+> = {
+  pause: "PAUSE",
+  reduce: "CUT_30",
+  scale: "SCALE_UP",
+};
+
 export async function submitAdActionProposal(
   body: AdActionProposalRequest,
   ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
 ): Promise<AdActionProposalResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    return proxyControlPlaneJson<AdActionProposalResponse>(
+    const upstreamPayload = {
+      campaign_id: body.ad_group_id,
+      action_override: AD_ACTION_TO_CONTROL_PLANE[body.action],
+      reason: "",
+    };
+    const rawResp = await proxyControlPlaneJson<Record<string, unknown>>(
       baseUrl,
       "/api/v2/growth/proposals/ad-action",
       ctx,
-      { method: "POST", body: JSON.stringify(body) },
+      { method: "POST", body: JSON.stringify(upstreamPayload) },
     );
+
+    const proposal = normalizeProposalRecord(rawResp.proposal ?? rawResp, ctx);
+    const proposalId =
+      (typeof rawResp.proposal_id === "string" && rawResp.proposal_id.trim()) ||
+      proposal.proposal_id;
+
+    const [freshGrowth, freshProposals] = await Promise.all([
+      rawResp.growth && typeof rawResp.growth === "object"
+        ? Promise.resolve(normalizeGrowthOverview(rawResp.growth, ctx))
+        : fetchGrowthOverview(ctx),
+      fetchProposals(ctx),
+    ]);
+
+    const pendingCount =
+      typeof rawResp.pending_count === "number"
+        ? rawResp.pending_count
+        : freshProposals.pending_count;
+    const pendingL2Count =
+      typeof rawResp.pending_l2_count === "number"
+        ? rawResp.pending_l2_count
+        : freshProposals.pending_l2_count;
+
+    const syncedAdGroups: AdGroupProfitRow[] = freshGrowth.ad_groups.map((row) =>
+      row.ad_group_id === body.ad_group_id
+        ? { ...row, pending_proposal_id: row.pending_proposal_id ?? proposalId }
+        : row,
+    );
+    const syncedGrowth: GrowthOverviewPayload = {
+      ...freshGrowth,
+      ad_groups: syncedAdGroups,
+      pending_count: pendingCount,
+      pending_l2_count: pendingL2Count,
+    };
+    const matchedGroup: AdGroupProfitRow =
+      syncedAdGroups.find((row) => row.ad_group_id === body.ad_group_id) ?? {
+        ad_group_id: body.ad_group_id,
+        name: proposal.plain_title ?? proposal.title,
+        channel: "广告渠道",
+        market: proposal.market,
+        spend_7d_usd: 0,
+        spend_7d_display: `${ctx.currency_symbol ?? "$"}0`,
+        real_roas: 0,
+        profit_verdict: "已送审",
+        verdict_tone: body.action === "scale" ? "PROFIT" : body.action === "reduce" ? "WATCH" : "LOSS",
+        recommended_action: body.action,
+        recommended_label:
+          typeof rawResp.action_label === "string" ? rawResp.action_label : "广告调整",
+        action_button_label: "已送审",
+        monthly_impact_usd: proposal.cm3_impact.estimated_revenue_impact_usd,
+        pending_proposal_id: proposalId,
+      };
+
+    return {
+      ad_group: matchedGroup,
+      proposal,
+      growth: syncedGrowth,
+      pending_count: pendingCount,
+      pending_l2_count: pendingL2Count,
+    };
   }
   return createAdActionProposal(body, ctx);
 }
