@@ -30,6 +30,12 @@ interface CockpitViewProps {
   metricsDictionary: MetricDictionaryItem[];
   initialPendingCount: number;
   initialUrgentStopCount: number;
+  initialLocalizationItems?: LocalizationCheckItem[];
+  initialEuComplianceRate?: number;
+  initialEuMissingCount?: number;
+  initialVatStatusLabel?: string;
+  initialCurrencyCode?: string;
+  initialCurrencySymbol?: string;
 }
 
 function priorityPillClass(label: string): string {
@@ -70,6 +76,12 @@ export function CockpitView({
   metricsDictionary,
   initialPendingCount,
   initialUrgentStopCount,
+  initialLocalizationItems = [],
+  initialEuComplianceRate,
+  initialEuMissingCount,
+  initialVatStatusLabel,
+  initialCurrencyCode,
+  initialCurrencySymbol,
 }: CockpitViewProps) {
   const { marketFilter, pendingCount, urgentStopCount, activeStoreId, storeHeaders, setPendingCounts } =
     useWorkbenchState();
@@ -85,10 +97,14 @@ export function CockpitView({
     remediatedCount: number;
     ledger: DenominatorLedgerSnapshot;
     priorityIssues: PriorityIssueRow[];
+    todayAlerts: TodayEventItem[];
+    competitors: CompetitorGeoItem[];
+    metricsDictionary: MetricDictionaryItem[];
     localizationItems: LocalizationCheckItem[];
     euComplianceRate?: number;
     euMissingCount?: number;
     vatStatusLabel?: string;
+    currencyCode?: string;
     currencySymbol?: string;
   }>({
     storeLabel,
@@ -99,7 +115,15 @@ export function CockpitView({
     remediatedCount,
     ledger,
     priorityIssues,
-    localizationItems: [],
+    todayAlerts,
+    competitors,
+    metricsDictionary,
+    localizationItems: initialLocalizationItems,
+    euComplianceRate: initialEuComplianceRate,
+    euMissingCount: initialEuMissingCount,
+    vatStatusLabel: initialVatStatusLabel,
+    currencyCode: initialCurrencyCode,
+    currencySymbol: initialCurrencySymbol,
   });
 
   useEffect(() => {
@@ -120,10 +144,14 @@ export function CockpitView({
           remediatedCount: overview.denominator_ledger.true_remediated_count,
           ledger: overview.denominator_ledger,
           priorityIssues: mappedIssues,
+          todayAlerts: overview.today_events ?? [],
+          competitors: overview.competitor_geo ?? [],
+          metricsDictionary: overview.tabs?.metrics_dictionary ?? [],
           localizationItems: overview.localization_items ?? [],
           euComplianceRate: overview.eu_compliance_rate_pct,
           euMissingCount: overview.eu_missing_count,
           vatStatusLabel: overview.vat_status_label,
+          currencyCode: overview.context.currency_code,
           currencySymbol: overview.context.currency_symbol,
         });
         setPendingCounts(
@@ -166,10 +194,19 @@ export function CockpitView({
   }, [marketFilter, liveState.localizationItems]);
 
   const visibleIssues = showAllIssues ? filteredIssues : filteredIssues.slice(0, 5);
-  const topThreeCompetitors = useMemo(() => competitors.slice(0, 3), [competitors]);
+  const topThreeCompetitors = useMemo(
+    () => liveState.competitors.slice(0, 3),
+    [liveState.competitors],
+  );
+  const selfCompetitor = useMemo(
+    () => liveState.competitors.find((item) => item.is_self) ?? liveState.competitors[0],
+    [liveState.competitors],
+  );
 
   const aboveFloor = liveState.netProfitPct >= liveState.netProfitFloorPct;
-  const isEuStore = activeStoreId === "str_momcozy_eu" && liveState.localizationItems.length > 0;
+  const isEuStore =
+    (liveState.currencyCode === "EUR" || liveState.currencySymbol === "€") &&
+    liveState.localizationItems.length > 0;
 
   return (
     <div className="space-y-5">
@@ -261,12 +298,12 @@ export function CockpitView({
         <article className="h-full rounded-card bg-cream-soft border border-hairline-cream p-5 grid grid-rows-[auto_1fr_auto] gap-2">
           <div className="text-xs font-medium text-on-cream-muted">广告后真实净利</div>
           <div className="font-mono text-3xl font-semibold text-primary tabular-nums tracking-tight self-center">
-            {liveState.netProfitPct.toFixed(1)}%
+            {`${liveState.netProfitPct.toFixed(1)}%`}
           </div>
           <div className="text-xs font-mono tabular-nums text-on-cream-muted">
             {aboveFloor
-              ? `高于 ${liveState.netProfitFloorPct.toFixed(0)}% 底线 · 正常`
-              : `低于 ${liveState.netProfitFloorPct.toFixed(0)}% 底线 · 需关注`}
+              ? `高于 ${liveState.netProfitFloorPct.toFixed(1)}% 底线 · 正常`
+              : `低于 ${liveState.netProfitFloorPct.toFixed(1)}% 底线 · 需关注`}
           </div>
         </article>
 
@@ -489,7 +526,7 @@ export function CockpitView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline-cream">
-                  {metricsDictionary.map((m) => (
+                  {liveState.metricsDictionary.map((m) => (
                     <tr key={m.code}>
                       <td className="py-2.5 pr-3 font-semibold text-on-cream whitespace-nowrap">
                         {m.plain_name ?? m.name}
@@ -533,7 +570,7 @@ export function CockpitView({
             <div className="border-t border-hairline-cream p-5 bg-cream-soft/30 overflow-x-auto workbench-scroll">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-display text-lg font-semibold text-on-cream">
-                  10 家母婴竞品搜索曝光对比
+                  {liveState.competitors.length} 家行业竞品搜索曝光对比
                 </h3>
                 <button
                   type="button"
@@ -554,7 +591,7 @@ export function CockpitView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline-cream">
-                  {competitors.map((item) => (
+                  {liveState.competitors.map((item) => (
                     <tr
                       key={item.brand}
                       className={
@@ -574,7 +611,7 @@ export function CockpitView({
                       <td className="py-2.5 pl-3 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
                         {item.is_self
                           ? "基准"
-                          : `${item.delta_vs_momcozy_pp > 0 ? "+" : ""}${item.delta_vs_momcozy_pp.toFixed(1)}%`}
+                          : `${item.delta_vs_self_pp > 0 ? "+" : ""}${item.delta_vs_self_pp.toFixed(1)}%`}
                       </td>
                     </tr>
                   ))}
@@ -589,7 +626,7 @@ export function CockpitView({
           <section className="rounded-lg bg-cream-soft border border-hairline-cream p-5 space-y-4">
             <h2 className="font-display text-lg font-semibold text-on-cream">今日自动提醒</h2>
             <ul className="space-y-3 list-none p-0 m-0">
-              {todayAlerts.slice(0, 3).map((evt) => (
+              {liveState.todayAlerts.slice(0, 3).map((evt) => (
                 <li
                   key={evt.event_id}
                   className="rounded-card bg-cream border border-hairline-cream p-3.5 space-y-1"
@@ -623,7 +660,7 @@ export function CockpitView({
                 核心竞品搜索曝光对比
               </h2>
               <span className="px-2.5 py-0.5 rounded-pill bg-store-green text-secondary-80 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
-                第2名
+                {selfCompetitor ? `第${selfCompetitor.rank}名` : "监控中"}
               </span>
             </div>
 
@@ -633,7 +670,7 @@ export function CockpitView({
                   100,
                   Math.round((item.geo_citation_share_pct / 45) * 100),
                 );
-                const label = item.is_self ? "Momcozy · 第2名" : item.brand;
+                const label = item.is_self ? `${item.brand} · 第${item.rank}名` : item.brand;
                 return (
                   <div key={item.brand} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs gap-2">
@@ -680,7 +717,7 @@ export function CockpitView({
                 欧洲多市场本地化体检表
               </h2>
               <p className="text-xs text-on-cream-muted mt-0.5">
-                自动核查欧盟 CE 资质、电源插头制式、VAT 含税价与多语种说明 · 合规率{" "}
+                自动核查欧盟安全资质、电源插头制式、VAT 含税价与多语种说明 · 合规率{" "}
                 <span className="font-mono tabular-nums font-semibold">
                   {liveState.euComplianceRate ?? 94.8}%
                 </span>

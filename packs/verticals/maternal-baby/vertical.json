@@ -1,0 +1,324 @@
+{
+  "vertical_id": "maternal-baby",
+  "display_name": "母婴育儿",
+  "short_label": "母婴",
+  "compliance_profile": {
+    "market_required_certs": {
+      "US": ["FDA", "CPC"],
+      "EU": ["CE"],
+      "UK": ["UKCA", "CE"],
+      "CA": ["CCPSA"]
+    },
+    "required_specs": ["material", "bpa_free"],
+    "forbidden_claim_terms": [
+      "cure mastitis",
+      "prevent sids",
+      "clinically proven to cure",
+      "fda approved treatment",
+      "100% painless cure",
+      "treat postpartum depression",
+      "治疗乳腺炎",
+      "预防婴儿猝死",
+      "临床治愈",
+      "100% 根治",
+      "医学级根治",
+      "彻底治愈堵奶",
+      "第一品牌",
+      "100% 无痛治愈"
+    ],
+    "neutral_compatibility_prefixes": [
+      "compatible with",
+      "fits",
+      "works with"
+    ],
+    "compliance_gate_label": "FDA/CPC/CE 资质与母婴宣称准入校验"
+  },
+  "lifecycle_templates": [
+    {
+      "template_id": "TPL-MAT-VALVE-30-60",
+      "cohort_code": "VALVE_MEMBRANE_REPLACEMENT_30_60D",
+      "plain_title": "吸奶器购后 30–60 天耗材换新提醒",
+      "window_min_days": 30,
+      "window_max_days": 60,
+      "primary_categories": ["BREAST_PUMP"],
+      "default_recall_value": 28.0,
+      "opt_out_label": "已断奶退订",
+      "recommended_action": "定向推送 24mm/27mm 鸭嘴阀与硅胶隔膜换新套装，严格过滤已断奶退订客户"
+    },
+    {
+      "template_id": "TPL-MAT-VIP-POSTPARTUM",
+      "cohort_code": "LATE_PREG_TO_POSTPARTUM_VIP",
+      "plain_title": "孕晚期至产后 0–3 月 VIP 跨品类推荐",
+      "window_min_days": 0,
+      "window_max_days": 90,
+      "primary_categories": ["PREGNANCY_GEAR", "POSTPARTUM_CARE"],
+      "default_recall_value": 64.0,
+      "opt_out_label": "已断奶退订",
+      "recommended_action": "按阶段推荐无缝哺乳文胸与储奶袋组合，提升复购连带率"
+    },
+    {
+      "template_id": "TPL-MAT-SUB-SKIP",
+      "cohort_code": "SUBSCRIBER_CONSECUTIVE_SKIP_RISK",
+      "plain_title": "订阅连续跳过 2 期流失挽留分群",
+      "window_min_days": 0,
+      "window_max_days": 180,
+      "primary_categories": ["BREAST_PUMP", "POSTPARTUM_CARE", "ACCESSORY"],
+      "default_recall_value": 42.0,
+      "opt_out_label": "已断奶退订",
+      "recommended_action": "提供延长配送周期或更换口径配件保留方案，降低订阅流失"
+    }
+  ],
+  "taxonomy_rules": [
+    {
+      "keyword": "wearable breast pump",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Breast Pumps",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Breast Pumps",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-2",
+      "google_product_category_id": "560",
+      "aliases": [
+        "breast pump",
+        "hands free breast pump",
+        "hands-free breast pump",
+        "portable electric breast pump",
+        "electric breast pump",
+        "wearable pump"
+      ]
+    },
+    {
+      "keyword": "breast pump parts",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Breast Pump Accessories",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Breast Pumps > Breast Pump Accessories",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-2-1",
+      "google_product_category_id": "560",
+      "aliases": [
+        "breast pump flanges",
+        "flange kit",
+        "flange",
+        "duckbill valve",
+        "silicone flange insert",
+        "pump replacement parts",
+        "breast pump accessories"
+      ]
+    },
+    {
+      "keyword": "nursing bra",
+      "shopify_category": "Apparel & Accessories > Clothing > Underwear & Socks > Nursing Bras",
+      "google_category": "Apparel & Accessories > Clothing > Underwear & Socks > Bras > Maternity & Nursing Bras",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/aa-1-20-6",
+      "google_product_category_id": "214",
+      "aliases": [
+        "maternity bra",
+        "pumping bra",
+        "hands-free pumping bra",
+        "breastfeeding bra",
+        "sleep nursing bra"
+      ]
+    },
+    {
+      "keyword": "pregnancy pillow",
+      "shopify_category": "Home & Garden > Linens & Bedding > Bedding > Pillows > Pregnancy & Maternity Pillows",
+      "google_category": "Home & Garden > Linens & Bedding > Bedding > Pillows > Body Pillows",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-11-5-1",
+      "google_product_category_id": "505355",
+      "aliases": [
+        "maternity pillow",
+        "u-shaped pregnancy pillow",
+        "j-shaped maternity pillow",
+        "pregnancy support pillow",
+        "maternity body pillow"
+      ]
+    },
+    {
+      "keyword": "bottle warmer",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-4",
+      "google_product_category_id": "558",
+      "aliases": [
+        "baby bottle warmer",
+        "portable bottle warmer",
+        "milk warmer",
+        "breast milk warmer",
+        "travel bottle warmer"
+      ]
+    },
+    {
+      "keyword": "bottle sterilizer",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers > Bottle Sterilizers",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-4-2",
+      "google_product_category_id": "558",
+      "aliases": [
+        "baby bottle sterilizer",
+        "uv bottle sterilizer",
+        "steam sterilizer and dryer",
+        "bottle washer"
+      ]
+    },
+    {
+      "keyword": "baby monitor",
+      "shopify_category": "Baby & Toddler > Baby Safety > Baby Monitors",
+      "google_category": "Baby & Toddler > Baby Safety > Baby Monitors",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-3-1",
+      "google_product_category_id": "543",
+      "aliases": [
+        "video baby monitor",
+        "wifi baby monitor",
+        "baby camera monitor",
+        "smart baby monitor",
+        "audio baby monitor"
+      ]
+    },
+    {
+      "keyword": "baby carrier",
+      "shopify_category": "Baby & Toddler > Baby Transport > Baby Carriers",
+      "google_category": "Baby & Toddler > Baby Transport > Baby Carriers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-5-2",
+      "google_product_category_id": "551",
+      "aliases": [
+        "infant carrier",
+        "ergonomic baby carrier",
+        "baby wrap carrier",
+        "hip seat baby carrier",
+        "newborn carrier"
+      ]
+    },
+    {
+      "keyword": "nursing pads",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Nursing Pads & Shields",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Nursing Pads & Shields",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-3",
+      "google_product_category_id": "562",
+      "aliases": [
+        "disposable nursing pads",
+        "washable nursing pads",
+        "breast pads",
+        "nipple shields",
+        "lactation pads"
+      ]
+    },
+    {
+      "keyword": "breastmilk storage bags",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Breast Milk Storage Bags",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Breast Pump Accessories > Breast Milk Storage Containers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-2-2",
+      "google_product_category_id": "561",
+      "aliases": [
+        "milk storage bags",
+        "breast milk storage bags",
+        "freezer breastmilk bags",
+        "milk storage container",
+        "breastmilk freezer bags"
+      ]
+    },
+    {
+      "keyword": "baby bottle",
+      "shopify_category": "Baby & Toddler > Nursing & Feeding > Baby Bottles",
+      "google_category": "Baby & Toddler > Nursing & Feeding > Baby Bottles",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-8-1",
+      "google_product_category_id": "557",
+      "aliases": [
+        "anti-colic baby bottle",
+        "silicone baby bottle",
+        "newborn feeding bottle",
+        "feeding bottle"
+      ]
+    },
+    {
+      "keyword": "baby sound machine",
+      "shopify_category": "Baby & Toddler > Baby Health > White Noise & Sound Machines",
+      "google_category": "Health & Beauty > Personal Care > Sleeping Aids > White Noise Machines",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-1-5",
+      "google_product_category_id": "499950",
+      "aliases": [
+        "white noise machine",
+        "portable sound machine",
+        "baby sleep sound machine",
+        "sound machine"
+      ]
+    },
+    {
+      "keyword": "diaper bag",
+      "shopify_category": "Baby & Toddler > Diapering > Diaper Bags",
+      "google_category": "Baby & Toddler > Diapering > Diaper Bags",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/bt-6-2",
+      "google_product_category_id": "548",
+      "aliases": [
+        "diaper backpack",
+        "baby diaper bag",
+        "insulated pump bag",
+        "maternity tote bag"
+      ]
+    },
+    {
+      "keyword": "postpartum belly band",
+      "shopify_category": "Apparel & Accessories > Clothing > Maternity & Postpartum Support Bands",
+      "google_category": "Apparel & Accessories > Clothing > Maternity Clothing > Maternity Belts & Support Bands",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/aa-1-20-9",
+      "google_product_category_id": "5338",
+      "aliases": [
+        "postpartum wrap",
+        "maternity belly band",
+        "postpartum recovery belt",
+        "pregnancy support belt"
+      ]
+    }
+  ],
+  "evidence_basis_cards": [
+    {
+      "card_id": "BASIS-FDA-CE-V26",
+      "category": "PLATFORM_REGULATION",
+      "category_label": "平台与法规红线",
+      "title": "FDA/CE 医疗宣称禁用词库",
+      "summary": "拦截治疗乳腺炎、预防婴儿猝死、临床治愈等高风险医疗功效宣称，保障母婴商品在欧美站点安全上架。",
+      "rule_count_note": "84 条禁用词（v2.6）",
+      "markets": ["US", "EU", "UK"],
+      "keywords": ["FDA", "CE", "医疗宣称", "禁用词", "mastitis", "SIDS", "v2.6", "84", "母婴"],
+      "version": "v2.6",
+      "target_operator_id": "op.compliance_ops.rule_gate"
+    },
+    {
+      "card_id": "BASIS-S12-FLANGE-24MM",
+      "category": "STORE_EMPIRICAL",
+      "category_label": "店铺实证经验",
+      "title": "S12 Pro 24mm 吸奶喇叭尺寸指引",
+      "summary": "在商品详情页首屏补齐 24mm 测量指引与防漏奶说明后，基于 1,840 笔真实订单验证退货率下降 2.9%。",
+      "rule_count_note": "1,840 笔订单验证，退货率降低 2.9%",
+      "markets": ["US", "EU", "UK", "CA"],
+      "keywords": ["S12 Pro", "24mm", "尺寸", "喇叭", "防漏奶", "退货率", "2.9%", "1840"],
+      "version": "v1.4",
+      "target_operator_id": "op.fulfillment_returns_ops.center"
+    },
+    {
+      "card_id": "BASIS-EU-VAT-IOSS",
+      "category": "PLATFORM_REGULATION",
+      "category_label": "平台与法规红线",
+      "title": "欧盟含税标价与 VAT/IOSS 规则",
+      "summary": "欧盟站点结账前必须展示含税欧元价格，并配置 VAT/IOSS 税务抬头，同时核验 CE 电气安全标识，避免清关滞留与买家拒付。",
+      "rule_count_note": "欧盟含税标价与税务核对",
+      "markets": ["EU"],
+      "keywords": ["EU", "VAT", "IOSS", "含税", "欧盟", "欧元", "清关", "CE", "220V"],
+      "version": "v2.2",
+      "target_operator_id": "op.launchpad_ops.wizard"
+    },
+    {
+      "card_id": "BASIS-CA-BILINGUAL-ENFR",
+      "category": "OPERATIONAL_GUARDRAIL",
+      "category_label": "经营安全护栏",
+      "title": "加拿大英法双语安全标签规范",
+      "summary": "加拿大站点核心规格、警示说明与售后政策需同时提供英语与法语版本，防止类目下架与客诉。",
+      "rule_count_note": "英法双语安全字段校验",
+      "markets": ["CA"],
+      "keywords": ["CA", "EN", "FR", "英法", "双语", "加拿大", "安全", "标签"],
+      "version": "v1.8",
+      "target_operator_id": "op.compliance_ops.rule_gate"
+    }
+  ],
+  "default_sop_tags": [
+    "maternal-baby",
+    "fda-cpc",
+    "ce-ukca-ccpsa",
+    "consumable-30-60d",
+    "bpa-free"
+  ]
+}

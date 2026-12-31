@@ -78,7 +78,7 @@ function renderPath(name: StitchIconName) {
     case "approvals":
       return (
         <>
-          <path d="M9 11l3 3L22 4" />
+          <path d="M 9 11l3 3L22 4" />
           <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
         </>
       );
@@ -107,7 +107,7 @@ function renderPath(name: StitchIconName) {
       return (
         <>
           <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z" />
-          <path d="M9 12l2 2 4-4" />
+          <path d="M 9 12l2 2 4-4" />
         </>
       );
     case "storefront":
@@ -129,7 +129,7 @@ function renderPath(name: StitchIconName) {
       return (
         <>
           <path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6l7-3z" />
-          <path d="M9.5 12l1.8 1.8L15 10" />
+          <path d="M 9.5 12l1.8 1.8L15 10" />
         </>
       );
     case "check":
@@ -137,7 +137,7 @@ function renderPath(name: StitchIconName) {
     case "alert":
       return (
         <>
-          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <path d="M 10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
           <line x1="12" y1="9" x2="12" y2="13" />
           <line x1="12" y1="17" x2="12.01" y2="17" />
         </>
@@ -185,7 +185,7 @@ function renderPath(name: StitchIconName) {
         <>
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
           <polyline points="14 2 14 8 20 8" />
-          <path d="M12 11v4M10 13h4M10 17h4" />
+          <path d="M12 11v4M 10 13h4M 10 17h4" />
         </>
       );
     case "search":

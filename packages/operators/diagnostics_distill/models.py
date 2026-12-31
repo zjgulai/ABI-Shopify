@@ -1,10 +1,15 @@
-"""Momcozy 蒸馏诊断 10 视图与严格多租户隔离 Pydantic v2 数据模型。"""
+"""站群蒸馏诊断 10 视图与严格多租户隔离 Pydantic v2 数据模型。"""
 
 from __future__ import annotations
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+if __package__ and "." in __package__:
+    from ..pack_registry import get_default_pack_registry
+else:
+    from pack_registry import get_default_pack_registry
 
 MetricCategoryId = Literal["funnel", "sales", "traffic", "tech", "marketing"]
 ConfidenceLevel = Literal["high", "medium", "low"]
@@ -34,18 +39,18 @@ EXPECTED_METRIC_CATEGORIES: tuple[MetricCategoryId, ...] = (
     "tech",
     "marketing",
 )
-EXPECTED_COMPETITOR_LABELS = (
-    "Elvie",
-    "Momcozy",
-    "Willow",
-    "Spectra",
-    "Medela",
-    "Haakaa",
-    "BabyBuddha",
-    "Lansinoh",
-    "Frida Mom",
-    "Hatch",
-)
+
+
+def _default_competitor_labels() -> tuple[str, ...]:
+    reg = get_default_pack_registry()
+    for bp in reg.list_brand_packs():
+        if bp.vertical_id == "maternal-baby":
+            return tuple(comp.brand for comp in bp.competitors)
+    first = reg.list_brand_packs()[0]
+    return tuple(comp.brand for comp in first.competitors)
+
+
+EXPECTED_COMPETITOR_LABELS: tuple[str, ...] = _default_competitor_labels()
 
 
 class _StrictModel(BaseModel):
@@ -166,8 +171,8 @@ class AuditContradiction(_StrictModel):
 class GeoQuestionResult(_StrictModel):
     id: str = Field(min_length=1)
     question: str = Field(min_length=1)
-    momcozy_mentioned: bool
-    momcozy_position: str | None = None
+    brand_mentioned: bool
+    brand_position: str | None = None
     top_recommendation: str = Field(min_length=1)
 
 
@@ -305,7 +310,7 @@ class CompetitorBenchmark(_StrictModel):
 class GeoCompetitorLandscape(_ScopedViewModel):
     updated_at: str = Field(min_length=1)
     competitors: tuple[CompetitorBenchmark, ...]
-    momcozy_target_scenarios: tuple[str, ...] = ()
+    brand_target_scenarios: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _validate_competitors(self) -> GeoCompetitorLandscape:
@@ -513,8 +518,8 @@ class DecisionSystemLedgers(_ScopedViewModel):
 # --- Root Bundle ---
 
 
-class MomcozyDiagnosticBundle(_ScopedViewModel):
-    brand_id: str = Field(default="brd_momcozy", min_length=1)
+class BrandDiagnosticBundle(_ScopedViewModel):
+    brand_id: str = Field(default="default", min_length=1)
     data_source_mode: DataSourceMode
     generated_at: str = Field(min_length=1)
     audit_data_dir: str | None = None
@@ -530,7 +535,7 @@ class MomcozyDiagnosticBundle(_ScopedViewModel):
     decision_ledgers: DecisionSystemLedgers
 
     @model_validator(mode="after")
-    def _validate_view_isolation(self) -> MomcozyDiagnosticBundle:
+    def _validate_view_isolation(self) -> BrandDiagnosticBundle:
         views: tuple[tuple[str, _ScopedViewModel], ...] = (
             ("narrative", self.narrative),
             ("cross_audit", self.cross_audit),
@@ -551,3 +556,7 @@ class MomcozyDiagnosticBundle(_ScopedViewModel):
                     f"got ({view.tenant_id}, {view.store_id})"
                 )
         return self
+
+
+# Backward-compatible export alias
+MomcozyDiagnosticBundle = BrandDiagnosticBundle

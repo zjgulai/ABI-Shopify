@@ -1,4 +1,4 @@
-"""精修算子：分面统计、双轨聚类、可逆配方与离线母婴类目对齐实现。"""
+"""精修算子：分面统计、双轨聚类、可逆配方与离线跨品类类目对齐实现。"""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class RefineOpsOperator(DeterministicOperator):
     _DESCRIPTOR = OperatorDescriptor(
         operator_id="op.refine_ops.catalog_draft",
         domain="refine_ops",
-        description="商品分面统计、双轨值聚类、可逆清洗配方与离线母婴类目对齐。",
+        description="商品分面统计、双轨值聚类、可逆清洗配方与离线跨品类类目对齐。",
         default_autonomy_level="L2",
         read_only=True,
     )

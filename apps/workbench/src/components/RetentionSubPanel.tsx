@@ -143,15 +143,15 @@ export function RetentionSubPanel() {
         </div>
       ) : null}
 
-      {/* 母婴周期分层与耗材复购机会表 */}
+      {/* 生命周期分层与耗材复购机会表 */}
       <section className="rounded-lg bg-cream border border-hairline-cream overflow-hidden">
         <div className="px-5 py-4 bg-cream-soft border-b border-hairline-cream flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-xl font-semibold text-on-cream">
-              母婴周期分层与耗材复购机会
+              生命周期分层与耗材复购机会
             </h2>
             <p className="text-xs text-on-cream-muted mt-0.5">
-              依据宝妈宝宝月龄自动触发，避免打扰已断奶用户
+              依据用户购后使用周期自动触发，自动过滤已退订与停用客户
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-primary-20 text-primary-80 text-xs font-semibold whitespace-nowrap">

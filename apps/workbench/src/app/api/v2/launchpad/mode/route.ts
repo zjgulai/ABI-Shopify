@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const ctx = resolveRequestStoreContext(request.headers);
+    const ctx = resolveRequestStoreContext(request.headers, undefined, { forLaunchpad: true });
     const raw = await parseJsonObjectBody(request, { allowEmpty: false });
     const mode = requireNonBlankString(raw, "mode", "mode");
     if (mode !== "new_store" && mode !== "migration") {

@@ -1,13 +1,18 @@
-"""Momcozy 诊断蒸馏 10 视图与 30 项标准指标注册表查询算子包。"""
+"""站群诊断蒸馏 10 视图与 30 项标准指标注册表查询算子包。"""
 
 from .golden_fixture import build_golden_bundle
-from .loader import ENV_AUDIT_DATA_DIR, load_momcozy_diagnostic_bundle
+from .loader import (
+    ENV_AUDIT_DATA_DIR,
+    load_brand_diagnostic_bundle,
+    load_momcozy_diagnostic_bundle,
+)
 from .models import (
     EXPECTED_COMPETITOR_LABELS,
     EXPECTED_EXISTING_DIM_IDS,
     EXPECTED_GAP_KEYS,
     EXPECTED_METRIC_CATEGORIES,
     EXPECTED_PROBLEM_IDS,
+    BrandDiagnosticBundle,
     CollectionSessionHistory,
     CrossAuditMatrix,
     DecisionSystemLedgers,
@@ -40,6 +45,7 @@ __all__ = [
     "EXPECTED_GAP_KEYS",
     "EXPECTED_METRIC_CATEGORIES",
     "EXPECTED_PROBLEM_IDS",
+    "BrandDiagnosticBundle",
     "CollectionSessionHistory",
     "CrossAuditMatrix",
     "DecisionSystemLedgers",
@@ -59,6 +65,7 @@ __all__ = [
     "build_golden_bundle",
     "evaluate_guardrail",
     "list_metrics",
+    "load_brand_diagnostic_bundle",
     "load_metrics_v1",
     "load_momcozy_diagnostic_bundle",
     "query_metric",

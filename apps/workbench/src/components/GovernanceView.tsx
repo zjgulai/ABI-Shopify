@@ -25,7 +25,7 @@ interface GovernanceViewProps {
 }
 
 export function GovernanceView({ initialData, initialLedger }: GovernanceViewProps) {
-  const { activeStoreId, setActiveStoreId, storeHeaders, setPendingCounts } =
+  const { activeStoreId, setActiveStoreId, storeHeaders, setPendingCounts, activeBrand } =
     useWorkbenchState();
   const [data, setData] = useState<GovernanceOverviewPayload>(initialData);
   const [ledgerItems, setLedgerItems] = useState<LedgerMutationRecord[]>(initialLedger.items);
@@ -179,7 +179,7 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `gov-rollback:${rollbackTarget.mutation_id}:${Date.now()}`,
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
             reason: "安全与规则中心二次确认撤回",
           }),
         },
@@ -442,7 +442,7 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
                   type="text"
                   value={scopeLabel}
                   onChange={(e) => setScopeLabel(e.target.value)}
-                  placeholder="例如：S12 Pro 赠品配件包 · 美国站"
+                  placeholder="例如：随单赠品配件包 · 美国站"
                   className="w-full px-3.5 py-2 rounded-card bg-cream border border-hairline-cream text-sm text-on-cream focus:outline-none focus:border-primary"
                 />
               </div>
@@ -553,7 +553,7 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
                   合规与运营经验依据库（{data.basis_counts.total_count} 条）
                 </h2>
                 <p className="text-xs text-on-cream-muted mt-0.5">
-                  冲突裁决原则：平台法规与母婴红线（{data.basis_counts.platform_count} 条）优先于本店实测经验（
+                  冲突裁决原则：平台法规与行业合规红线（{data.basis_counts.platform_count} 条）优先于本店实测经验（
                   {data.basis_counts.empirical_count} 条）；严禁无依据猜测直接改线上店铺。
                 </p>
               </div>

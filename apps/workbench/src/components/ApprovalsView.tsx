@@ -31,9 +31,9 @@ function mapProposalToView(prop: ProposalRecord): ApprovalItemView {
       ? prop.checkout_check_steps
       : [
           {
-            title: "同款不同尺码分开两行",
+            title: "同款不同规格分开两行",
             passed: true,
-            detail: "模拟将 24mm 与 27mm 分别加入购物车，系统拆分保留 2 行记录。",
+            detail: "模拟将同款不同规格分别加入购物车，系统拆分保留 2 行记录。",
           },
           {
             title: "自动折扣核算准确",
@@ -135,9 +135,11 @@ export function ApprovalsView({
 }: ApprovalsViewProps) {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("proposal");
-  const { setPendingCounts, activeStoreId, activeStore, storeHeaders } = useWorkbenchState();
+  const { setPendingCounts, activeStoreId, activeStore, activeBrand, storeHeaders } =
+    useWorkbenchState();
 
   const [items, setItems] = useState<ApprovalItemView[]>(initialItems);
+  const [autoCompleted, setAutoCompleted] = useState<AutoCompletedItem[]>(autoCompletedItems);
   const [records, setRecords] = useState<ChangeRecordView[]>(initialRecords);
   const [followups, setFollowups] = useState<FollowupCheckView[]>(initialFollowups);
   const [activeFilter, setActiveFilter] = useState<ApprovalFilter>("pending");
@@ -190,9 +192,15 @@ export function ApprovalsView({
       fetch("/api/v2/ledger", { cache: "no-store", headers: storeHeaders }),
     ]);
     if (propRes.ok) {
-      const payload = (await propRes.json()) as { items: ProposalRecord[] };
+      const payload = (await propRes.json()) as {
+        items: ProposalRecord[];
+        auto_completed_items?: AutoCompletedItem[];
+      };
       const mapped = payload.items.map(mapProposalToView);
       setItems(mapped);
+      if (Array.isArray(payload.auto_completed_items)) {
+        setAutoCompleted(payload.auto_completed_items);
+      }
       syncSidebarCounts(mapped);
     }
     if (ledgerRes.ok) {
@@ -285,7 +293,7 @@ export function ApprovalsView({
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `approve:${item.proposal_id}:${Date.now()}`,
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
           }),
         },
       );
@@ -327,7 +335,7 @@ export function ApprovalsView({
           body: JSON.stringify({
             mode: "REJECT",
             comment: "运营负责人在待我确认页选择拒绝。",
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
           }),
         },
       );
@@ -374,7 +382,7 @@ export function ApprovalsView({
           body: JSON.stringify({
             mode: "RETURN_FOR_REWRITE",
             comment: trimmed,
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
           }),
         },
       );
@@ -411,7 +419,7 @@ export function ApprovalsView({
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `rollback:${rollbackTarget.recordId}:${Date.now()}`,
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
             reason: "运营负责人二次确认后撤回本次上线",
           }),
         },
@@ -498,7 +506,7 @@ export function ApprovalsView({
             ].join(" ")}
           >
             系统自动完成{" "}
-            <span className="font-mono tabular-nums">({autoCompletedItems.length})</span>
+            <span className="font-mono tabular-nums">({autoCompleted.length})</span>
           </button>
 
           <button
@@ -569,12 +577,12 @@ export function ApprovalsView({
               </p>
             </div>
             <span className="px-3 py-1 rounded-pill bg-primary-20 text-primary-80 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
-              共 {autoCompletedItems.length} 项
+              共 {autoCompleted.length} 项
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {autoCompletedItems.map((entry) => (
+            {autoCompleted.map((entry) => (
               <article
                 key={entry.item_id}
                 className="rounded-card bg-cream border border-hairline-cream p-4 space-y-1.5"
@@ -704,7 +712,7 @@ export function ApprovalsView({
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill bg-primary-20 text-primary-80 border border-primary-40 text-xs font-semibold whitespace-nowrap">
                       <StitchIcon name="check" size={13} />
-                      <span>违禁词与母婴规范通过</span>
+                      <span>违禁词与行业规范通过</span>
                     </span>
 
                     <button

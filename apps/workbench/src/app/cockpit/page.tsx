@@ -1,12 +1,14 @@
 import { CockpitView } from "@/components/CockpitView";
 import type { PriorityIssueRow } from "@/lib/types";
 import { fetchCockpitOverview } from "@/server/controlPlaneClient";
+import { resolveServerPageContext } from "@/server/packLoader";
 import { SNAPSHOT_TIME_SHORT } from "@/server/seedData";
 
 export const dynamic = "force-dynamic";
 
 export default async function CockpitPage() {
-  const overview = await fetchCockpitOverview();
+  const ctx = await resolveServerPageContext();
+  const overview = await fetchCockpitOverview(ctx);
 
   const priorityIssues: PriorityIssueRow[] = overview.scqa_rows.map((row) => ({
     priority: row.priority,
@@ -40,6 +42,12 @@ export default async function CockpitPage() {
       metricsDictionary={overview.tabs.metrics_dictionary}
       initialPendingCount={overview.kpis.pending_total_count}
       initialUrgentStopCount={overview.kpis.urgent_ad_stop_count ?? 1}
+      initialLocalizationItems={overview.localization_items ?? []}
+      initialEuComplianceRate={overview.eu_compliance_rate_pct}
+      initialEuMissingCount={overview.eu_missing_count}
+      initialVatStatusLabel={overview.vat_status_label}
+      initialCurrencyCode={overview.context.currency_code}
+      initialCurrencySymbol={overview.context.currency_symbol}
     />
   );
 }

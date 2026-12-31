@@ -21,7 +21,7 @@ export type LedgerVerifyStatus =
   | "FAILED"
   | "ROLLED_BACK";
 
-export type MarketCode = "ALL" | "US" | "EU" | "UK" | "CA" | "DE" | "FR" | "IT" | "ES";
+export type MarketCode = "ALL" | "US" | "EU" | "UK" | "CA" | "DE" | "FR" | "IT" | "ES" | "SE";
 export type HorizonTag = "Now" | "Next" | "Later";
 export type RejectMode = "REJECT" | "RETURN_FOR_REWRITE";
 
@@ -34,6 +34,9 @@ export interface StoreIsolationContext {
   currency_code?: string;
   currency_symbol?: string;
   tax_label?: string;
+  vertical_id?: string;
+  cm3_floor_pct?: number;
+  operator_handle?: string;
 }
 
 export interface StoreSummary {
@@ -51,6 +54,123 @@ export interface StoreSummary {
   tax_note: string;
   market_label: string;
   isolation_note: string;
+  market_code?: string;
+  market_pill?: string;
+  markets?: string[];
+  compliance_tags?: string[];
+  fx_rate_from_usd?: string;
+}
+
+export interface BrandSummary {
+  brand_id: string;
+  legacy_brand_ids: string[];
+  vertical_id: string;
+  vertical_display_name: string;
+  tenant_id: string;
+  brand_name: string;
+  short_brand_name: string;
+  workbench_title: string;
+  operator_handle: string;
+  operator_display_name: string;
+  operator_initials: string;
+  cm3_floor: number;
+  cm3_floor_pct: number;
+  default_store_id: string;
+  launchpad_default_store_id: string;
+  stores: StoreSummary[];
+}
+
+export interface VerticalSummary {
+  vertical_id: string;
+  display_name: string;
+  short_label: string;
+  compliance_gate_label: string;
+  market_required_certs: Record<string, string[]>;
+  required_specs: string[];
+}
+
+export interface PacksListResponse {
+  active_brand_id: string;
+  active_store_id: string;
+  verticals: VerticalSummary[];
+  brands: BrandSummary[];
+}
+
+export type StoreStage =
+  | "LAUNCHING_0_TO_1"
+  | "GROWING_SINGLE_STORE"
+  | "MULTI_MARKET_SCALE";
+
+export type BusinessModel =
+  | "CONSUMABLE_REPEAT"
+  | "SEASONAL_CATALOG"
+  | "HIGH_TICKET_DURABLE";
+
+export type AutonomyPreference =
+  | "OBSERVE_ONLY"
+  | "HUMAN_APPROVAL_FIRST"
+  | "GUARDRAILED_L3";
+
+export interface OnboardingProfileInput {
+  store_stage: StoreStage;
+  business_model: BusinessModel;
+  autonomy_preference: AutonomyPreference;
+  tenant_id?: string;
+  store_id?: string;
+  brand_id?: string;
+}
+
+export interface OnboardingModuleRecommendation {
+  route: string;
+  title: string;
+  priority_rank: number;
+  reason_plain: string;
+}
+
+export interface RoutineActivationDecision {
+  routine_id: string;
+  tier: string;
+  plain_title: string;
+  enabled: boolean;
+  reason_plain: string;
+}
+
+export interface OnboardingActivationPlan {
+  store_stage: StoreStage;
+  business_model: BusinessModel;
+  autonomy_preference: AutonomyPreference;
+  stage_label: string;
+  business_model_label: string;
+  autonomy_label: string;
+  brand_id: string | null;
+  vertical_id: string | null;
+  cm3_floor: number;
+  cm3_floor_pct: number;
+  total_routine_count: number;
+  enabled_routine_count: number;
+  paused_routine_count: number;
+  enabled_routine_ids: string[];
+  paused_routine_ids: string[];
+  allowed_l3_actions: string[];
+  recommended_autonomy_ceiling: "L1" | "L2" | "L3";
+  priority_modules: OnboardingModuleRecommendation[];
+  routine_decisions: RoutineActivationDecision[];
+  headline_plain: string;
+  summary_plain: string;
+}
+
+export interface OnboardingApplyResponse {
+  applied: boolean;
+  tenant_id: string;
+  store_id: string;
+  brand_id: string;
+  enabled_routine_count: number;
+  paused_routine_count: number;
+  enabled_routine_ids: string[];
+  paused_routine_ids: string[];
+  allowed_l3_actions: string[];
+  plan: OnboardingActivationPlan;
+  message: string;
 }
 
 export interface StoresListResponse {
@@ -145,7 +265,7 @@ export interface CompetitorGeoItem {
   schema_readiness: string;
   webmcp_status: string;
   avg_mention_position: number;
-  delta_vs_momcozy_pp: number;
+  delta_vs_self_pp: number;
 }
 
 export interface TodayEventItem {
@@ -932,7 +1052,7 @@ export interface RetentionCohortItem {
   stage_label: string;
   opportunity_summary: string;
   action_label: string;
-  action_type: "consumable_recall" | "postpartum_bundle" | "skip_winback";
+  action_type: "consumable_recall" | "postpartum_bundle" | "seasonal_bundle" | "skip_winback";
   estimated_revenue_usd: number;
   pending_proposal_id: string | null;
 }
@@ -967,7 +1087,7 @@ export interface RetentionOverviewPayload {
 }
 
 export interface RetentionActionRequest {
-  action_type?: "consumable_recall" | "postpartum_bundle" | "skip_winback" | "upsell_optimize";
+  action_type?: "consumable_recall" | "postpartum_bundle" | "seasonal_bundle" | "skip_winback" | "upsell_optimize";
   target_id?: string;
   action_key?: string;
   title?: string;

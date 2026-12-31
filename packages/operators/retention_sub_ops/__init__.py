@@ -1,4 +1,4 @@
-"""复购、订阅与母婴生命周期算子域。"""
+"""复购、订阅与跨品类生命周期分群算子域。"""
 
 from .engine import (
     CartUpsellMetricsInput,
@@ -12,6 +12,7 @@ from .engine import (
     RetentionFlowAuditInput,
     RetentionFlowAuditResult,
     audit_retention_flows_and_upsell,
+    segment_lifecycle_cohorts,
     segment_maternal_cohorts,
 )
 from .operator import RetentionSubOpsOperator
@@ -29,5 +30,6 @@ __all__ = [
     "RetentionFlowAuditResult",
     "RetentionSubOpsOperator",
     "audit_retention_flows_and_upsell",
+    "segment_lifecycle_cohorts",
     "segment_maternal_cohorts",
 ]

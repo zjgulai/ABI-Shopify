@@ -3,27 +3,31 @@
 from __future__ import annotations
 
 import re
+import sys
 from contextvars import ContextVar, Token
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-_MYSHOPIFY_DOMAIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
 
-MOMCOZY_STORE_SLUG_ALIASES: dict[str, str] = {
-    "momcozy-us": "str_momcozy_us",
-    "momcozy-eu": "str_momcozy_eu",
-    "momcozy-uk": "str_momcozy_uk",
-    "momcozy-ca": "str_momcozy_ca",
-}
+def _ensure_pack_registry_path() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    for candidate in (repo_root, repo_root / "packages" / "operators"):
+        text = str(candidate)
+        if candidate.exists() and text not in sys.path:
+            sys.path.insert(0, text)
+
+
+_ensure_pack_registry_path()
+
+from packages.operators.pack_registry import get_default_pack_registry  # noqa: E402
+
+_MYSHOPIFY_DOMAIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
 
 
 def normalize_store_id(tenant_id: str, store_id: str) -> str:
-    """Normalize known Momcozy store slugs to canonical store IDs ONLY for tnt_momcozy."""
-    cleaned_tenant = tenant_id.strip() if isinstance(tenant_id, str) else ""
-    cleaned_store = store_id.strip() if isinstance(store_id, str) else ""
-    if cleaned_tenant == "tnt_momcozy":
-        return MOMCOZY_STORE_SLUG_ALIASES.get(cleaned_store, cleaned_store)
-    return cleaned_store
+    """Delegate store slug normalization to PackRegistry (strictly scoped to owning tenant)."""
+    return get_default_pack_registry().normalize_store_slug(tenant_id, store_id)
 
 
 class RequestTenantStoreContext(BaseModel):
@@ -38,7 +42,7 @@ class RequestTenantStoreContext(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _normalize_momcozy_store_alias(cls, data: object) -> object:
+    def _normalize_store_alias(cls, data: object) -> object:
         if isinstance(data, dict):
             raw_tenant = data.get("tenant_id")
             raw_store = data.get("store_id")

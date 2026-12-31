@@ -33,21 +33,77 @@ DEGRADED_RETURN_THRESHOLD = Decimal("0.5")
 COMPENSATING_TITLE_PREFIX = "一键补偿撤回："
 
 
+def _resolve_pack_for_reverify(tenant_id: str, store_id: str) -> tuple[Any | None, Any | None]:
+    try:
+        from packages.operators.pack_registry import get_default_pack_registry
+
+        found = get_default_pack_registry().resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            return found[0], found[1]
+    except Exception:
+        pass
+    return None, None
+
+
 def _build_default_seeded_items(
     tenant_id: str,
     store_id: str,
     now: datetime,
 ) -> list[ReverifyWaitpointItem]:
-    """生成 Screen 05 对应的 7 项上线后效果跟踪记录（按店铺隔离）。"""
+    """生成 Screen 05 对应的 7 项上线后效果跟踪记录（按品牌包与店铺隔离，零硬编码污染）。"""
+    brand_pack, _vertical_pack = _resolve_pack_for_reverify(tenant_id, store_id)
+    tracks: list[dict[str, Any]] = []
+    skus: list[dict[str, Any]] = []
+    if brand_pack is not None:
+        gov_fix = brand_pack.demo_fixtures.get("governance") or {}
+        tracks = list(gov_fix.get("post_launch_tracks") or [])
+        cat_fix = brand_pack.demo_fixtures.get("catalog") or {}
+        skus_map = cat_fix.get("skus_by_store") or {}
+        skus = list(skus_map.get(store_id) or next(iter(skus_map.values()), []))
+
+    def _sku_at(idx: int, fallback: str) -> str:
+        if idx < len(skus) and isinstance(skus[idx].get("sku"), str):
+            return str(skus[idx]["sku"])
+        return fallback
+
+    def _gid_at(idx: int, fallback: str) -> str:
+        if idx < len(skus) and isinstance(skus[idx].get("entity_gid"), str):
+            return str(skus[idx]["entity_gid"])
+        return fallback
+
+    def _track_at(idx: int, field: str, fallback: str) -> str:
+        if idx < len(tracks) and isinstance(tracks[idx].get(field), str):
+            return str(tracks[idx][field])
+        return fallback
+
+    t0_sku = _track_at(0, "sku_code", _sku_at(0, "SKU-HERO-01"))
+    t0_title = _track_at(0, "title", f"{t0_sku} 详情页首屏指引改稿")
+    t0_metric = _track_at(0, "metric_summary", "转化率 +1.8%（已达标）")
+    t0_day = _track_at(0, "day_label", "第 6 天（剩 21 小时结案）")
+
+    t1_sku = _track_at(1, "sku_code", _sku_at(1, "SKU-EU-01"))
+    t1_title = _track_at(1, "title", f"{t1_sku} 欧洲站合规规格与常见问答补全")
+    t1_metric = _track_at(1, "metric_summary", "页面零报错")
+    t1_day = _track_at(1, "day_label", "第 2 天（剩 6 小时复查）")
+
+    t2_sku = _track_at(2, "sku_code", _sku_at(2, "SKU-AD-01"))
+    t2_title = _track_at(2, "title", f"低效款 {t2_sku} 暂停广告止损")
+    t2_metric = _track_at(2, "metric_summary", "实测省下广告费 $2,140")
+
+    sku3 = _sku_at(3, "SKU-ACC-01")
+    sku4 = _sku_at(1, "SKU-HERO-02")
+    sku5 = _sku_at(2, "SKU-ATTR-01")
+    sku6 = _sku_at(0, "SKU-PACK-01")
+
     return [
         ReverifyWaitpointItem(
             waitpoint_id="WP-REV-001",
             tenant_id=tenant_id,
             store_id=store_id,
             proposal_id="PROP-2026-0801",
-            entity_gid="gid://shopify/Product/8842010001",
-            sku="SKU-MC-S12P",
-            title="S12 Pro 详情页防漏奶改稿",
+            entity_gid=_gid_at(0, "gid://shopify/Product/8842010001"),
+            sku=t0_sku,
+            title=t0_title,
             window=ReverifyWindow.D7,
             state="WAITING",
             verdict="PENDING",
@@ -56,17 +112,17 @@ def _build_default_seeded_items(
             min_cvr_delta_pct=Decimal("0.5"),
             max_return_delta_pct=Decimal("0.0"),
             before_snapshot={
-                "pdp_section": "旧版通用说明（缺少 24mm/27mm 测量图）",
+                "pdp_section": "旧版通用说明（缺少核心使用与规格指引）",
                 "return_rate_pct": "5.5%",
                 "cvr_pct": "3.1%",
             },
             after_snapshot={
-                "pdp_section": "首屏增加 24mm 测量引导与防漏奶三步图",
+                "pdp_section": "首屏增加结构化使用引导与规格对照卡",
                 "return_rate_pct": "4.6%",
                 "cvr_pct": "4.9%",
             },
-            expected_metric_label="转化率 +1.8%（已达标）",
-            current_result_label="第 6 天（剩 21 小时结案）· 转化率 +1.8%（已达标）",
+            expected_metric_label=t0_metric,
+            current_result_label=f"{t0_day} · {t0_metric}",
             estimated_saving_usd=Decimal("28400"),
             already_credited=False,
             autonomy_level=AutonomyLevel.L2,
@@ -76,9 +132,9 @@ def _build_default_seeded_items(
             tenant_id=tenant_id,
             store_id=store_id,
             proposal_id="PROP-2026-0802",
-            entity_gid="gid://shopify/Product/8842010002",
-            sku="SKU-EU-S12P",
-            title="德国站商品常见问题补全",
+            entity_gid=_gid_at(1, "gid://shopify/Product/8842010002"),
+            sku=t1_sku,
+            title=t1_title,
             window=ReverifyWindow.H48,
             state="WAITING",
             verdict="PENDING",
@@ -87,15 +143,15 @@ def _build_default_seeded_items(
             min_cvr_delta_pct=Decimal("0.0"),
             max_return_delta_pct=Decimal("0.0"),
             before_snapshot={
-                "faq_block": "缺少德语 FAQ 与欧标插头说明",
+                "faq_block": "缺少欧洲本地化 FAQ 与 220V 欧标插头说明",
                 "jsonld_faq": False,
             },
             after_snapshot={
-                "faq_block": "已补全 6 组德语 FAQ 与 220V 欧标插头标注",
+                "faq_block": "已补全 6 组本地化 FAQ 与 220V 欧标插头标注",
                 "jsonld_faq": True,
             },
             expected_metric_label="页面零报错",
-            current_result_label="第 2 天（剩 6 小时复查）· 页面零报错，等待复查",
+            current_result_label=f"{t1_day} · {t1_metric}",
             estimated_saving_usd=Decimal("9800"),
             already_credited=False,
             autonomy_level=AutonomyLevel.L2,
@@ -105,9 +161,9 @@ def _build_default_seeded_items(
             tenant_id=tenant_id,
             store_id=store_id,
             proposal_id="PROP-2026-0803",
-            entity_gid="gid://shopify/Product/8842010089",
-            sku="SKU-MC-089",
-            title="断货款 SKU-MC-089 暂停广告",
+            entity_gid=_gid_at(2, "gid://shopify/Product/8842010089"),
+            sku=t2_sku,
+            title=t2_title,
             window=ReverifyWindow.H48,
             state="RESUMED",
             verdict="VERIFIED_SETTLED",
@@ -124,8 +180,8 @@ def _build_default_seeded_items(
                 "ad_campaign_status": "PAUSED",
                 "daily_budget_usd": "0.00",
             },
-            expected_metric_label="断货广告止损",
-            current_result_label="已完成复查 ✓ · 实测省下广告费 $2,140",
+            expected_metric_label="异常广告止损",
+            current_result_label=f"已完成复查 ✓ · {t2_metric}",
             estimated_saving_usd=Decimal("2140"),
             already_credited=True,
             autonomy_level=AutonomyLevel.L2,
@@ -136,7 +192,7 @@ def _build_default_seeded_items(
             store_id=store_id,
             proposal_id="PROP-2026-0804",
             entity_gid="gid://shopify/Collection/8842099010",
-            sku="SKU-MC-ACC24",
+            sku=sku3,
             title="大促满减配件规则范围修正",
             window=ReverifyWindow.H48,
             state="WAITING",
@@ -150,7 +206,7 @@ def _build_default_seeded_items(
                 "pricing_error_usd": "19.20",
             },
             after_snapshot={
-                "discount_scope": "已覆盖 24mm/27mm 定制配件并锁定零元保护",
+                "discount_scope": "已覆盖配套耗材并锁定零元保护与毛利红线",
                 "pricing_error_usd": "0.00",
             },
             expected_metric_label="结账折扣误差 $0.00",
@@ -165,8 +221,8 @@ def _build_default_seeded_items(
             store_id=store_id,
             proposal_id="PROP-2026-0805",
             entity_gid="gid://shopify/Product/8842010015",
-            sku="SKU-MC-WM02",
-            title="便携温奶器手机端首屏结账优化",
+            sku=sku4,
+            title="核心单品手机端首屏结账优化",
             window=ReverifyWindow.D7,
             state="WAITING",
             verdict="PENDING",
@@ -194,8 +250,8 @@ def _build_default_seeded_items(
             store_id=store_id,
             proposal_id="PROP-2026-0806",
             entity_gid="gid://shopify/Collection/8842099001",
-            sku="SKU-MC-FL24",
-            title="24mm 喇叭罩与硅胶鸭嘴阀属性合并",
+            sku=sku5,
+            title="配件与耗材重复属性归一化合并",
             window=ReverifyWindow.D7,
             state="WAITING",
             verdict="PENDING",
@@ -204,12 +260,12 @@ def _build_default_seeded_items(
             min_cvr_delta_pct=Decimal("0.2"),
             max_return_delta_pct=Decimal("0.0"),
             before_snapshot={
-                "flange_variants": "4 种混杂写法",
-                "valve_variants": "3 种混杂写法",
+                "spec_variants": "多种混杂写法",
+                "filter_hit_rate": "68%",
             },
             after_snapshot={
-                "flange_variants": "统一 24mm Flange",
-                "valve_variants": "统一 Silicone Duckbill Valve",
+                "spec_variants": "统一标准属性词",
+                "filter_hit_rate": "96%",
             },
             expected_metric_label="错购退货率下降",
             current_result_label="第 4 天（剩 72 小时结案）· 筛选点击 +9.4%",
@@ -223,8 +279,8 @@ def _build_default_seeded_items(
             store_id=store_id,
             proposal_id="PROP-2026-0807",
             entity_gid="gid://shopify/Product/8842010012",
-            sku="SKU-MC-B12",
-            title="产后哺乳礼盒主图排序与材质说明",
+            sku=sku6,
+            title="主力套装主图排序与规格说明优化",
             window=ReverifyWindow.H48,
             state="WAITING",
             verdict="PENDING",
@@ -233,12 +289,12 @@ def _build_default_seeded_items(
             min_cvr_delta_pct=Decimal("0.0"),
             max_return_delta_pct=Decimal("0.0"),
             before_snapshot={
-                "gallery_order": "旧版礼盒包装图置顶",
-                "material_spec": "缺少食品级硅胶明细",
+                "gallery_order": "旧版包装图置顶",
+                "spec_sheet": "缺少核验参数明细",
             },
             after_snapshot={
-                "gallery_order": "实景清单图置顶",
-                "material_spec": "已补齐食品级硅胶与 BPA-Free 说明",
+                "gallery_order": "白底全景实拍图置顶",
+                "spec_sheet": "已补齐实验室核验规格参数",
             },
             expected_metric_label="页面零报错且退货率不升",
             current_result_label="第 2 天（剩 18 小时复查）· 运行正常",
@@ -252,12 +308,12 @@ def _build_default_seeded_items(
 def _default_observation_for(item: ReverifyWaitpointItem) -> ReverifyObservation:
     """当调用方未显式传入观测值时，返回确定性的默认复核指标。"""
     defaults: dict[str, tuple[Decimal, Decimal, int, str]] = {
-        "WP-REV-001": (Decimal("1.8"), Decimal("-0.9"), 0, "S12 Pro 转化率 +1.8%，退货率下降 0.9%，零报错"),
-        "WP-REV-002": (Decimal("0.4"), Decimal("-0.2"), 0, "德国站 FAQ 页面零报错，收录正常"),
+        "WP-REV-001": (Decimal("1.8"), Decimal("-0.9"), 0, f"{item.sku} 转化率 +1.8%，退货率下降 0.9%，零报错"),
+        "WP-REV-002": (Decimal("0.4"), Decimal("-0.2"), 0, "欧洲站本地化 FAQ 页面零报错，收录正常"),
         "WP-REV-004": (Decimal("0.6"), Decimal("-0.1"), 0, "大促满减试算误差 $0.00，转化率提升 0.6%"),
         "WP-REV-005": (Decimal("1.2"), Decimal("-0.2"), 0, "手机端快捷加购稳定提升，零脚本异常"),
         "WP-REV-006": (Decimal("0.5"), Decimal("-0.4"), 0, "属性归一化后错选退货下降，筛选命中提升"),
-        "WP-REV-007": (Decimal("0.3"), Decimal("0.0"), 0, "礼盒主图加载稳定，零报错"),
+        "WP-REV-007": (Decimal("0.3"), Decimal("0.0"), 0, "套装主图加载稳定，零报错"),
     }
     if item.waitpoint_id in defaults:
         cvr, ret, errs, notes = defaults[item.waitpoint_id]
@@ -340,6 +396,8 @@ def _build_compensating_rollback_proposal(
         ),
     ]
 
+    brand_pack, _vp = _resolve_pack_for_reverify(item.tenant_id, item.store_id)
+    floor_label = f"{brand_pack.cm3_floor_pct:.1f}%" if brand_pack is not None else "目标"
     return build_four_gate_proposal_payload(
         proposal_id=rollback_id,
         tenant_id=item.tenant_id,
@@ -350,7 +408,7 @@ def _build_compensating_rollback_proposal(
         dry_run_diff=diff,
         gate_details={
             GateCode.INTAKE_COMPLIANCE: "仅恢复经审核的上线前原样快照，不引入任何新文案或违规字段",
-            GateCode.FINANCE_BOUNDARY: "止损回滚防止转化下滑或退货攀升侵蚀 28% 真实净利底线",
+            GateCode.FINANCE_BOUNDARY: f"止损回滚防止转化下滑或退货攀升侵蚀店铺 {floor_label} 真实净利底线",
             GateCode.SANDBOX_DIFF: f"已将修改前/后快照完整反转（共 {len(diff)} 项字段）",
             GateCode.E2E_READBACK: "回滚后强制校验回读状态与原基线一致，未记入真实修好数",
         },

@@ -14,6 +14,9 @@ import type {
   LaunchpadMode,
   LaunchpadRunE2EResponse,
   LaunchpadStatePayload,
+  MarketCode,
+  OnboardingActivationPlan,
+  OnboardingApplyResponse,
   OrderActionRequest,
   OrderActionResponse,
   PostLaunchTrackItem,
@@ -37,47 +40,45 @@ import type {
   StrategyMediaImageSlot,
   StrategyMediaPackageDraftRequest,
   StrategyMediaPackageDraftResponse,
-  StrategyMediaPricingRow,
   StrategyMediaShortVideo,
   SyncSourcesResponse,
   WhitelistExceptionItem,
 } from "@/lib/types";
 import {
-  ControlPlaneHttpError,
   addProposalToStore,
   generateProposalId,
   getPendingCountsForStore,
 } from "./controlPlaneStore";
+import { ControlPlaneHttpError } from "./httpError";
 import {
-  SEED_COMPLIANCE_RULES,
-  SEED_SOP_LIBRARY,
-  STORE_CATALOG,
-  buildFinanceWaterfall,
-  createSeedExceptions,
+  findBrandByTenant,
+  resolvePackForContext,
+  toStoreSummary,
+} from "./packLoader";
+import {
+  computeExactStrategyPricingMatrix,
+  computeExactValleyAnalysis,
+  getBrandStrategyFixture,
+  resolveStrategyCurrencyForContext,
+  roundHalfUpNumber,
+} from "./strategyMediaCalc";
+import {
+  buildFinanceWaterfallForPack,
+  createSeedComplianceRulesForPack,
+  createSeedExceptionsForPack,
   createSeedFreshnessSources,
-  createSeedFulfillmentItems,
-  createSeedLaunchpadChecklist,
-  createSeedLaunchpadSafety,
-  createSeedPostLaunchItems,
-  createSeedRetentionCohorts,
-  createSeedRetentionFlows,
-  createSeedReturnBuckets,
-  createSeedRoutines,
-  findStoreSummary,
+  createSeedFulfillmentItemsForPack,
+  createSeedLaunchpadChecklistForPack,
+  createSeedLaunchpadSafetyForPack,
+  createSeedPostLaunchItemsForPack,
+  createSeedRetentionCohortsForPack,
+  createSeedRetentionFlowsForPack,
+  createSeedReturnBucketsForPack,
+  createSeedRoutinesForPack,
+  createSeedSopLibraryForPack,
   normalizeStoreId,
   toStoreContext,
 } from "./wave4SeedData";
-import {
-  DEFAULT_HERO_ENTITY_GID,
-  DEFAULT_HERO_NAME,
-  DEFAULT_HERO_SELLING_POINT,
-  DEFAULT_HERO_SKU,
-  STRATEGY_CM3_FLOOR_PCT,
-  computeExactStrategyPricingMatrix,
-  computeExactValleyAnalysis,
-  resolveStrategyCurrency,
-  roundHalfUpNumber,
-} from "./strategyMediaCalc";
 
 interface LaunchpadScopeState {
   mode: LaunchpadMode;
@@ -89,6 +90,7 @@ interface RoutinesScopeState {
   routines: RoutineItem[];
   postLaunchItems: PostLaunchTrackItem[];
   interceptedToday: number;
+  allowedL3Actions: string[];
 }
 
 interface FulfillmentScopeState {
@@ -108,7 +110,7 @@ interface GovernanceScopeState {
 }
 
 interface Wave4StoreState {
-  stores: StoreSummary[];
+  activatedStores: Set<string>;
   launchpadByScope: Map<string, LaunchpadScopeState>;
   routinesByScope: Map<string, RoutinesScopeState>;
   fulfillmentByScope: Map<string, FulfillmentScopeState>;
@@ -116,11 +118,21 @@ interface Wave4StoreState {
   governanceByScope: Map<string, GovernanceScopeState>;
 }
 
-const GLOBAL_WAVE4_KEY = "__abiShopifyWave4StoreV1";
+const GLOBAL_WAVE4_KEY = "__abiShopifyWave4StoreV8";
 
 type GlobalWithWave4 = typeof globalThis & {
   [GLOBAL_WAVE4_KEY]?: Wave4StoreState;
 };
+
+type Obj = Record<string, unknown>;
+
+function asObj(v: unknown): Obj {
+  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {};
+}
+
+function asStr(v: unknown, fb = ""): string {
+  return typeof v === "string" ? v : fb;
+}
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -130,7 +142,7 @@ function getWave4State(): Wave4StoreState {
   const g = globalThis as GlobalWithWave4;
   if (!g[GLOBAL_WAVE4_KEY]) {
     g[GLOBAL_WAVE4_KEY] = {
-      stores: clone(STORE_CATALOG),
+      activatedStores: new Set<string>(),
       launchpadByScope: new Map(),
       routinesByScope: new Map(),
       fulfillmentByScope: new Map(),
@@ -142,14 +154,37 @@ function getWave4State(): Wave4StoreState {
 }
 
 function scopeKey(ctx: StoreIsolationContext): string {
-  return `${ctx.tenant_id}::${normalizeStoreId(ctx.store_id)}`;
+  return `${ctx.tenant_id}::${normalizeStoreId(ctx.store_id, ctx.tenant_id)}`;
 }
 
 function ensureCtx(ctx: StoreIsolationContext): StoreIsolationContext {
-  const normalizedId = normalizeStoreId(ctx.store_id);
+  const normalizedId = normalizeStoreId(ctx.store_id, ctx.tenant_id);
   return toStoreContext(normalizedId, {
     tenant_id: ctx.tenant_id,
     brand_id: ctx.brand_id,
+  });
+}
+
+function marketOf(ctx: StoreIsolationContext): Exclude<MarketCode, "ALL"> {
+  const m = resolvePackForContext(ctx).store.market_code.toUpperCase();
+  if (m === "EU" || m === "UK" || m === "CA" || m === "DE" || m === "FR" || m === "IT" || m === "ES" || m === "SE") {
+    return m;
+  }
+  return "US";
+}
+
+function brandStoresForContext(ctx: StoreIsolationContext): StoreSummary[] {
+  const state = getWave4State();
+  const brand = findBrandByTenant(ctx.tenant_id);
+  if (!brand) {
+    return [];
+  }
+  return brand.stores.map((st) => {
+    const summary = toStoreSummary(brand, st);
+    if (state.activatedStores.has(`${brand.tenant_id}::${st.store_id}`)) {
+      return { ...summary, status_code: "ACTIVE", status_label: "运行中" };
+    }
+    return summary;
   });
 }
 
@@ -168,19 +203,13 @@ function makeSimpleProposal(
     urgent?: boolean;
   },
 ): ProposalRecord {
+  const { vertical, cm3FloorPct } = resolvePackForContext(ctx);
+  const floorText = cm3FloorPct.toFixed(1);
   const now = new Date();
   const nowIso = now.toISOString();
   const hh = String(now.getUTCHours()).padStart(2, "0");
   const mm = String(now.getUTCMinutes()).padStart(2, "0");
   const proposalId = generateProposalId(opts.prefix);
-  const market =
-    ctx.store_id === "str_momcozy_eu"
-      ? "EU"
-      : ctx.store_id === "str_momcozy_uk"
-        ? "UK"
-        : ctx.store_id === "str_momcozy_ca"
-          ? "CA"
-          : "US";
 
   return {
     proposal_id: proposalId,
@@ -188,7 +217,7 @@ function makeSimpleProposal(
     store_id: ctx.store_id,
     entity_gid: `gid://shopify/Product/${opts.skuCode}`,
     sku_code: opts.skuCode,
-    market,
+    market: marketOf(ctx),
     title: opts.title,
     plain_title: opts.title,
     summary: opts.summary,
@@ -206,8 +235,8 @@ function makeSimpleProposal(
       },
     ],
     checkout_check_steps: [
-      { title: "同款不同尺码分开两行", passed: true, detail: "加购拆分规则正常。" },
-      { title: "自动折扣金额核算准确", passed: true, detail: "价格与利润底线核对一致。" },
+      { title: "同款不同规格分开两行", passed: true, detail: "加购拆分规则正常。" },
+      { title: "自动折扣金额核算准确", passed: true, detail: `价格与 ${floorText}% 利润底线核对一致。` },
       { title: "0 元赠品安全不倒贴", passed: true, detail: "赠品随单规则安全。" },
       { title: "详情页与购物车 0 报错", passed: true, detail: "模拟结账全程 0 报错。" },
     ],
@@ -226,8 +255,8 @@ function makeSimpleProposal(
       { field: opts.categoryLabel, label: opts.categoryLabel, before: opts.beforeText, after: opts.afterText },
     ],
     gate_results: [
-      { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "母婴规范校验通过" },
-      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "高于 28% 安全底线" },
+      { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: `${vertical.short_label}规范校验通过` },
+      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `高于 ${floorText}% 安全底线` },
       { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "范围可控，支持撤回" },
       { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "模拟结账零报错" },
     ],
@@ -235,9 +264,9 @@ function makeSimpleProposal(
       { evidence_id: `EV-${proposalId}`, grade: "E", source: "系统巡检", summary: opts.summary },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
-      after_cm3_pct: 28.8,
-      guardrail_floor_pct: 28.0,
+      before_cm3_pct: cm3FloorPct + 0.4,
+      after_cm3_pct: cm3FloorPct + 0.8,
+      guardrail_floor_pct: cm3FloorPct,
       delta_pp: 0.4,
       estimated_revenue_impact_usd: opts.impactUsd,
       note: "确认上线后自动跟踪 7 天效果，支持一键撤回。",
@@ -260,10 +289,9 @@ function makeSimpleProposal(
 
 export function listStores(ctx: StoreIsolationContext): StoresListResponse {
   const normalized = ensureCtx(ctx);
-  const state = getWave4State();
   return {
     active_store_id: normalized.store_id,
-    stores: clone(state.stores),
+    stores: clone(brandStoresForContext(normalized)),
   };
 }
 
@@ -274,26 +302,15 @@ export function getFinanceReconciliation(
   ctx: StoreIsolationContext,
 ): FinanceReconciliationPayload {
   const normalized = ensureCtx(ctx);
-  const validPeriod: FinancePeriod =
-    period === "7d" || period === "month" ? period : "today";
-  const summary = findStoreSummary(normalized.store_id);
-  const symbol = summary?.currency_symbol ?? "$";
-  const scale =
-    normalized.store_id === "str_momcozy_eu"
-      ? 0.68
-      : normalized.store_id === "str_momcozy_uk"
-        ? 0.42
-        : normalized.store_id === "str_momcozy_ca"
-          ? 0.12
-          : 1;
-
-  const built = buildFinanceWaterfall(validPeriod, symbol, scale);
+  const validPeriod: FinancePeriod = period === "7d" || period === "month" ? period : "today";
+  const { store } = resolvePackForContext(normalized);
+  const built = buildFinanceWaterfallForPack(validPeriod, normalized);
   return {
     context: normalized,
     period: validPeriod,
     period_label: built.periodLabel,
     synced_at_label: "09:30 自动核对",
-    currency_symbol: symbol,
+    currency_symbol: store.currency_symbol,
     above_floor: built.aboveFloor,
     floor_badge_label: built.floorBadge,
     waterfall_rows: built.rows,
@@ -311,10 +328,10 @@ function getLaunchpadScope(ctx: StoreIsolationContext): LaunchpadScopeState {
   const key = scopeKey(ctx);
   let lp = state.launchpadByScope.get(key);
   if (!lp) {
-    const storeRow = state.stores.find((s) => s.store_id === ctx.store_id);
+    const { store } = resolvePackForContext(ctx);
     lp = {
       mode: "migration",
-      storeStatus: storeRow?.status_code === "ACTIVE" ? "ACTIVE" : "PROVISIONING",
+      storeStatus: store.store_status.toUpperCase() === "ACTIVE" ? "ACTIVE" : "PROVISIONING",
       step5Result: null,
     };
     state.launchpadByScope.set(key, lp);
@@ -325,7 +342,6 @@ function getLaunchpadScope(ctx: StoreIsolationContext): LaunchpadScopeState {
 export function getLaunchpadState(ctx: StoreIsolationContext): LaunchpadStatePayload {
   const normalized = ensureCtx(ctx);
   const lp = getLaunchpadScope(normalized);
-  const isCanada = normalized.store_id === "str_momcozy_ca";
   const step5Done = Boolean(lp.step5Result?.passed);
   const step6Done = lp.storeStatus === "ACTIVE" && step5Done;
   const completedSteps = step6Done ? 6 : step5Done ? 5 : 3;
@@ -338,18 +354,18 @@ export function getLaunchpadState(ctx: StoreIsolationContext): LaunchpadStatePay
     completed_steps: completedSteps,
     total_steps: 6,
     steps: [
-      { step_number: 1, title: "选品与定位", status: "DONE", status_label: "已通过" },
+      { step_number: 1, title: "画像与定位", status: "DONE", status_label: "已通过" },
       { step_number: 2, title: "主题与合规页", status: "DONE", status_label: "已通过" },
       { step_number: 3, title: "支付与税费", status: "DONE", status_label: "已通过" },
       { step_number: 4, title: "首批商品上架", status: step5Done ? "DONE" : "ACTIVE", status_label: step5Done ? "已通过" : "进行中" },
       { step_number: 5, title: "模拟下单压测", status: step5Done ? "DONE" : "ACTIVE", status_label: step5Done ? "压测通过" : "待压测" },
       { step_number: 6, title: "正式开站移交", status: step6Done ? "DONE" : step5Done ? "ACTIVE" : "LOCKED", status_label: step6Done ? "已移交" : step5Done ? "可移交" : "未解锁" },
     ],
-    step4_checklist: createSeedLaunchpadChecklist(normalized.display_name, isCanada),
+    step4_checklist: createSeedLaunchpadChecklistForPack(normalized),
     redirect_rule_count: 142,
     redirect_check_summary: "老站迁移模式校验：已导入 142 条旧链接 301 重定向规则，防止老客搜索流量流失",
     redirect_all_valid: true,
-    safety_checks: createSeedLaunchpadSafety(normalized.currency_code ?? "USD"),
+    safety_checks: createSeedLaunchpadSafetyForPack(normalized),
     step5_e2e_result: lp.step5Result ? clone(lp.step5Result) : null,
     step6_unlocked: step5Done,
   };
@@ -371,32 +387,45 @@ export function setLaunchpadMode(
 export function runLaunchpadStep5E2E(ctx: StoreIsolationContext): LaunchpadRunE2EResponse {
   const normalized = ensureCtx(ctx);
   const lp = getLaunchpadScope(normalized);
+  const { brand, store, cm3FloorPct } = resolvePackForContext(normalized);
+  const lpRoot = asObj(brand.demo_fixtures.launchpad);
+  const byStore = asObj(lpRoot.by_store);
+  const sf = Object.keys(asObj(byStore[store.store_id])).length > 0
+    ? asObj(byStore[store.store_id])
+    : asObj(byStore[brand.launchpad_default_store_id]);
+  const lineA = asStr(asObj(sf.e2e_cart_line_a).variant_label, "规格 A");
+  const lineB = asStr(asObj(sf.e2e_cart_line_b).variant_label, "规格 B");
+  const giftSku = asStr(sf.e2e_gift_sku, "GIFT");
   const now = new Date();
   const timeLabel = `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
+
   const result: LaunchpadE2EResult = {
     passed: true,
     ran_at: timeLabel,
     summary: `${normalized.display_name} 模拟下单压测全部通过，已解锁第 6 步正式开站移交。`,
     steps: [
       {
-        title: "同款不同配件自动分两行",
+        title: "同款不同规格自动分两行",
         passed: true,
-        detail: "同时加购 24mm 与 27mm 喇叭口，购物车独立分两行、属性互不覆盖。",
+        detail: `同时加购 ${lineA} 与 ${lineB}，购物车独立分两行、属性互不覆盖。`,
       },
       {
         title: "满减折扣与 0 元赠品实付准确",
         passed: true,
-        detail: "实测满减后误差 0.00，赠品未拉穿订单总价。",
+        detail: `实测满减后误差 0.00，赠品 ${giftSku} 未拉穿订单总价且守住 ${cm3FloorPct.toFixed(1)}% 净利底线。`,
       },
       {
         title: "桌面端与手机端结账全程零报错",
         passed: true,
-        detail: "首屏打开 1.4 秒，加购与支付流程顺畅。",
+        detail: "首屏加载流畅，加购与支付流程 0 报错。",
       },
       {
         title: "旧链接 301 重定向与税费核验通过",
         passed: true,
-        detail: lp.mode === "migration" ? "142 条旧链接 301 规则无死链与循环。" : "新站默认链接结构与当地税率匹配。",
+        detail:
+          lp.mode === "migration"
+            ? "142 条旧链接 301 规则无死链与循环。"
+            : `新站链接结构与 ${store.currency_code} 税率口径匹配。`,
       },
     ],
   };
@@ -419,11 +448,7 @@ export function completeLaunchpad(ctx: StoreIsolationContext): LaunchpadComplete
   }
   lp.storeStatus = "ACTIVE";
   const state = getWave4State();
-  const storeRow = state.stores.find((s) => s.store_id === normalized.store_id);
-  if (storeRow) {
-    storeRow.status_code = "ACTIVE";
-    storeRow.status_label = "运行中";
-  }
+  state.activatedStores.add(scopeKey(normalized));
   return {
     unlocked: true,
     store_status: "ACTIVE",
@@ -432,7 +457,7 @@ export function completeLaunchpad(ctx: StoreIsolationContext): LaunchpadComplete
   };
 }
 
-/* ---------- Screen 05: Routines & Reverify ---------- */
+/* ---------- Screen 05: Routines & Reverify + m00 Onboarding Apply ---------- */
 
 function getRoutinesScope(ctx: StoreIsolationContext): RoutinesScopeState {
   const state = getWave4State();
@@ -440,13 +465,41 @@ function getRoutinesScope(ctx: StoreIsolationContext): RoutinesScopeState {
   let rs = state.routinesByScope.get(key);
   if (!rs) {
     rs = {
-      routines: createSeedRoutines(),
-      postLaunchItems: createSeedPostLaunchItems(),
+      routines: createSeedRoutinesForPack(ctx),
+      postLaunchItems: createSeedPostLaunchItemsForPack(ctx),
       interceptedToday: 2,
+      allowedL3Actions: [],
     };
     state.routinesByScope.set(key, rs);
   }
   return rs;
+}
+
+export function applyOnboardingPlanToScope(
+  plan: OnboardingActivationPlan,
+  ctx: StoreIsolationContext,
+): OnboardingApplyResponse {
+  const normalized = ensureCtx(ctx);
+  const rs = getRoutinesScope(normalized);
+  const enabledSet = new Set(plan.enabled_routine_ids);
+  for (const item of rs.routines) {
+    item.enabled = enabledSet.has(item.routine_id);
+  }
+  rs.allowedL3Actions = [...plan.allowed_l3_actions];
+  const { brand } = resolvePackForContext(normalized);
+  return {
+    applied: true,
+    tenant_id: normalized.tenant_id,
+    store_id: normalized.store_id,
+    brand_id: brand.brand_id,
+    enabled_routine_count: plan.enabled_routine_count,
+    paused_routine_count: plan.paused_routine_count,
+    enabled_routine_ids: [...plan.enabled_routine_ids],
+    paused_routine_ids: [...plan.paused_routine_ids],
+    allowed_l3_actions: [...plan.allowed_l3_actions],
+    plan: clone(plan),
+    message: `已为 ${normalized.display_name} 应用画像方案：开启 ${plan.enabled_routine_count} 项、暂停 ${plan.paused_routine_count} 项巡检，红线锁定 ${plan.cm3_floor_pct.toFixed(1)}%。`,
+  };
 }
 
 export function getRoutinesOverview(ctx: StoreIsolationContext): RoutinesOverviewPayload {
@@ -494,6 +547,8 @@ export function dryRunRoutine(
 ): RoutineDryRunResponse {
   const normalized = ensureCtx(ctx);
   const rs = getRoutinesScope(normalized);
+  const { brand, store, cm3FloorPct } = resolvePackForContext(normalized);
+  const heroSku = getBrandStrategyFixture(brand).hero_sku;
   const item = rs.routines.find((r) => r.routine_id === routineId);
   if (!item) {
     throw new ControlPlaneHttpError(404, `未找到巡检项 ${routineId}`);
@@ -506,16 +561,17 @@ export function dryRunRoutine(
   let detail = "全部检查条件在安全阈值内，无需人工审批。";
 
   if (item.routine_id === "RT-01" || item.routine_id === "RT-03" || item.routine_id === "DL-03") {
-    const symbol = normalized.currency_symbol ?? "$";
+    const sym = store.currency_symbol;
+    const floorText = cm3FloorPct.toFixed(1);
     const prop = makeSimpleProposal(normalized, {
       prefix: "PROP-RTN",
-      skuCode: item.routine_id === "RT-03" ? "SKU-MC-S9P" : "SKU-MC-V1P",
+      skuCode: heroSku,
       title: `巡检拦截：${item.title}`,
       summary: `${item.trigger_desc}触发阈值，已生成待确认保护方案。`,
       categoryLabel: item.routine_id === "RT-03" ? "紧急广告止损" : "自动巡检建议",
-      impactLabel: `预估保护毛利 ${symbol}1,840`,
+      impactLabel: `预估保护毛利 ${sym}1,840`,
       impactUsd: 1840,
-      beforeText: "存在低于 28% 毛利或断货广告浪费风险",
+      beforeText: `存在低于 ${floorText}% 毛利或断货广告浪费风险`,
       afterText: "自动暂停或拦截高风险动作，补货/调价后恢复",
       urgent: item.routine_id === "RT-03",
     });
@@ -581,10 +637,9 @@ function getFulfillmentScope(ctx: StoreIsolationContext): FulfillmentScopeState 
   const key = scopeKey(ctx);
   let fs = state.fulfillmentByScope.get(key);
   if (!fs) {
-    const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
     fs = {
-      items: createSeedFulfillmentItems(symbol),
-      returnBuckets: createSeedReturnBuckets(),
+      items: createSeedFulfillmentItemsForPack(ctx),
+      returnBuckets: createSeedReturnBucketsForPack(ctx),
     };
     state.fulfillmentByScope.set(key, fs);
   }
@@ -594,21 +649,24 @@ function getFulfillmentScope(ctx: StoreIsolationContext): FulfillmentScopeState 
 export function getFulfillmentOverview(ctx: StoreIsolationContext): FulfillmentOverviewPayload {
   const normalized = ensureCtx(ctx);
   const fs = getFulfillmentScope(normalized);
-  const symbol = normalized.currency_symbol ?? "$";
+  const { store } = resolvePackForContext(normalized);
+  const sym = store.currency_symbol;
   const counts = getPendingCountsForStore(normalized);
+  const totalReturns = fs.returnBuckets.reduce((sum, b) => sum + b.order_count, 0) + 28;
+  const clearanceCount = fs.items.filter((i) => i.object_kind === "CLEARANCE_SKU").length;
   return {
     context: normalized,
     kpis: {
       high_risk_orders_count: fs.items.filter((i) => i.object_kind === "ORDER" && !i.handled_status).length,
-      high_risk_savings_display: `${symbol}2,640`,
-      overdue_3pl_count: fs.items.some((i) => i.object_kind === "WAREHOUSE_SLA" && !i.handled_status) ? 11 : 0,
-      aged_clearance_sku_count: 6,
-      aged_capital_display: `${symbol}34,800`,
-      return_rate_display: "4.6%",
-      recoverable_share_display: "38%",
+      high_risk_savings_display: `${sym}2,640`,
+      overdue_3pl_count: fs.items.filter((i) => i.object_kind === "WAREHOUSE_SLA" && !i.handled_status).length,
+      aged_clearance_sku_count: Math.max(1, clearanceCount),
+      aged_capital_display: `${sym}34,800`,
+      return_rate_display: "3.9%",
+      recoverable_share_display: fs.returnBuckets[0]?.share_label.split("·")[0]?.trim() || "39%",
     },
     items: clone(fs.items),
-    return_total_count: 129,
+    return_total_count: totalReturns,
     return_buckets: clone(fs.returnBuckets),
     pending_count: counts.total,
     pending_l2_count: counts.l2,
@@ -676,23 +734,24 @@ export function proposeClearanceForSku(
 ): ClearanceProposeResponse {
   const normalized = ensureCtx(ctx);
   const fs = getFulfillmentScope(normalized);
+  const { store } = resolvePackForContext(normalized);
   const item = fs.items.find(
     (i) => i.object_kind === "CLEARANCE_SKU" && (i.sku === sku || i.object_id === sku),
   );
   if (!item) {
     throw new ControlPlaneHttpError(404, `未找到待清仓商品 ${sku}`);
   }
-  const symbol = normalized.currency_symbol ?? "$";
+  const sym = store.currency_symbol;
   const prop = makeSimpleProposal(normalized, {
     prefix: "PROP-CLR",
     skuCode: sku,
-    title: `滞销清仓方案：${item.title} 降价 25% 捆绑清仓`,
+    title: `滞销清仓方案：${item.title} 捆绑清仓`,
     summary: "按保本底价测算无亏损，确认后启动限时清仓。",
     categoryLabel: "滞销清仓",
-    impactLabel: `预计回笼资金 ${symbol}12,800`,
+    impactLabel: `预计回笼资金 ${sym}12,800`,
     impactUsd: 12800,
-    beforeText: "原价在售，库龄 112 天动销缓慢",
-    afterText: "降价 25% 捆绑热销配件清仓，高于保本底价",
+    beforeText: "原价在售，超 90 天库龄动销缓慢",
+    afterText: "按保本底价捆绑热销配件清仓，释放现金流",
   });
   addProposalToStore(normalized, prop);
   item.handled_status = `已送审 (${prop.proposal_id})`;
@@ -713,6 +772,8 @@ export function routeReturnCategory(
 ): ReturnRouteResponse {
   const normalized = ensureCtx(ctx);
   const fs = getFulfillmentScope(normalized);
+  const { brand, store } = resolvePackForContext(normalized);
+  const heroSku = getBrandStrategyFixture(brand).hero_sku;
   const raw = category.trim();
   const aliasMap: Record<
     string,
@@ -736,8 +797,8 @@ export function routeReturnCategory(
       bucket: {
         category_key: "buyer_expectation",
         title: "常规无理由退货",
-        share_label: "29% · 37 单",
-        order_count: 37,
+        share_label: "28% · 28 单",
+        order_count: 28,
         sample_reason: "未拆封常规退回，按标准入库复检处理",
         action_label: "已归档常规退货",
         routed_status: "已归档常规流程",
@@ -763,30 +824,30 @@ export function routeReturnCategory(
 
   if (bucket.category_key === "buyer_expectation") {
     actionType = "PDP_REWRITE_PROPOSAL";
-    const symbol = normalized.currency_symbol ?? "$";
+    const sym = store.currency_symbol;
     const prop = makeSimpleProposal(normalized, {
       prefix: "PROP-RTB",
-      skuCode: "SKU-MC-S12P",
-      title: "退货闭环改稿：优化口径与鸭嘴阀安装提示",
-      summary: `基于近 14 天 ${bucket.order_count} 笔预期误解退货自动起草详情页改稿。`,
+      skuCode: heroSku,
+      title: `退货闭环改稿：${bucket.title}详情首屏优化`,
+      summary: `基于近 14 天 ${bucket.order_count} 笔预期误解退货自动起草详情页改稿（${bucket.sample_reason}）。`,
       categoryLabel: "详情页改稿",
-      impactLabel: `预估每月挽回 ${symbol}4,200`,
+      impactLabel: `预估每月挽回 ${sym}4,200`,
       impactUsd: 4200,
-      beforeText: "安装步骤藏在说明书末尾，口径说明不醒目",
-      afterText: "首屏增加 24mm/27mm 对照提示与 15 秒防漏奶安装图",
+      beforeText: "关键使用说明隐藏在说明书末页，买家易误解退货",
+      afterText: `首屏补齐清晰图文操作指引：${bucket.sample_reason}`,
     });
     addProposalToStore(normalized, prop);
     proposalId = prop.proposal_id;
     bucket.routed_status = `已转改稿 (${proposalId})`;
-    message = "已将 49 单买家预期误解退货转为详情页改稿提案，请前往「待我确认」。";
+    message = `已将 ${bucket.order_count} 单买家预期误解退货转为详情页改稿提案，请前往「待我确认」。`;
   } else if (bucket.category_key === "quality_defect") {
     actionType = "SUPPLY_CHAIN_TICKET";
     bucket.routed_status = "已推送供应链";
-    message = "已将 31 单质量缺陷反馈整理为批次核查工单并推送供应链。";
+    message = `已将 ${bucket.order_count} 单质量缺陷反馈整理为批次核查工单并推送供应链。`;
   } else {
     actionType = "RISK_WATCHLIST";
     bucket.routed_status = "已加入风控名单";
-    message = "已将 12 单疑似恶意退货账号加入风控重点核验名单。";
+    message = `已将 ${bucket.order_count} 单疑似恶意退货账号加入风控重点核验名单。`;
   }
 
   const counts = getPendingCountsForStore(normalized);
@@ -809,32 +870,43 @@ function getRetentionScope(ctx: StoreIsolationContext): RetentionScopeState {
   const key = scopeKey(ctx);
   let rt = state.retentionByScope.get(key);
   if (!rt) {
-    const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
     rt = {
-      cohorts: createSeedRetentionCohorts(symbol),
-      flows: createSeedRetentionFlows(symbol),
+      cohorts: createSeedRetentionCohortsForPack(ctx),
+      flows: createSeedRetentionFlowsForPack(ctx),
     };
     state.retentionByScope.set(key, rt);
   }
   return rt;
 }
 
+function getOptOutLabel(ctx: StoreIsolationContext): string {
+  const { brand, store } = resolvePackForContext(ctx);
+  const rRoot = asObj(brand.demo_fixtures.retention);
+  const byStore = asObj(rRoot.by_store);
+  const sf = Object.keys(asObj(byStore[store.store_id])).length > 0
+    ? asObj(byStore[store.store_id])
+    : asObj(byStore[brand.default_store_id]);
+  return asStr(sf.opt_out_label, "已退订客户");
+}
+
 export function getRetentionOverview(ctx: StoreIsolationContext): RetentionOverviewPayload {
   const normalized = ensureCtx(ctx);
   const rt = getRetentionScope(normalized);
-  const symbol = normalized.currency_symbol ?? "$";
+  const { store } = resolvePackForContext(normalized);
+  const sym = store.currency_symbol;
   const counts = getPendingCountsForStore(normalized);
+  const totalRecall = rt.cohorts.reduce((sum, c) => sum + c.estimated_revenue_usd, 0);
   return {
     context: normalized,
     kpis: {
       repeat_share_display: "31.8%",
       repeat_delta_label: "较上月 +3.4%",
-      active_subscribers_display: "4,620 人",
-      subscriber_revenue_display: `月均稳定回款 ${symbol}78,540`,
-      flow_revenue_display: `${symbol}41,280`,
+      active_subscribers_display: "4,620 户",
+      subscriber_revenue_display: `预估可召回 ${sym}${totalRecall.toLocaleString("en-US")}`,
+      flow_revenue_display: `${sym}41,280`,
       flow_share_label: "占近 30 天全店营收 18.2%",
-      upsell_aov_display: `+${symbol}16.40`,
-      upsell_attach_label: "配件顺手买加购率 24.5%",
+      upsell_aov_display: `+${sym}16.40`,
+      upsell_attach_label: "核心耗材顺手买加购率 24.5%",
     },
     cohorts: clone(rt.cohorts),
     flows: clone(rt.flows),
@@ -849,23 +921,24 @@ export function triggerRetentionAction(
 ): RetentionActionResponse {
   const normalized = ensureCtx(ctx);
   const rt = getRetentionScope(normalized);
-  const symbol = normalized.currency_symbol ?? "$";
+  const { store } = resolvePackForContext(normalized);
+  const sym = store.currency_symbol;
+  const optOut = getOptOutLabel(normalized);
 
-  // 兼容控制面标准请求体：{ action_key, title?, note? }
   if (body.action_key?.trim() && (!body.action_type || !body.target_id)) {
     const actionKey = body.action_key.trim();
-    const title = (body.title?.trim() || `复购留存动作：${actionKey}（自动排除断奶退订客户）`);
-    const note = body.note?.trim() || "已排除已断奶退订用户，确认后按分群触达。";
+    const title = body.title?.trim() || `复购留存动作：${actionKey}（自动排除${optOut}）`;
+    const note = body.note?.trim() || `已排除${optOut}，确认后按周期分群触达。`;
     const prop = makeSimpleProposal(normalized, {
       prefix: "PROP-RET",
       skuCode: actionKey,
       title,
       summary: note,
       categoryLabel: "复购运营",
-      impactLabel: `预估增收 ${symbol}18,600`,
+      impactLabel: `预估增收 ${sym}18,600`,
       impactUsd: 18600,
       beforeText: `复购动作 ${actionKey} 尚未提交上线`,
-      afterText: "排除已断奶退订客户后按分群触达，上线后盯盘 7 天",
+      afterText: `排除${optOut}后按分群触达，上线后盯盘 7 天`,
     });
     addProposalToStore(normalized, prop);
     const counts = getPendingCountsForStore(normalized);
@@ -880,12 +953,6 @@ export function triggerRetentionAction(
     };
   }
 
-  let title = "";
-  let summary = "";
-  let impactUsd = 0;
-  let beforeText = "";
-  let afterText = "";
-
   if (!body.action_type || !body.target_id?.trim()) {
     throw new ControlPlaneHttpError(400, "缺少有效的 action_key 或 action_type + target_id");
   }
@@ -895,21 +962,17 @@ export function triggerRetentionAction(
     if (!flow) {
       throw new ControlPlaneHttpError(404, `未找到自动化流 ${body.target_id}`);
     }
-    title = "优化购物车配件增销：新增 27mm 适配推荐";
-    summary = "根据主机尺码自动匹配 24mm 或 27mm 备用阀推荐，提升客单价。";
-    impactUsd = 8600;
-    beforeText = "仅推荐 24mm 备用阀，忽略 27mm 主机用户";
-    afterText = "按购物车主机口径动态推荐对应尺寸备用阀";
+    const impactUsd = 8600;
     const prop = makeSimpleProposal(normalized, {
       prefix: "PROP-RET",
       skuCode: flow.flow_id,
-      title,
-      summary,
+      title: `优化购物车耗材增销：${flow.title}`,
+      summary: flow.hint_text || "按主品型号智能匹配高毛利耗材配件推荐，提升客单价。",
       categoryLabel: "增销优化",
-      impactLabel: `预估月增收 ${symbol}${impactUsd.toLocaleString("en-US")}`,
+      impactLabel: `预估月增收 ${sym}${impactUsd.toLocaleString("en-US")}`,
       impactUsd,
-      beforeText,
-      afterText,
+      beforeText: "仅展示单一默认配件推荐",
+      afterText: "按购物车主品动态匹配对应原厂替换耗材与配件组合",
     });
     addProposalToStore(normalized, prop);
     flow.pending_proposal_id = prop.proposal_id;
@@ -929,21 +992,17 @@ export function triggerRetentionAction(
   if (!cohort) {
     throw new ControlPlaneHttpError(404, `未找到目标人群 ${body.target_id}`);
   }
-  title = `${cohort.action_label}：${cohort.title}（${cohort.size_label}）`;
-  summary = `针对「${cohort.stage_label}」人群发起精准触达，已排除已断奶退订用户。`;
-  impactUsd = cohort.estimated_revenue_usd;
-  beforeText = "暂无自动化触达方案，部分老客错过换新期";
-  afterText = `确认后按宝宝月龄精准发送「${cohort.action_label}」`;
+  const impactUsd = cohort.estimated_revenue_usd;
   const prop = makeSimpleProposal(normalized, {
     prefix: "PROP-RET",
     skuCode: cohort.cohort_id,
-    title,
-    summary,
+    title: `${cohort.action_label}：${cohort.title}（${cohort.size_label}）`,
+    summary: `针对「${cohort.stage_label}」人群发起精准触达，已排除${optOut}。`,
     categoryLabel: "复购运营",
-    impactLabel: `预估增收 ${symbol}${impactUsd.toLocaleString("en-US")}`,
+    impactLabel: `预估增收 ${sym}${impactUsd.toLocaleString("en-US")}`,
     impactUsd,
-    beforeText,
-    afterText,
+    beforeText: "暂无自动化触达方案，部分老客错过耗材换新窗口",
+    afterText: `确认后按购后周期精准发送「${cohort.action_label}」`,
   });
   addProposalToStore(normalized, prop);
   cohort.pending_proposal_id = prop.proposal_id;
@@ -966,10 +1025,11 @@ function getGovernanceScope(ctx: StoreIsolationContext): GovernanceScopeState {
   const key = scopeKey(ctx);
   let gov = state.governanceByScope.get(key);
   if (!gov) {
+    const initialExceptions = createSeedExceptionsForPack(ctx);
     gov = {
-      exceptions: createSeedExceptions(),
+      exceptions: initialExceptions,
       sources: createSeedFreshnessSources(),
-      exceptionSeq: 4,
+      exceptionSeq: initialExceptions.length,
     };
     state.governanceByScope.set(key, gov);
   }
@@ -979,8 +1039,10 @@ function getGovernanceScope(ctx: StoreIsolationContext): GovernanceScopeState {
 export function getGovernanceOverview(ctx: StoreIsolationContext): GovernanceOverviewPayload {
   const normalized = ensureCtx(ctx);
   const gov = getGovernanceScope(normalized);
-  const state = getWave4State();
+  const stores = brandStoresForContext(normalized);
   const counts = getPendingCountsForStore(normalized);
+  const sopItems = createSeedSopLibraryForPack(normalized);
+  const complianceRules = createSeedComplianceRulesForPack(normalized);
 
   return {
     context: normalized,
@@ -988,7 +1050,7 @@ export function getGovernanceOverview(ctx: StoreIsolationContext): GovernanceOve
       {
         card_id: "SEC-01",
         title: "已隔离店铺数",
-        value_display: `${state.stores.length} 个站点`,
+        value_display: `${stores.length} 个站点`,
         detail: "数据完全独立，互不串店",
       },
       {
@@ -1004,11 +1066,11 @@ export function getGovernanceOverview(ctx: StoreIsolationContext): GovernanceOve
         detail: "全部设有限期，到期自动失效",
       },
     ],
-    stores: clone(state.stores),
+    stores: clone(stores),
     exceptions: clone(gov.exceptions),
     sources: clone(gov.sources),
-    sop_items: clone(SEED_SOP_LIBRARY),
-    compliance_rules: clone(SEED_COMPLIANCE_RULES),
+    sop_items: clone(sopItems),
+    compliance_rules: clone(complianceRules),
     basis_counts: {
       platform_count: 142,
       empirical_count: 89,
@@ -1025,10 +1087,7 @@ function isWildcardScope(raw: string): boolean {
   if (lower.includes("*") || lower === "all" || lower === "全部" || lower === "全部商品" || lower === "所有商品") {
     return true;
   }
-  if (/^all\b/.test(lower) || /\ball\s+products\b/.test(lower)) {
-    return true;
-  }
-  return false;
+  return /^all\b/.test(lower) || /\ball\s+products\b/.test(lower);
 }
 
 function parseExpiryDate(raw: string): Date | null {
@@ -1046,6 +1105,7 @@ export function addGovernanceException(
   ctx: StoreIsolationContext,
 ): AddExceptionResponse {
   const normalized = ensureCtx(ctx);
+  const { brand } = resolvePackForContext(normalized);
   const selectorText =
     body.entity_selector && typeof body.entity_selector === "object"
       ? Object.entries(body.entity_selector)
@@ -1059,7 +1119,6 @@ export function addGovernanceException(
   if (!scopeLabel || !fieldRule) {
     throw new ControlPlaneHttpError(400, "缺少有效的适用范围或放行字段");
   }
-
   if (
     isWildcardScope(scopeLabel) ||
     isWildcardScope(fieldRule) ||
@@ -1070,7 +1129,6 @@ export function addGovernanceException(
       "禁止使用通配符（如 * 或全部商品）创建无限范围白名单，请填写具体商品或明确站点范围。",
     );
   }
-
   const lowerExpiry = expiresRaw.toLowerCase();
   if (
     !expiresRaw ||
@@ -1081,7 +1139,6 @@ export function addGovernanceException(
   ) {
     throw new ControlPlaneHttpError(422, "白名单必须设置明确的有限到期日期，禁止永久放行。");
   }
-
   const parsedDate = parseExpiryDate(expiresRaw);
   if (!parsedDate) {
     throw new ControlPlaneHttpError(400, "到期日期格式无效，请使用 YYYY-MM-DD 或 ISO 时间格式。");
@@ -1113,7 +1170,7 @@ export function addGovernanceException(
     rule_code: body.rule_code?.trim() || "UI_SCOPED_EXCEPTION",
     target_field: body.target_field?.trim() || fieldRule,
     reason_code: body.reason_code?.trim() || entry.note,
-    approved_by: body.approved_by?.trim() || "l.chen@momcozy.ops",
+    approved_by: body.approved_by?.trim() || brand.operator_handle,
     expires_at: parsedDate.toISOString(),
   };
 }
@@ -1139,7 +1196,11 @@ export function syncGovernanceSources(ctx: StoreIsolationContext): SyncSourcesRe
 export function searchGovernanceSop(
   query: string,
   group: string,
+  ctx?: StoreIsolationContext,
 ): SopSearchResponse {
+  const resolvedCtx = ctx ? ensureCtx(ctx) : toStoreContext();
+  const sopLib = createSeedSopLibraryForPack(resolvedCtx);
+  const rulesLib = createSeedComplianceRulesForPack(resolvedCtx);
   const q = query.trim().toLowerCase();
   const rawGroup = group.trim();
   const groupAliasMap: Record<string, "setup" | "growth" | "review" | "emergency"> = {
@@ -1163,22 +1224,14 @@ export function searchGovernanceSop(
       : null;
 
   const matchesQuery = (text: string): boolean => {
-    if (!q) {
-      return true;
-    }
-    if (shortAsciiRegex) {
-      return shortAsciiRegex.test(text);
-    }
+    if (!q) return true;
+    if (shortAsciiRegex) return shortAsciiRegex.test(text);
     return text.toLowerCase().includes(q);
   };
 
-  const sopItems = SEED_SOP_LIBRARY.filter((item) => {
-    if (validGroup && item.group_key !== validGroup) {
-      return false;
-    }
-    if (!q) {
-      return true;
-    }
+  const sopItems = sopLib.filter((item) => {
+    if (validGroup && item.group_key !== validGroup) return false;
+    if (!q) return true;
     return (
       matchesQuery(item.title) ||
       matchesQuery(item.code) ||
@@ -1187,13 +1240,9 @@ export function searchGovernanceSop(
     );
   });
 
-  const complianceRules = SEED_COMPLIANCE_RULES.filter((rule) => {
-    if (validGroup && rule.group_key !== validGroup) {
-      return false;
-    }
-    if (!q) {
-      return true;
-    }
+  const complianceRules = rulesLib.filter((rule) => {
+    if (validGroup && rule.group_key !== validGroup) return false;
+    if (!q) return true;
     return (
       matchesQuery(rule.title) ||
       matchesQuery(rule.summary) ||
@@ -1222,30 +1271,25 @@ export function searchGovernanceSop(
 
 const MAX_SHORT_VIDEO_DURATION_SEC = 15.0;
 
-const FORBIDDEN_MEDICAL_OR_EXAGGERATED_PATTERNS: Array<{ label: string; regex: RegExp }> = [
-  { label: "cure mastitis", regex: /\bcure(?:s|d|ing)?\s+mastitis\b/i },
-  { label: "prevent sids", regex: /\bprevent(?:s|ed|ing)?\s+sids\b/i },
-  { label: "clinically proven to cure", regex: /\bclinically\s+proven\s+to\s+cure\b/i },
-  { label: "fda approved treatment", regex: /\bfda[-\s]+approved\s+(?:treatment|cure|drug|therapy)\b/i },
-  { label: "100% painless cure", regex: /\b100%\s*painless\s+cure\b/i },
-  { label: "治疗乳腺炎", regex: /治疗乳腺炎/ },
-  { label: "预防婴儿猝死", regex: /预防婴儿猝死/ },
-  { label: "临床治愈", regex: /临床治愈/ },
-  { label: "100% 根治", regex: /100%\s*根治/ },
-  { label: "医学级根治", regex: /医学级根治/ },
-  { label: "彻底治愈堵奶", regex: /彻底治愈堵奶/ },
+const GENERIC_FORBIDDEN_PATTERNS: Array<{ label: string; regex: RegExp }> = [
+  { label: "治疗/治愈", regex: /治疗|治愈|治病|根治|药效|医疗级|保证治愈/ },
   { label: "第一品牌", regex: /第一品牌/ },
-  { label: "100% 无痛治愈", regex: /100%\s*无痛治愈/ },
-  { label: "治疗", regex: /治疗|治愈|治病|根治|乳腺炎|药效|医疗级|保证治愈/ },
-  { label: "medical claim", regex: /\b(?:cure|diagnos|prevent\s+mastitis|medical\s+grade|fda\s+approved|guaranteed)\b/i },
+  { label: "medical claim", regex: /\b(?:cure|diagnos|medical\s+grade|fda\s+approved|guaranteed)\b/i },
 ];
 
 function formatMoney2(value: number, symbol: string): string {
   return `${symbol}${roundHalfUpNumber(value, 2).toFixed(2)}`;
 }
 
-function containsMedicalClaim(text: string): string | null {
-  for (const item of FORBIDDEN_MEDICAL_OR_EXAGGERATED_PATTERNS) {
+function containsForbiddenClaim(text: string, forbiddenTerms: string[]): string | null {
+  const lower = text.toLowerCase();
+  for (const term of forbiddenTerms) {
+    const cleaned = term.trim();
+    if (cleaned && lower.includes(cleaned.toLowerCase())) {
+      return cleaned;
+    }
+  }
+  for (const item of GENERIC_FORBIDDEN_PATTERNS) {
     if (item.regex.test(text)) {
       return item.label;
     }
@@ -1254,12 +1298,8 @@ function containsMedicalClaim(text: string): string | null {
 }
 
 function isMultiClaimSellingPoint(text: string): boolean {
-  if (/[;；|]/.test(text)) {
-    return true;
-  }
-  if (/\s\+\s|\s\/\s|\s&\s/.test(text)) {
-    return true;
-  }
+  if (/[;；|]/.test(text)) return true;
+  if (/\s\+\s|\s\/\s|\s&\s/.test(text)) return true;
   const enumParts = text
     .split("、")
     .map((part) => part.trim())
@@ -1267,22 +1307,21 @@ function isMultiClaimSellingPoint(text: string): boolean {
   return enumParts.length >= 3;
 }
 
-function buildStrategyMainImages(): StrategyMediaImageSlot[] {
-  const defs: Array<{ slot: number; title: string; scene: string }> = [
-    { slot: 1, title: "主图 01 · 白底全景", scene: "纯白底首图 · 突出穿戴静音机身" },
-    { slot: 2, title: "主图 02 · 42dB 静音对比", scene: "夜间图书馆分贝仪实测场景" },
-    { slot: 3, title: "主图 03 · 零拉扯结构", scene: "食品级硅胶微震贴合剖面示意" },
-    { slot: 4, title: "主图 04 · 尺码测量卡", scene: "17/19/21/24/27mm 喇叭罩选码指引" },
-    { slot: 5, title: "主图 05 · 办公隐形佩戴", scene: "职场妈妈通勤衬衫内无痕佩戴" },
-    { slot: 6, title: "主图 06 · 配件清单图", scene: "双主机/防漏阀/充电线全家福" },
-    { slot: 7, title: "主图 07 · 拆洗消毒图", scene: "硅胶可煮沸/主机仅湿擦边界提示" },
-    { slot: 8, title: "主图 08 · 续航快充图", scene: "Type-C 满电支持全天 6 次吸乳" },
-    { slot: 9, title: "主图 09 · FDA/CE 资质", scene: "欧美市场安全材质与质检背书" },
-  ];
-  return defs.map((item) => ({
+function mapPhaseLabel(phase: string, idx: number): string {
+  const p = phase.trim().toLowerCase();
+  if (p === "hook") return "痛点钩子";
+  if (p === "comparison") return "实测对比";
+  if (p === "cta") return "行动引导";
+  return idx === 0 ? "痛点钩子" : idx === 1 ? "实测对比" : "行动引导";
+}
+
+function buildStrategyMainImagesForPack(ctx: StoreIsolationContext): StrategyMediaImageSlot[] {
+  const { brand } = resolvePackForContext(ctx);
+  const fixture = getBrandStrategyFixture(brand);
+  return fixture.main_image_specs.map((item) => ({
     slot: item.slot,
     title: item.title,
-    scene_label: item.scene,
+    scene_label: item.scene_label,
     resolution: "1600x1600",
     border_purity_label: "边缘纯白 100.0%",
     passed: true,
@@ -1290,84 +1329,44 @@ function buildStrategyMainImages(): StrategyMediaImageSlot[] {
   }));
 }
 
-function buildStrategyShortVideos(durations?: number[]): StrategyMediaShortVideo[] {
+function buildStrategyShortVideosForPack(
+  ctx: StoreIsolationContext,
+  durations?: number[],
+): StrategyMediaShortVideo[] {
+  const { brand } = resolvePackForContext(ctx);
+  const fixture = getBrandStrategyFixture(brand);
   const dur = (idx: number): number => {
     const raw = durations?.[idx];
     return typeof raw === "number" && Number.isFinite(raw) ? roundHalfUpNumber(raw, 2) : 15;
   };
-  const scaleSegs = (
-    total: number,
-    s1: string,
-    s2: string,
-    s3: string,
-  ): StrategyMediaShortVideo["segments"] => {
+  return fixture.short_videos.map((vid, idx) => {
+    const total = dur(idx);
+    const passed = total > 0 && total <= MAX_SHORT_VIDEO_DURATION_SEC;
     const d1 = roundHalfUpNumber(Math.max(0.1, (3 * total) / 15), 2);
     const d2 = roundHalfUpNumber(Math.max(0.1, (7 * total) / 15), 2);
     const d3 = roundHalfUpNumber(Math.max(0.1, total - d1 - d2), 2);
-    return [
-      { window_label: "0–3s", stage_label: "痛点钩子", script: s1, duration_sec: d1 },
-      { window_label: "4–10s", stage_label: "实测对比", script: s2, duration_sec: d2 },
-      {
-        window_label: total > MAX_SHORT_VIDEO_DURATION_SEC ? `11–${total.toFixed(1)}s` : "11–15s",
-        stage_label: "行动引导",
-        script: s3,
-        duration_sec: d3,
-      },
+    const segDurs = [d1, d2, d3];
+    const segWindows = [
+      "0–3s",
+      "4–10s",
+      total > MAX_SHORT_VIDEO_DURATION_SEC ? `11–${total.toFixed(1)}s` : "11–15s",
     ];
-  };
-
-  const defs = [
-    {
-      id: "VID-M10-01",
-      title: "夜间静音吸乳不吵醒宝宝",
-      s1: "半夜吸奶怕吵醒宝宝？",
-      s2: "M10 四十二分贝轻音运行，微震贴合减少拉扯感，妈妈夜里更安心。",
-      s3: "先测尺码再选单品，点击查看详情页配置。",
-    },
-    {
-      id: "VID-M10-02",
-      title: "职场通勤隐形穿戴对比",
-      s1: "开会通勤怎么隐形背奶？",
-      s2: "无需外挂软管，贴合杯型稳固防移位，轻音不打扰身边同事。",
-      s3: "搭配双边套装更省心，先收藏对比规格。",
-    },
-    {
-      id: "VID-M10-03",
-      title: "喇叭罩选码与三步拆洗演示",
-      s1: "吸力偏弱先检查喇叭罩尺寸。",
-      s2: "选对口径并按紧鸭嘴阀，硅胶件可蒸煮消毒，主机仅需湿布擦拭。",
-      s3: "点击核对五档尺码表，减少错拍退货。",
-    },
-  ];
-
-  return defs.map((item, idx) => {
-    const total = dur(idx);
-    const passed = total > 0 && total <= MAX_SHORT_VIDEO_DURATION_SEC;
     return {
-      video_id: item.id,
-      title: item.title,
-      aspect_ratio: "9:16",
+      video_id: vid.video_id,
+      title: vid.title,
+      aspect_ratio: vid.aspect_ratio || "9:16",
       total_duration_sec: total,
       duration_label: `${total.toFixed(1)}s`,
-      segments: scaleSegs(total, item.s1, item.s2, item.s3),
+      segments: vid.segments.map((seg, sIdx) => ({
+        window_label: segWindows[sIdx] ?? seg.time_range_label,
+        stage_label: mapPhaseLabel(seg.phase, sIdx),
+        script: seg.voiceover_script,
+        duration_sec: segDurs[sIdx] ?? seg.duration_sec,
+      })),
       compliance_passed: passed,
       status_label: passed ? "分镜合规" : "待整改",
     };
   });
-}
-
-function computeStrategyPricingMatrix(
-  storeId: string,
-  heroSku: string,
-  overrideTarget?: number,
-  overrideCouponPct?: number,
-): StrategyMediaPricingRow[] {
-  return computeExactStrategyPricingMatrix(
-    storeId,
-    heroSku,
-    overrideTarget,
-    overrideCouponPct,
-  ).rows;
 }
 
 function buildStrategyMediaPayload(
@@ -1381,18 +1380,20 @@ function buildStrategyMediaPayload(
   },
 ): CatalogStrategyMediaPayload {
   const normalized = ensureCtx(ctx);
-  const currency = resolveStrategyCurrency(normalized.store_id);
-  const sku = opts?.sku?.trim() || DEFAULT_HERO_SKU;
-  const sellingPoint = opts?.coreSellingPoint?.trim() || DEFAULT_HERO_SELLING_POINT;
+  const { brand } = resolvePackForContext(normalized);
+  const fixture = getBrandStrategyFixture(brand);
+  const currency = resolveStrategyCurrencyForContext(normalized);
+  const sku = opts?.sku?.trim() || fixture.hero_sku;
+  const sellingPoint = opts?.coreSellingPoint?.trim() || fixture.core_selling_point;
   const counts = getPendingCountsForStore(normalized);
 
   const pricing = computeExactStrategyPricingMatrix(
-    normalized.store_id,
+    normalized,
     sku,
     opts?.targetPrice,
     opts?.couponDiscountPct,
   );
-  const valleyResult = computeExactValleyAnalysis(normalized.store_id);
+  const valleyResult = computeExactValleyAnalysis(normalized);
 
   return {
     context: {
@@ -1404,16 +1405,15 @@ function buildStrategyMediaPayload(
     },
     hero_product: {
       sku,
-      product_name: DEFAULT_HERO_NAME,
-      entity_gid: DEFAULT_HERO_ENTITY_GID,
+      product_name: fixture.product_name,
+      entity_gid: fixture.entity_gid,
       target_status: "DRAFT",
       core_selling_point: sellingPoint,
       selling_point_converged: !isMultiClaimSellingPoint(sellingPoint),
     },
     decision_cards: {
       opportunity_band_display: valleyResult.valley_analysis.opportunity_band_label,
-      opportunity_band_note:
-        `仅 ${valleyResult.opportunity_band_competitor_count} 款竞品（占比 ${valleyResult.opportunity_band_share_pct_text}%），HHI ${valleyResult.hhi_index_text}`,
+      opportunity_band_note: `仅 ${valleyResult.opportunity_band_competitor_count} 款竞品（占比 ${valleyResult.opportunity_band_share_pct_text}%），HHI ${valleyResult.hhi_index_text}`,
       breakeven_and_target_display: `${pricing.main_breakeven_display} / ${pricing.main_target_display}`,
       breakeven_price: pricing.main_breakeven,
       target_price: pricing.main_target,
@@ -1422,14 +1422,9 @@ function buildStrategyMediaPayload(
       media_pack_note: "全部 1600×1600 白底像素实审通过 · 9:16 竖版 ≤15s",
     },
     valley_analysis: valleyResult.valley_analysis,
-    pricing_matrix: computeStrategyPricingMatrix(
-      normalized.store_id,
-      sku,
-      opts?.targetPrice,
-      opts?.couponDiscountPct,
-    ),
-    main_images: buildStrategyMainImages(),
-    short_videos: buildStrategyShortVideos(opts?.videoDurations),
+    pricing_matrix: pricing.rows,
+    main_images: buildStrategyMainImagesForPack(normalized),
+    short_videos: buildStrategyShortVideosForPack(normalized, opts?.videoDurations),
     pending_count: counts.total,
     pending_l2_count: counts.l2,
   };
@@ -1446,7 +1441,11 @@ export function createStrategyMediaPackageDraft(
   ctx: StoreIsolationContext,
 ): StrategyMediaPackageDraftResponse {
   const normalized = ensureCtx(ctx);
-  const sku = body.sku?.trim() || DEFAULT_HERO_SKU;
+  const { brand, vertical, cm3FloorPct } = resolvePackForContext(normalized);
+  const fixture = getBrandStrategyFixture(brand);
+  const forbiddenTerms = vertical.compliance_profile.forbidden_claim_terms;
+  const floorText = cm3FloorPct.toFixed(1);
+  const sku = body.sku?.trim() || fixture.hero_sku;
 
   if (body.selling_points && body.selling_points.length > 1) {
     throw new ControlPlaneHttpError(
@@ -1460,7 +1459,7 @@ export function createStrategyMediaPackageDraft(
       ? body.core_selling_point
       : body.selling_points && body.selling_points.length === 1
         ? body.selling_points[0]
-        : DEFAULT_HERO_SELLING_POINT;
+        : fixture.core_selling_point;
   const sellingPoint = typeof rawSellingPoint === "string" ? rawSellingPoint.trim() : "";
   if (!sellingPoint) {
     throw new ControlPlaneHttpError(422, "核心卖点不能为空，请填写 1 条明确的主卖点。");
@@ -1480,11 +1479,11 @@ export function createStrategyMediaPackageDraft(
       "核心卖点检测到多条卖点堆砌，请收敛为 1 条最能打动买家的单一卖点。",
     );
   }
-  const spMedical = containsMedicalClaim(sellingPoint);
-  if (spMedical) {
+  const spClaim = containsForbiddenClaim(sellingPoint, forbiddenTerms);
+  if (spClaim) {
     throw new ControlPlaneHttpError(
       422,
-      `核心卖点包含母婴违禁宣称「${spMedical}」，请修改为客观使用体验描述。`,
+      `核心卖点包含${vertical.short_label}违禁宣称「${spClaim}」，请修改为客观使用体验描述。`,
     );
   }
 
@@ -1494,11 +1493,11 @@ export function createStrategyMediaPackageDraft(
     }
     for (const script of body.video_scripts) {
       if (typeof script === "string") {
-        const med = containsMedicalClaim(script);
-        if (med) {
+        const hit = containsForbiddenClaim(script, forbiddenTerms);
+        if (hit) {
           throw new ControlPlaneHttpError(
             422,
-            `短视频脚本包含母婴违禁宣称「${med}」，已拦截打包生成。`,
+            `短视频脚本包含${vertical.short_label}违禁宣称「${hit}」，已拦截打包生成。`,
           );
         }
       }
@@ -1512,7 +1511,12 @@ export function createStrategyMediaPackageDraft(
     }
     for (let idx = 0; idx < durations.length; idx += 1) {
       const sec = durations[idx];
-      if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0 || sec > MAX_SHORT_VIDEO_DURATION_SEC) {
+      if (
+        typeof sec !== "number" ||
+        !Number.isFinite(sec) ||
+        sec <= 0 ||
+        sec > MAX_SHORT_VIDEO_DURATION_SEC
+      ) {
         throw new ControlPlaneHttpError(
           422,
           `第 ${idx + 1} 条短视频时长为 ${String(sec)}s，超出 15.0s 上限，请裁剪后再打包。`,
@@ -1550,36 +1554,28 @@ export function createStrategyMediaPackageDraft(
   if (violatedRow) {
     throw new ControlPlaneHttpError(
       422,
-      `${violatedRow.title} 券后净利率为 ${violatedRow.net_margin_display}，低于 28.0% 安全底线，已拦截生成上架草稿。`,
+      `${violatedRow.title} 券后净利率为 ${violatedRow.net_margin_display}，低于 ${floorText}% 安全底线（CM3_FLOOR_BREACH），已拦截生成上架草稿。`,
     );
   }
 
-  const symbol = preview.context.currency_symbol;
+  const sym = preview.context.currency_symbol;
   const mainRow = preview.pricing_matrix[0];
   const now = new Date();
   const nowIso = now.toISOString();
   const hh = String(now.getUTCHours()).padStart(2, "0");
   const mm = String(now.getUTCMinutes()).padStart(2, "0");
-  const proposalId = generateProposalId("PROP-M10");
-  const market =
-    normalized.store_id === "str_momcozy_eu"
-      ? "EU"
-      : normalized.store_id === "str_momcozy_uk"
-        ? "UK"
-        : normalized.store_id === "str_momcozy_ca"
-          ? "CA"
-          : "US";
+  const proposalId = generateProposalId("PROP-STRAT");
 
   const proposal: ProposalRecord = {
     proposal_id: proposalId,
     tenant_id: normalized.tenant_id,
     store_id: normalized.store_id,
-    entity_gid: DEFAULT_HERO_ENTITY_GID,
+    entity_gid: fixture.entity_gid,
     sku_code: sku,
-    market,
-    title: `新品草稿包：${DEFAULT_HERO_NAME}（9 图 + 3 短视频分镜）`,
-    plain_title: `上架草稿：${DEFAULT_HERO_NAME}（${mainRow.target_price_display}）`,
-    summary: `已打包 4 角色 SKU 定价、9 张合规主图与 3 条 15s 竖版短视频分镜，仅写入草稿态等待确认。`,
+    market: marketOf(normalized),
+    title: `新品草稿包：${fixture.product_name}（9 图 + 3 短视频分镜）`,
+    plain_title: `上架草稿：${fixture.product_name}（${mainRow.target_price_display}）`,
+    summary: "已打包 4 角色 SKU 定价、9 张合规主图与 3 条 15s 竖版短视频分镜，仅写入草稿态等待确认。",
     plain_summary: `单一主卖点「${sellingPoint}」，券后净利率 ${mainRow.net_margin_display}，默认草稿态不直接开售。`,
     plain_category_label: "新品上架草稿",
     plain_impact_label: `目标价 ${mainRow.target_price_display} · 净利率 ${mainRow.net_margin_display}`,
@@ -1587,11 +1583,7 @@ export function createStrategyMediaPackageDraft(
     is_urgent_ad_stop: false,
     plain_exception_note: null,
     plain_comparisons: [
-      {
-        label: "核心卖点",
-        before_text: "尚未创建商品",
-        after_text: sellingPoint,
-      },
+      { label: "核心卖点", before_text: "尚未创建商品", after_text: sellingPoint },
       {
         label: "定价与素材包",
         before_text: "无上架素材包",
@@ -1599,8 +1591,8 @@ export function createStrategyMediaPackageDraft(
       },
     ],
     checkout_check_steps: [
-      { title: "违禁医疗宣称扫描", passed: true, detail: "卖点与短视频分镜未检出违规疗效词。" },
-      { title: "券后净利率底线核对", passed: true, detail: `主推单品券后净利率 ${mainRow.net_margin_display}，高于 28.0% 红线。` },
+      { title: "违禁宣称扫描", passed: true, detail: "卖点与短视频分镜未检出违规宣称词。" },
+      { title: "券后净利率底线核对", passed: true, detail: `主推单品券后净利率 ${mainRow.net_margin_display}，高于 ${floorText}% 红线。` },
       { title: "主图尺寸与纯底检验", passed: true, detail: "9 张 1600×1600 主图全部合规通过。" },
       { title: "草稿态安全隔离", passed: true, detail: "目标状态锁定 DRAFT，确认后也不直接对外开售。" },
     ],
@@ -1615,7 +1607,7 @@ export function createStrategyMediaPackageDraft(
     dry_run_diff: {
       status: { before: "NEW", after: "DRAFT" },
       core_selling_point: { before: "", after: sellingPoint },
-      target_price: { before: `${symbol}0.00`, after: mainRow.target_price_display },
+      target_price: { before: `${sym}0.00`, after: mainRow.target_price_display },
       media_pack: { before: "0 图 / 0 视频", after: "9 张主图 + 3 条 15s 短视频分镜" },
     },
     diff_entries: [
@@ -1626,7 +1618,7 @@ export function createStrategyMediaPackageDraft(
     ],
     gate_results: [
       { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "单一卖点与短视频分镜均无违规宣称" },
-      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `券后净利率 ${mainRow.net_margin_display} >= 28.0%` },
+      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `券后净利率 ${mainRow.net_margin_display} >= ${floorText}%` },
       { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅写入草稿态（DRAFT），不影响线上商品" },
       { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "4 角色 SKU 定价与赠品规则校验通过" },
     ],
@@ -1635,29 +1627,25 @@ export function createStrategyMediaPackageDraft(
         evidence_id: `EV-${proposalId}`,
         grade: "E",
         source: "选品定价与素材工厂",
-        summary: `机会带 ${preview.decision_cards.opportunity_band_display}，保本 ${formatMoney2(preview.decision_cards.breakeven_price, symbol)}`,
+        summary: `机会带 ${preview.decision_cards.opportunity_band_display}，保本 ${formatMoney2(preview.decision_cards.breakeven_price, sym)}`,
       },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
+      before_cm3_pct: cm3FloorPct + 0.4,
       after_cm3_pct: mainRow.net_margin_pct,
-      guardrail_floor_pct: STRATEGY_CM3_FLOOR_PCT,
-      delta_pp: roundHalfUpNumber(mainRow.net_margin_pct - 28.4, 1),
+      guardrail_floor_pct: cm3FloorPct,
+      delta_pp: roundHalfUpNumber(mainRow.net_margin_pct - (cm3FloorPct + 0.4), 1),
       estimated_revenue_impact_usd: Math.round(preview.decision_cards.target_price * 120),
       note: "草稿包生成后需负责人确认，支持随时退回修改或撤回。",
     },
-    before_snapshot: {
-      sku,
-      status: "NONE",
-      media_pack: "0",
-    },
+    before_snapshot: { sku, status: "NONE", media_pack: "0" },
     after_snapshot: {
       sku,
       status: "DRAFT",
       core_selling_point: sellingPoint,
       target_price: mainRow.target_price_display,
       media_pack: "9_images_3_videos",
-      actor_id: body.actor_id?.trim() || "l.chen@momcozy.ops",
+      actor_id: body.actor_id?.trim() || brand.operator_handle,
     },
     committed_mutation_id: null,
     pre_commit_mutation_id: null,

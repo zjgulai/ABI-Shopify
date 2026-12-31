@@ -82,7 +82,7 @@ def audit_product_quality(
             "low",
             "flat_price",
             f"{len(vnodes)} 个变体价格完全相同（{price}），若规格间应有差价则漏设",
-            "确认各规格是否同价；纸尿裤尺码、吸奶器配件数量通常不同价",
+            "确认各规格是否同价；不同尺码、容量或套装数量通常不同价",
         )
 
     # 3 & 4. SKU 缺失或重复
@@ -131,7 +131,7 @@ def audit_product_quality(
         add(
             "medium",
             "images_few",
-            f"只有 {n_img} 张图，低于常见母婴品类最低要求",
+            f"只有 {n_img} 张图，低于常见电商品类最低要求",
             "补到 3 张以上，含主图、细节图、场景图",
         )
 

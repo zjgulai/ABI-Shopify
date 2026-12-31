@@ -1,23 +1,64 @@
 import type {
   SkuPricingRole,
+  StoreIsolationContext,
   StrategyMediaPriceBand,
   StrategyMediaPricingRow,
   StrategyMediaValleyAnalysis,
 } from "@/lib/types";
-import { normalizeStoreId } from "./wave4SeedData";
+import { resolvePackForContext, type RawBrandPack } from "./packLoader";
 
-export const STRATEGY_CM3_FLOOR_PCT = 28.0;
-export const DEFAULT_HERO_SKU = "SKU-MC-M10";
-export const DEFAULT_HERO_NAME = "M10 静音无痛吸奶器";
-export const DEFAULT_HERO_ENTITY_GID = "gid://shopify/Product/8842091010";
-export const DEFAULT_HERO_SELLING_POINT = "42dB 图书馆级轻音 · 微震贴合零拉扯吸乳";
-
-export interface ExactDecimal { readonly num: bigint; readonly den: bigint; }
+export interface ExactDecimal {
+  readonly num: bigint;
+  readonly den: bigint;
+}
 
 export interface StrategyCurrencySpec {
-  currency_code: "USD" | "EUR" | "GBP" | "CAD";
-  currency_symbol: "$" | "€" | "£" | "CA$";
+  currency_code: string;
+  currency_symbol: string;
   fx_rate: ExactDecimal;
+}
+
+export interface StrategyFixtureRoleDef {
+  role: SkuPricingRole;
+  role_label: string;
+  sku: string;
+  title: string;
+  unit_cogs: string;
+  fulfillment_cost: string;
+  payment_fee_rate?: string;
+  ad_cost_rate?: string;
+  target_price: string;
+  coupon_discount_pct: string;
+}
+
+export interface StrategyFixtureData {
+  hero_sku: string;
+  product_name: string;
+  entity_gid: string;
+  core_selling_point: string;
+  breakeven_est_usd: string;
+  base_band_edges_usd: string[];
+  base_competitor_prices_usd: string[];
+  gift_exception_ref: string;
+  sku_roles: StrategyFixtureRoleDef[];
+  main_image_specs: Array<{
+    slot: number;
+    title: string;
+    scene_label: string;
+    rgb?: number[];
+  }>;
+  short_videos: Array<{
+    video_id: string;
+    title: string;
+    aspect_ratio: string;
+    segments: Array<{
+      phase: string;
+      time_range_label: string;
+      duration_sec: number;
+      visual_note?: string;
+      voiceover_script: string;
+    }>;
+  }>;
 }
 
 export interface StrategyPricingComputation {
@@ -43,14 +84,7 @@ const TEN: ExactDecimal = { num: 10n, den: 1n };
 const HUNDRED: ExactDecimal = { num: 100n, den: 1n };
 const CENT: ExactDecimal = { num: 1n, den: 100n };
 const CHARM_99: ExactDecimal = { num: 99n, den: 100n };
-const NET_FACTOR: ExactDecimal = { num: 9n, den: 10n }; // 1 - (0.029 + 0.071)
-const CM3_FLOOR_DEC: ExactDecimal = { num: 28n, den: 1n };
-
-const BASE_BAND_EDGES = ["59", "89", "119", "149", "179", "209"] as const;
-const BASE_COMPETITOR_PRICES = [
-  "69", "75", "79", "82", "85", "88", "95", "99", "105", "109",
-  "112", "115", "129", "155", "159", "165", "169", "179", "189", "199",
-] as const;
+const DEFAULT_NET_FACTOR: ExactDecimal = { num: 9n, den: 10n };
 
 const absBig = (v: bigint): bigint => (v < 0n ? -v : v);
 
@@ -76,20 +110,31 @@ function makeDec(num: bigint, den: bigint): ExactDecimal {
 
 export function dec(input: string | number | bigint): ExactDecimal {
   if (typeof input === "bigint") return { num: input, den: 1n };
-  const raw = typeof input === "number" ? (Number.isFinite(input) ? String(input) : "0") : input.trim();
+  const raw =
+    typeof input === "number"
+      ? Number.isFinite(input)
+        ? String(input)
+        : "0"
+      : input.trim();
   const m = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(raw);
   if (!m) throw new RangeError(`Invalid decimal value: ${raw}`);
   const sign = m[1] === "-" ? -1n : 1n;
   const frac = m[3] ?? "";
   const exp = (m[4] ? Number.parseInt(m[4], 10) : 0) - frac.length;
   const digits = BigInt(m[2] + frac);
-  return exp >= 0 ? makeDec(sign * digits * 10n ** BigInt(exp), 1n) : makeDec(sign * digits, 10n ** BigInt(-exp));
+  return exp >= 0
+    ? makeDec(sign * digits * 10n ** BigInt(exp), 1n)
+    : makeDec(sign * digits, 10n ** BigInt(-exp));
 }
 
-const addDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal => makeDec(a.num * b.den + b.num * a.den, a.den * b.den);
-const subDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal => makeDec(a.num * b.den - b.num * a.den, a.den * b.den);
-const mulDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal => makeDec(a.num * b.num, a.den * b.den);
-const divDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal => makeDec(a.num * b.den, a.den * b.num);
+const addDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal =>
+  makeDec(a.num * b.den + b.num * a.den, a.den * b.den);
+const subDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal =>
+  makeDec(a.num * b.den - b.num * a.den, a.den * b.den);
+const mulDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal =>
+  makeDec(a.num * b.num, a.den * b.den);
+const divDec = (a: ExactDecimal, b: ExactDecimal): ExactDecimal =>
+  makeDec(a.num * b.den, a.den * b.num);
 const cmpDec = (a: ExactDecimal, b: ExactDecimal): -1 | 0 | 1 => {
   const lhs = a.num * b.den;
   const rhs = b.num * a.den;
@@ -115,7 +160,9 @@ export function formatDecFixed(value: ExactDecimal, places: number): string {
   return `${sign}${(abs / scale).toString()}.${(abs % scale).toString().padStart(places, "0")}`;
 }
 
-export const decToNumber = (value: ExactDecimal, places: number): number => Number(formatDecFixed(value, places));
+export const decToNumber = (value: ExactDecimal, places: number): number =>
+  Number(formatDecFixed(value, places));
+
 export const roundHalfUpNumber = (value: number, places: number): number =>
   Number.isFinite(value) ? decToNumber(dec(value), places) : 0;
 
@@ -125,88 +172,120 @@ const formatPriceNum = (value: ExactDecimal): string =>
 const scaleMoney = (usdAmount: string, fxRate: ExactDecimal): ExactDecimal =>
   quantizeHalfUp(mulDec(dec(usdAmount), fxRate), 2);
 
-export function resolveStrategyCurrency(storeId: string): StrategyCurrencySpec {
-  switch (normalizeStoreId(storeId)) {
-    case "str_momcozy_eu": return { currency_code: "EUR", currency_symbol: "€", fx_rate: dec("0.92") };
-    case "str_momcozy_uk": return { currency_code: "GBP", currency_symbol: "£", fx_rate: dec("0.79") };
-    case "str_momcozy_ca": return { currency_code: "CAD", currency_symbol: "CA$", fx_rate: dec("1.36") };
-    default: return { currency_code: "USD", currency_symbol: "$", fx_rate: dec("1.00") };
+export function getBrandStrategyFixture(brand: RawBrandPack): StrategyFixtureData {
+  const raw = brand.demo_fixtures.strategy_media as StrategyFixtureData | undefined;
+  if (!raw) {
+    throw new Error(`BrandPack ${brand.brand_id} missing demo_fixtures.strategy_media`);
   }
+  return raw;
 }
 
-interface RoleSpec {
-  role: SkuPricingRole;
-  role_label: string;
-  sku: string;
-  title: string;
-  unit_cogs: ExactDecimal;
-  fulfillment_cost: ExactDecimal;
-  target_price: ExactDecimal;
-  coupon_discount_pct: ExactDecimal;
+export function resolveStrategyCurrencyForContext(
+  ctx: Partial<StoreIsolationContext>,
+): StrategyCurrencySpec {
+  const { store } = resolvePackForContext(ctx);
+  return {
+    currency_code: store.currency_code,
+    currency_symbol: store.currency_symbol,
+    fx_rate: dec(store.fx_rate_from_usd || "1.00"),
+  };
 }
 
 export function computeExactStrategyPricingMatrix(
-  storeId: string,
-  heroSku: string,
+  ctx: Partial<StoreIsolationContext>,
+  heroSkuOverride?: string,
   overrideTarget?: number,
   overrideCouponPct?: number,
 ): StrategyPricingComputation {
-  const cur = resolveStrategyCurrency(storeId);
+  const bundle = resolvePackForContext(ctx);
+  const fixture = getBrandStrategyFixture(bundle.brand);
+  const cur = resolveStrategyCurrencyForContext(ctx);
   const sym = cur.currency_symbol;
   const p = (usd: string): ExactDecimal => scaleMoney(usd, cur.fx_rate);
-  const mainTarget = overrideTarget !== undefined ? quantizeHalfUp(dec(overrideTarget), 2) : p("139.99");
-  const mainCoupon = overrideCouponPct !== undefined ? dec(overrideCouponPct) : dec("15.0");
-
-  const defs: RoleSpec[] = [
-    { role: "MAIN", role_label: "主推单品", sku: heroSku, title: "M10 静音无痛吸奶器（单机）", unit_cogs: p("53.86"), fulfillment_cost: p("18.20"), target_price: mainTarget, coupon_discount_pct: mainCoupon },
-    { role: "BUNDLE", role_label: "双边套装", sku: `${heroSku}-BND`, title: "M10 双边穿戴套装（含收纳包）", unit_cogs: p("82.50"), fulfillment_cost: p("21.50"), target_price: p("209.99"), coupon_discount_pct: dec("15.0") },
-    { role: "GIFT", role_label: "随单赠品", sku: "SKU-MC-G04", title: "24mm 喇叭罩随单礼（#R-042）", unit_cogs: p("6.50"), fulfillment_cost: p("3.20"), target_price: ZERO, coupon_discount_pct: ZERO },
-    { role: "ACCESSORY", role_label: "高毛利配件", sku: "SKU-MC-V24", title: "硅胶鸭嘴阀 4 只替换装", unit_cogs: p("7.80"), fulfillment_cost: p("4.20"), target_price: p("29.99"), coupon_discount_pct: dec("10.0") },
-  ];
+  const cm3FloorDec = quantizeHalfUp(mulDec(dec(bundle.brand.cm3_floor), HUNDRED), 1);
+  const cm3FloorText = formatDecFixed(cm3FloorDec, 1);
+  const heroSku = heroSkuOverride?.trim() || fixture.hero_sku;
 
   let mainBreakeven = ZERO;
   let mainTargetOut = ZERO;
-  const rows: StrategyMediaPricingRow[] = defs.map((item) => {
-    const fixedCost = quantizeHalfUp(addDec(item.unit_cogs, item.fulfillment_cost), 2);
-    const couponFactor = subDec(ONE, divDec(item.coupon_discount_pct, HUNDRED));
-    const breakeven = cmpDec(couponFactor, ZERO) > 0
-      ? quantizeHalfUp(divDec(fixedCost, mulDec(couponFactor, NET_FACTOR)), 2)
-      : quantizeHalfUp(divDec(fixedCost, NET_FACTOR), 2);
-    const targetRounded = quantizeHalfUp(item.target_price, 2);
-    const couponRounded = quantizeHalfUp(item.coupon_discount_pct, 1);
-    const afterCoupon = quantizeHalfUp(mulDec(item.target_price, couponFactor), 2);
-    const cm3Amount = quantizeHalfUp(subDec(mulDec(afterCoupon, NET_FACTOR), fixedCost), 2);
-    if (item.role === "MAIN") {
+
+  const rows: StrategyMediaPricingRow[] = fixture.sku_roles.map((def) => {
+    const unitCogs = p(def.unit_cogs);
+    const fulfill = p(def.fulfillment_cost);
+    const feeRate = def.payment_fee_rate ? dec(def.payment_fee_rate) : dec("0.029");
+    const adRate = def.ad_cost_rate ? dec(def.ad_cost_rate) : dec("0.071");
+    const netFactor = subDec(ONE, addDec(feeRate, adRate));
+    const effectiveNet = cmpDec(netFactor, ZERO) > 0 ? netFactor : DEFAULT_NET_FACTOR;
+
+    const sku =
+      def.role === "MAIN"
+        ? heroSku
+        : def.role === "BUNDLE" && heroSku !== fixture.hero_sku
+          ? `${heroSku}-BND`
+          : def.sku;
+
+    const targetPrice =
+      def.role === "MAIN" && overrideTarget !== undefined
+        ? quantizeHalfUp(dec(overrideTarget), 2)
+        : def.role === "GIFT"
+          ? ZERO
+          : p(def.target_price);
+    const couponPct =
+      def.role === "MAIN" && overrideCouponPct !== undefined
+        ? dec(overrideCouponPct)
+        : def.role === "GIFT"
+          ? ZERO
+          : dec(def.coupon_discount_pct);
+
+    const fixedCost = quantizeHalfUp(addDec(unitCogs, fulfill), 2);
+    const couponFactor = subDec(ONE, divDec(couponPct, HUNDRED));
+    const breakeven =
+      cmpDec(couponFactor, ZERO) > 0
+        ? quantizeHalfUp(divDec(fixedCost, mulDec(couponFactor, effectiveNet)), 2)
+        : quantizeHalfUp(divDec(fixedCost, effectiveNet), 2);
+    const targetRounded = quantizeHalfUp(targetPrice, 2);
+    const couponRounded = quantizeHalfUp(couponPct, 1);
+    const afterCoupon = quantizeHalfUp(mulDec(targetPrice, couponFactor), 2);
+    const cm3Amount = quantizeHalfUp(subDec(mulDec(afterCoupon, effectiveNet), fixedCost), 2);
+
+    if (def.role === "MAIN") {
       mainBreakeven = breakeven;
       mainTargetOut = targetRounded;
     }
 
     let cm3Pct = ZERO;
     let belowFloor = false;
-    let statusLabel = "赠品免检（#R-042）";
-    if (item.role !== "GIFT") {
-      cm3Pct = cmpDec(afterCoupon, ZERO) > 0
-        ? quantizeHalfUp(divDec(mulDec(cm3Amount, HUNDRED), afterCoupon), 1)
-        : dec("-100.0");
-      belowFloor = cmpDec(item.target_price, breakeven) < 0 || cmpDec(afterCoupon, ZERO) <= 0 || cmpDec(cm3Pct, CM3_FLOOR_DEC) < 0;
-      statusLabel = belowFloor ? "低于 28.0% 底线" : "毛利健康";
+    let statusLabel = `赠品免检（${fixture.gift_exception_ref}）`;
+    if (def.role !== "GIFT") {
+      cm3Pct =
+        cmpDec(afterCoupon, ZERO) > 0
+          ? quantizeHalfUp(divDec(mulDec(cm3Amount, HUNDRED), afterCoupon), 1)
+          : dec("-100.0");
+      belowFloor =
+        cmpDec(targetPrice, breakeven) < 0 ||
+        cmpDec(afterCoupon, ZERO) <= 0 ||
+        cmpDec(cm3Pct, cm3FloorDec) < 0;
+      statusLabel = belowFloor ? `低于 ${cm3FloorText}% 底线` : "毛利健康";
     }
-    const couponLabel = item.role === "GIFT"
-      ? "0%（赠品）"
-      : cmpDec(couponRounded, ZERO) > 0 ? `${formatDecFixed(couponRounded, 1)}% 券` : "无券";
+    const couponLabel =
+      def.role === "GIFT"
+        ? "0%（赠品）"
+        : cmpDec(couponRounded, ZERO) > 0
+          ? `${formatDecFixed(couponRounded, 1)}% 券`
+          : "无券";
 
     return {
-      role: item.role,
-      role_label: item.role_label,
-      sku: item.sku,
-      title: item.title,
+      role: def.role,
+      role_label: def.role_label,
+      sku,
+      title: def.title,
       cost_and_fulfillment_display: `${sym}${formatDecFixed(fixedCost, 2)}`,
       breakeven_display: `${sym}${formatDecFixed(breakeven, 2)}`,
       target_price_display: `${sym}${formatDecFixed(targetRounded, 2)}`,
       coupon_label: couponLabel,
       after_coupon_price_display: `${sym}${formatDecFixed(afterCoupon, 2)}`,
       net_margin_pct: decToNumber(cm3Pct, 1),
-      net_margin_display: item.role === "GIFT" ? "赠品免检" : `${formatDecFixed(cm3Pct, 1)}%`,
+      net_margin_display: def.role === "GIFT" ? "赠品免检" : `${formatDecFixed(cm3Pct, 1)}%`,
       below_floor: belowFloor,
       status_label: statusLabel,
     };
@@ -218,38 +297,60 @@ export function computeExactStrategyPricingMatrix(
     main_breakeven_display: `${sym}${formatDecFixed(mainBreakeven, 2)}`,
     main_target: decToNumber(mainTargetOut, 2),
     main_target_display: `${sym}${formatDecFixed(mainTargetOut, 2)}`,
-    cm3_floor_pct: STRATEGY_CM3_FLOOR_PCT,
+    cm3_floor_pct: decToNumber(cm3FloorDec, 1),
   };
 }
 
-function pickCharmPrice(low: ExactDecimal, high: ExactDecimal, breakeven: ExactDecimal): ExactDecimal {
+function pickCharmPrice(
+  low: ExactDecimal,
+  high: ExactDecimal,
+  breakeven: ExactDecimal,
+): ExactDecimal {
   const floor = cmpDec(low, breakeven) >= 0 ? low : breakeven;
   if (cmpDec(high, floor) <= 0) return quantizeHalfUp(high, 2);
   const tensQuot = divDec(subDec(high, CENT), TEN);
   const topTen = subDec(mulDec(dec(tensQuot.num / tensQuot.den), TEN), CENT);
-  if (cmpDec(floor, topTen) <= 0 && cmpDec(topTen, high) <= 0) return quantizeHalfUp(topTen, 2);
+  if (cmpDec(floor, topTen) <= 0 && cmpDec(topTen, high) <= 0) {
+    return quantizeHalfUp(topTen, 2);
+  }
   const mid = divDec(addDec(floor, high), TWO);
   const midCharm = addDec(dec(mid.num / mid.den), CHARM_99);
-  return cmpDec(floor, midCharm) <= 0 && cmpDec(midCharm, high) <= 0 ? quantizeHalfUp(midCharm, 2) : quantizeHalfUp(mid, 2);
+  return cmpDec(floor, midCharm) <= 0 && cmpDec(midCharm, high) <= 0
+    ? quantizeHalfUp(midCharm, 2)
+    : quantizeHalfUp(mid, 2);
 }
 
-export function computeExactValleyAnalysis(storeId: string): StrategyValleyComputation {
-  const cur = resolveStrategyCurrency(storeId);
+export function computeExactValleyAnalysis(
+  ctx: Partial<StoreIsolationContext>,
+): StrategyValleyComputation {
+  const bundle = resolvePackForContext(ctx);
+  const fixture = getBrandStrategyFixture(bundle.brand);
+  const cur = resolveStrategyCurrencyForContext(ctx);
   const sym = cur.currency_symbol;
   const isUsd = cur.currency_code === "USD";
   const p = (usd: string): ExactDecimal => scaleMoney(usd, cur.fx_rate);
 
-  const edges = isUsd ? BASE_BAND_EDGES.map((e) => dec(e)) : BASE_BAND_EDGES.map((e) => quantizeHalfUp(p(e), 0));
+  const edges = isUsd
+    ? fixture.base_band_edges_usd.map((e) => dec(e))
+    : fixture.base_band_edges_usd.map((e) => quantizeHalfUp(p(e), 0));
   const bandSpecs = edges.slice(0, -1).map((low, idx) => ({ low, high: edges[idx + 1] }));
-  const prices = isUsd ? BASE_COMPETITOR_PRICES.map((v) => dec(v)) : BASE_COMPETITOR_PRICES.map((v) => p(v));
-  const breakevenEst = isUsd ? dec("94.20") : p("94.20");
+  const prices = isUsd
+    ? fixture.base_competitor_prices_usd.map((v) => dec(v))
+    : fixture.base_competitor_prices_usd.map((v) => p(v));
+  const breakevenEst = isUsd ? dec(fixture.breakeven_est_usd) : p(fixture.breakeven_est_usd);
 
   const counts = new Array<number>(bandSpecs.length).fill(0);
   for (const price of prices) {
     for (let idx = 0; idx < bandSpecs.length; idx += 1) {
       const spec = bandSpecs[idx];
-      const inHigh = idx === bandSpecs.length - 1 ? cmpDec(price, spec.high) <= 0 : cmpDec(price, spec.high) < 0;
-      if (cmpDec(spec.low, price) <= 0 && inHigh) { counts[idx] += 1; break; }
+      const inHigh =
+        idx === bandSpecs.length - 1
+          ? cmpDec(price, spec.high) <= 0
+          : cmpDec(price, spec.high) < 0;
+      if (cmpDec(spec.low, price) <= 0 && inHigh) {
+        counts[idx] += 1;
+        break;
+      }
     }
   }
 
@@ -257,19 +358,32 @@ export function computeExactValleyAnalysis(storeId: string): StrategyValleyCompu
   const shares = counts.map((c) => quantizeHalfUp(divDec(mulDec(dec(c), HUNDRED), dec(total)), 1));
   const hhi = quantizeHalfUp(shares.reduce((acc, s) => addDec(acc, mulDec(s, s)), ZERO), 1);
 
-  const strictProf = bandSpecs.map((s, i) => ({ s, i })).filter(({ s }) => cmpDec(s.low, breakevenEst) >= 0).map(({ i }) => i);
-  const profIndices = strictProf.length > 0
-    ? strictProf
-    : bandSpecs.map((s, i) => ({ s, i })).filter(({ s }) => cmpDec(s.high, breakevenEst) > 0).map(({ i }) => i);
+  const strictProf = bandSpecs
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => cmpDec(s.low, breakevenEst) >= 0)
+    .map(({ i }) => i);
+  const profIndices =
+    strictProf.length > 0
+      ? strictProf
+      : bandSpecs
+          .map((s, i) => ({ s, i }))
+          .filter(({ s }) => cmpDec(s.high, breakevenEst) > 0)
+          .map(({ i }) => i);
 
   let valleyIdx = profIndices[0] ?? 0;
   for (const idx of profIndices.slice(1)) {
-    if (counts[idx] < counts[valleyIdx] || (counts[idx] === counts[valleyIdx] && cmpDec(bandSpecs[idx].low, bandSpecs[valleyIdx].low) < 0)) {
+    if (
+      counts[idx] < counts[valleyIdx] ||
+      (counts[idx] === counts[valleyIdx] &&
+        cmpDec(bandSpecs[idx].low, bandSpecs[valleyIdx].low) < 0)
+    ) {
       valleyIdx = idx;
     }
   }
   let topIdx = 0;
-  for (let idx = 1; idx < bandSpecs.length; idx += 1) if (counts[idx] > counts[topIdx]) topIdx = idx;
+  for (let idx = 1; idx < bandSpecs.length; idx += 1) {
+    if (counts[idx] > counts[topIdx]) topIdx = idx;
+  }
 
   const profSet = new Set(profIndices);
   const bands: StrategyMediaPriceBand[] = bandSpecs.map((spec, idx) => ({
@@ -284,7 +398,11 @@ export function computeExactValleyAnalysis(storeId: string): StrategyValleyCompu
 
   const valleyBand = bands[valleyIdx];
   const topBand = bands[topIdx];
-  const recommended = pickCharmPrice(quantizeHalfUp(bandSpecs[valleyIdx].low, 2), quantizeHalfUp(bandSpecs[valleyIdx].high, 2), breakevenEst);
+  const recommended = pickCharmPrice(
+    quantizeHalfUp(bandSpecs[valleyIdx].low, 2),
+    quantizeHalfUp(bandSpecs[valleyIdx].high, 2),
+    breakevenEst,
+  );
   const hhiText = formatDecFixed(hhi, 1);
   const topShareText = formatDecFixed(shares[topIdx], 1);
   const valleyShareText = formatDecFixed(shares[valleyIdx], 1);

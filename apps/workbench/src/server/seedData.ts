@@ -1,13 +1,17 @@
 import type {
   AdGroupProfitRow,
   AutoCompletedItem,
+  CatalogHealthStatus,
   CatalogProductItem,
   CompetitorGeoItem,
   ConversionDropStep,
   DenominatorLedgerSnapshot,
   DuplicateAttributeRecipe,
+  EvidenceGrade,
+  GateCode,
   GovernanceMatrixItem,
   ImageComplianceItem,
+  MarketCode,
   MetricDictionaryItem,
   ProposalRecord,
   ReviewThemeCluster,
@@ -15,966 +19,678 @@ import type {
   StoreIsolationContext,
   TodayEventItem,
 } from "@/lib/types";
+import { getDefaultStoreContext, resolvePackForContext, type RawBrandPack } from "./packLoader";
 
-export const DEFAULT_STORE_CONTEXT: StoreIsolationContext = {
-  tenant_id: "tnt_momcozy",
-  brand_id: "brd_momcozy",
-  store_id: "str_momcozy_us",
-  myshopify_domain: "momcozy-us.myshopify.com",
-  display_name: "Momcozy 美国站",
-};
-
+export const DEFAULT_STORE_CONTEXT: StoreIsolationContext = getDefaultStoreContext();
 export const SNAPSHOT_TIMESTAMP = "2026-12-30T14:42:00Z";
 export const SNAPSHOT_TIME_SHORT = "14:42";
 export const LEDGER_VERSION = "v2.4.1";
 
-export const SEED_DENOMINATOR_LEDGER: DenominatorLedgerSnapshot = {
-  tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-  store_id: DEFAULT_STORE_CONTEXT.store_id,
-  audit_scope: "catalog_governance",
-  baseline_count: 468,
-  scope_excluded_count: 284,
-  true_remediated_count: 142,
-  newly_introduced_count: 16,
-  current_open_count: 58,
-  is_balanced: true,
-};
+type Obj = Record<string, unknown>;
 
-export const SEED_SCQA_ROWS: ScqaRow[] = [
-  {
-    priority: "P1",
-    title: "S12 Pro 赠品套装价格误报与详情页说明重构",
-    plain_title: "S12 Pro 赠品套件误报拦截与详情页卖点更新",
-    plain_action_label: "去改详情页",
-    action_href: "/approvals?proposal=PROP-2026-0842",
-    domain: "compliance_ops",
-    market: "US",
-    situation_summary: "0 元赠品配件已确认免检，顺便把尺码与材质常见问题写清楚，降低退货。",
-    expected_value_usd: 24800,
-    expected_value_display: "$24,800",
-    evidence_grade: "R",
-    horizon: "Now",
-    affected_skus: 4,
-    linked_proposal_id: "PROP-2026-0842",
-    status_label: "待我确认",
-  },
-  {
-    priority: "P2",
-    title: "M5 吸奶器夸大功效表述清理与参数补齐",
-    plain_title: "M5 吸奶器敏感词清理与规格说明补齐",
-    plain_action_label: "去修规则",
-    action_href: "/approvals?proposal=PROP-2026-0843",
-    domain: "compliance_ops",
-    market: "US",
-    situation_summary: "清除 3 处容易引发平台下架的医疗功效说法，补齐材质说明与问答信息。",
-    expected_value_usd: 18500,
-    expected_value_display: "$18,500",
-    evidence_grade: "R",
-    horizon: "Now",
-    affected_skus: 6,
-    linked_proposal_id: "PROP-2026-0843",
-    status_label: "待我确认",
-  },
-  {
-    priority: "P3",
-    title: "V1 Pro 大促叠券压低利润与高耗广告止损",
-    plain_title: "V1 Pro 叠券折扣超标，拖累单笔真实利润",
-    plain_action_label: "申请暂停",
-    action_href: "/approvals?proposal=PROP-2026-0844",
-    domain: "finance_ops",
-    market: "US",
-    situation_summary: "活动券与红人码叠加后单笔净利跌破 28% 底线，建议改为最高 12% 单层封顶。",
-    expected_value_usd: 14200,
-    expected_value_display: "$14,200",
-    evidence_grade: "E",
-    horizon: "Now",
-    affected_skus: 9,
-    linked_proposal_id: "PROP-2026-0844",
-    status_label: "紧急止损",
-  },
-  {
-    priority: "P4",
-    title: "CozyFit 哺乳内衣重复色号写法合并",
-    plain_title: "CozyFit 哺乳内衣颜色命名混乱影响筛选",
-    plain_action_label: "生成草稿",
-    action_href: "/catalog",
-    domain: "refine_ops",
-    market: "EU",
-    situation_summary: "同一种裸色被写成 4 种英文叫法，合并后欧洲站筛选与搜索会更准确。",
-    expected_value_usd: 11600,
-    expected_value_display: "$11,600",
-    evidence_grade: "R",
-    horizon: "Next",
-    affected_skus: 18,
-    linked_proposal_id: "PROP-2026-0845",
-    status_label: "待我确认",
-  },
-  {
-    priority: "P5",
-    title: "手机端首屏图片与脚本加载提速",
-    plain_title: "手机端详情页打开偏慢，影响加购转化",
-    plain_action_label: "查看方案",
-    action_href: "/approvals?proposal=PROP-2026-0846",
-    domain: "visual_theme_ops",
-    market: "US",
-    situation_summary: "优化 11 处老旧图片写法和 4 处阻塞脚本，首屏预计快 0.38 秒。",
-    expected_value_usd: 8450,
-    expected_value_display: "$8,450",
-    evidence_grade: "E",
-    horizon: "Now",
-    affected_skus: 12,
-    linked_proposal_id: "PROP-2026-0846",
-    status_label: "已验证",
-  },
-  {
-    priority: "P6",
-    title: "UK 站储奶袋长图文信息拆包瘦身",
-    plain_title: "英国站储奶袋说明内容过大，接近系统上限",
-    plain_action_label: "查看方案",
-    action_href: "/approvals?proposal=PROP-2026-0843",
-    domain: "compliance_ops",
-    market: "UK",
-    situation_summary: "拆分成独立说明模块，防止后续编辑商品时保存失败。",
-    expected_value_usd: 6200,
-    expected_value_display: "$6,200",
-    evidence_grade: "R",
-    horizon: "Next",
-    affected_skus: 3,
-    linked_proposal_id: "PROP-2026-0843",
-    status_label: "待排期",
-  },
-  {
-    priority: "P7",
-    title: "孕妇枕对比页补充材质与洗护参数表",
-    plain_title: "孕妇枕对比页信息偏少，搜索排名落后",
-    plain_action_label: "查看方案",
-    action_href: "/growth",
-    domain: "growth_inv_ops",
-    market: "EU",
-    situation_summary: "补齐材质来源和机洗说明表，方便妈妈快速对比下单。",
-    expected_value_usd: 5100,
-    expected_value_display: "$5,100",
-    evidence_grade: "E",
-    horizon: "Later",
-    affected_skus: 4,
-    linked_proposal_id: "PROP-2026-0845",
-    status_label: "待排期",
-  },
-  {
-    priority: "P8",
-    title: "温奶器摄氏/华氏度切换提示图卡补位",
-    plain_title: "温奶器差评集中反映温度单位切换看不懂",
-    plain_action_label: "去改详情页",
-    action_href: "/growth",
-    domain: "voc_audit_ops",
-    market: "UK",
-    situation_summary: "近 14 天 11% 退货指向操作困惑，补一张简单图卡可减少售后。",
-    expected_value_usd: 3800,
-    expected_value_display: "$3,800",
-    evidence_grade: "M",
-    horizon: "Later",
-    affected_skus: 2,
-    linked_proposal_id: "PROP-2026-0844",
-    status_label: "建议项",
-  },
-];
-
-export const SEED_COMPETITOR_GEO: CompetitorGeoItem[] = [
-  { rank: 1, brand: "Elvie", is_self: false, geo_citation_share_pct: 38.6, ai_answer_presence_pct: 71.2, schema_readiness: "完整", webmcp_status: "就绪", avg_mention_position: 1.4, delta_vs_momcozy_pp: 4.4 },
-  { rank: 2, brand: "Momcozy", is_self: true, geo_citation_share_pct: 34.2, ai_answer_presence_pct: 66.8, schema_readiness: "良好", webmcp_status: "就绪", avg_mention_position: 1.7, delta_vs_momcozy_pp: 0.0 },
-  { rank: 3, brand: "Willow", is_self: false, geo_citation_share_pct: 28.1, ai_answer_presence_pct: 58.1, schema_readiness: "良好", webmcp_status: "灰度", avg_mention_position: 2.1, delta_vs_momcozy_pp: -6.1 },
-  { rank: 4, brand: "Medela", is_self: false, geo_citation_share_pct: 27.6, ai_answer_presence_pct: 61.5, schema_readiness: "完整", webmcp_status: "未接入", avg_mention_position: 2.0, delta_vs_momcozy_pp: -6.6 },
-  { rank: 5, brand: "Spectra", is_self: false, geo_citation_share_pct: 25.5, ai_answer_presence_pct: 55.3, schema_readiness: "一般", webmcp_status: "未接入", avg_mention_position: 2.4, delta_vs_momcozy_pp: -8.7 },
-  { rank: 6, brand: "Lansinoh", is_self: false, geo_citation_share_pct: 22.9, ai_answer_presence_pct: 48.0, schema_readiness: "一般", webmcp_status: "未接入", avg_mention_position: 2.9, delta_vs_momcozy_pp: -11.3 },
-  { rank: 7, brand: "Motif", is_self: false, geo_citation_share_pct: 19.6, ai_answer_presence_pct: 42.4, schema_readiness: "待补齐", webmcp_status: "未接入", avg_mention_position: 3.1, delta_vs_momcozy_pp: -14.6 },
-  { rank: 8, brand: "Legendairy", is_self: false, geo_citation_share_pct: 17.8, ai_answer_presence_pct: 38.9, schema_readiness: "一般", webmcp_status: "未接入", avg_mention_position: 3.4, delta_vs_momcozy_pp: -16.4 },
-  { rank: 9, brand: "BabyBuddha", is_self: false, geo_citation_share_pct: 15.4, ai_answer_presence_pct: 33.7, schema_readiness: "待补齐", webmcp_status: "未接入", avg_mention_position: 3.7, delta_vs_momcozy_pp: -18.8 },
-  { rank: 10, brand: "Evenflo", is_self: false, geo_citation_share_pct: 14.8, ai_answer_presence_pct: 31.2, schema_readiness: "待补齐", webmcp_status: "未接入", avg_mention_position: 3.9, delta_vs_momcozy_pp: -19.4 },
-];
-
-export const SEED_TODAY_EVENTS: TodayEventItem[] = [
-  {
-    event_id: "EVT-20261230-01",
-    severity: "P0",
-    timestamp: "14:32",
-    title: "已拦下 1 个叠券亏损活动",
-    plain_title: "已拦下 1 个叠券亏损活动，等您确认收紧折扣",
-    detail: "V1 Pro 叠加优惠后真实净利 27.6%，低于 28% 安全底线。",
-    actor: "finance_ops",
-    linked_proposal_id: "PROP-2026-0844",
-  },
-  {
-    event_id: "EVT-20261230-02",
-    severity: "ROUTINE",
-    timestamp: "13:30",
-    title: "全店商品巡检完成，账目核对无误",
-    plain_title: "全店商品巡检完成，现存 58 项待处理问题已核对",
-    detail: "完整翻页扫描 1,284 个商品，无漏检，近 14 天返工率 0.8%。",
-    actor: "routine_watch",
-  },
-  {
-    event_id: "EVT-20261230-03",
-    severity: "HEAL",
-    timestamp: "12:15",
-    title: "手机端提速方案通过模拟测试",
-    plain_title: "手机端首屏提速方案已测通，点击即可上线",
-    detail: "页面打开速度预计加快 0.38 秒，结账流程无异常。",
-    actor: "visual_theme_ops",
-    linked_proposal_id: "PROP-2026-0846",
-  },
-];
-
-export const SEED_AUTO_COMPLETED_ITEMS: AutoCompletedItem[] = [
-  { item_id: "AUTO-01", completed_at: "14:10", title: "修复 3 款吸奶器主图尺寸标签缺失", result_summary: "已补齐清晰度标记，无影响下单", category_label: "图片体检" },
-  { item_id: "AUTO-02", completed_at: "13:45", title: "自动跳过 0 元赠品配件包低价告警", result_summary: "按已登记赠品白名单免检放行", category_label: "白名单" },
-  { item_id: "AUTO-03", completed_at: "13:20", title: "核对全店 1,284 个商品库存同步", result_summary: "线上与仓库库存差异为 0", category_label: "库存核对" },
-  { item_id: "AUTO-04", completed_at: "12:50", title: "清理 6 条过期活动横幅缓存", result_summary: "首页不再显示已结束折扣提示", category_label: "页面巡检" },
-  { item_id: "AUTO-05", completed_at: "12:18", title: "核验英国站储奶袋材质证书有效期", result_summary: "有效期剩余 194 天，状态正常", category_label: "资质巡检" },
-  { item_id: "AUTO-06", completed_at: "11:40", title: "汇总昨日 42 条买家新评价主题", result_summary: "已提取 2 类高频问题供改稿参考", category_label: "评价整理" },
-  { item_id: "AUTO-07", completed_at: "11:05", title: "检查 10 款主推品手机端加购按钮", result_summary: "全部可正常点击与选择尺码", category_label: "下单体检" },
-  { item_id: "AUTO-08", completed_at: "10:30", title: "压缩 4 张哺乳内衣长图体积", result_summary: "加载体积下降 36%，画质无损", category_label: "加载优化" },
-  { item_id: "AUTO-09", completed_at: "09:55", title: "校验欧美英三站运费模板一致性", result_summary: "满额包邮门槛显示准确", category_label: "结账体检" },
-  { item_id: "AUTO-10", completed_at: "09:20", title: "剔除 284 条历史重复告警记录", result_summary: "仅做合并去重，不计入修好功劳", category_label: "去重整理" },
-  { item_id: "AUTO-11", completed_at: "08:45", title: "更新竞品搜索曝光周报数据", result_summary: "Momcozy 保持第 2 名（34.2%）", category_label: "竞品对比" },
-  { item_id: "AUTO-12", completed_at: "08:00", title: "晨间店铺可用性与结账通路巡检", result_summary: "全站正常，无下单报错", category_label: "每日巡检" },
-];
-
-export const SEED_METRICS_DICTIONARY: MetricDictionaryItem[] = [
-  { code: "M01", name: "Net Revenue", plain_name: "今日净销售额", category: "销售收入", formula: "成交额减去折扣、退货与税费", current_value: "$184,920", target_value: ">= $175,000", evidence_grade: "R", owner_operator: "财务核算", status: "OK" },
-  { code: "M02", name: "GMV", plain_name: "总成交额", category: "销售收入", formula: "商品原价销售总额", current_value: "$201,400", target_value: ">= $190,000", evidence_grade: "R", owner_operator: "财务核算", status: "OK" },
-  { code: "M03", name: "CM1", plain_name: "扣除货值后毛利率", category: "利润分层", formula: "净销售额减去商品成本后占比", current_value: "64.2%", target_value: ">= 62.0%", evidence_grade: "R", owner_operator: "财务核算", status: "OK" },
-  { code: "M04", name: "CM2", plain_name: "扣除履约后毛利率", category: "利润分层", formula: "再减去物流、手续费与退货损耗", current_value: "45.8%", target_value: ">= 44.0%", evidence_grade: "R", owner_operator: "财务核算", status: "OK" },
-  { code: "M05", name: "CM3", plain_name: "广告后真实净利", category: "利润分层", formula: "再减去广告投放与活动促销费用", current_value: "28.4%", target_value: ">= 28.0%", evidence_grade: "R", owner_operator: "财务核算", status: "OK" },
-  { code: "M06", name: "Discount Leakage", plain_name: "计划外折扣折损", category: "销售收入", formula: "非预期叠加优惠占总成交比例", current_value: "2.1%", target_value: "<= 2.5%", evidence_grade: "E", owner_operator: "财务核算", status: "WATCH" },
-  { code: "M07", name: "AOV", plain_name: "客单价", category: "转化效率", formula: "净销售额除以订单数", current_value: "$94.60", target_value: ">= $90.00", evidence_grade: "R", owner_operator: "增长运营", status: "OK" },
-  { code: "M08", name: "CVR", plain_name: "下单转化率", category: "转化效率", formula: "订单数除以访客会话数", current_value: "3.42%", target_value: ">= 3.20%", evidence_grade: "E", owner_operator: "页面体验", status: "OK" },
-  { code: "M09", name: "Return Rate", plain_name: "退货率", category: "售后质量", formula: "退货件数除以发货件数", current_value: "4.6%", target_value: "<= 5.0%", evidence_grade: "E", owner_operator: "评价分析", status: "OK" },
-  { code: "M10", name: "ROAS (Blended)", plain_name: "整体广告回报", category: "广告投放", formula: "净销售额除以广告花费", current_value: "3.42x", target_value: ">= 3.20x", evidence_grade: "E", owner_operator: "增长运营", status: "OK" },
-  { code: "M11", name: "Tech/CRO 360 Score", plain_name: "页面体验体检分", category: "页面体验", formula: "加载速度、加购流程综合打分", current_value: "84/100", target_value: ">= 85/100", evidence_grade: "R", owner_operator: "页面体验", status: "WATCH" },
-  { code: "M12", name: "SEO/AEO/GEO Score", plain_name: "搜索与推荐友好度", category: "搜索曝光", formula: "商品信息完整度与推荐被提及率", current_value: "76/100", target_value: ">= 80/100", evidence_grade: "E", owner_operator: "页面体验", status: "WATCH" },
-  { code: "M13", name: "WebMCP Readiness", plain_name: "智能导购兼容状态", category: "搜索曝光", formula: "商品问答与选品字段就绪项", current_value: "就绪 (4/4)", target_value: "4/4", evidence_grade: "R", owner_operator: "页面体验", status: "OK" },
-  { code: "M14", name: "GEO Citation Share", plain_name: "搜索曝光占比", category: "搜索曝光", formula: "行业热门提问中出现 Momcozy 比例", current_value: "34.2%", target_value: ">= 36.0%", evidence_grade: "E", owner_operator: "增长运营", status: "WATCH" },
-  { code: "M15", name: "LCP (Mobile PDP)", plain_name: "手机端首屏打开速度", category: "页面体验", formula: "主力机型首屏内容完全展示时间", current_value: "2,240ms", target_value: "<= 2,000ms", evidence_grade: "E", owner_operator: "页面体验", status: "WATCH" },
-  { code: "M16", name: "INP (Mobile PDP)", plain_name: "按钮点击响应速度", category: "页面体验", formula: "点击尺码与加购到界面响应时间", current_value: "148ms", target_value: "<= 200ms", evidence_grade: "E", owner_operator: "页面体验", status: "OK" },
-  { code: "M17", name: "CLS", plain_name: "页面跳动稳定性", category: "页面体验", formula: "加载过程中元素偏移幅度", current_value: "0.04", target_value: "<= 0.10", evidence_grade: "E", owner_operator: "页面体验", status: "OK" },
-  { code: "M18", name: "Render-Blocking Scripts", plain_name: "拖慢首屏的脚本数", category: "页面体验", formula: "阻塞首屏展示的外部脚本数量", current_value: "4", target_value: "0", evidence_grade: "R", owner_operator: "页面体验", status: "ALERT" },
-  { code: "M19", name: "Deprecated img_url Count", plain_name: "老旧图片写法数", category: "页面体验", formula: "待升级的旧版图片引用次数", current_value: "11", target_value: "0", evidence_grade: "R", owner_operator: "页面体验", status: "WATCH" },
-  { code: "M20", name: "Image Purity Pass Rate", plain_name: "主图清晰合规率", category: "商品规范", formula: "合格主图占总抽检主图比例", current_value: "94.5%", target_value: ">= 95.0%", evidence_grade: "R", owner_operator: "页面体验", status: "OK" },
-  { code: "M21", name: "Schema Coverage (PDP)", plain_name: "商品结构化信息覆盖率", category: "搜索曝光", formula: "带完整问答与规格标记的商品占比", current_value: "81.2%", target_value: ">= 95.0%", evidence_grade: "R", owner_operator: "商品规范", status: "WATCH" },
-  { code: "M22", name: "FDA/CPC Cert Coverage", plain_name: "母婴认证有效期达标率", category: "商品规范", formula: "证件齐全且未过期的受监管商品占比", current_value: "100.0%", target_value: "100.0%", evidence_grade: "R", owner_operator: "商品规范", status: "OK" },
-  { code: "M23", name: "Medical Claim Hits", plain_name: "待清理违禁功效词", category: "商品规范", formula: "详情页疑似医疗功效表述数量", current_value: "3", target_value: "0", evidence_grade: "R", owner_operator: "商品规范", status: "ALERT" },
-  { code: "M24", name: "Metafield 128KB Risk", plain_name: "超长说明保存风险数", category: "商品规范", formula: "接近平台体积上限的详情配置数", current_value: "3", target_value: "0", evidence_grade: "R", owner_operator: "商品规范", status: "WATCH" },
-  { code: "M25", name: "Taxonomy Match Rate", plain_name: "标准类目匹配率", category: "商品规范", formula: "已归入标准类目的商品占比", current_value: "92.8%", target_value: ">= 98.0%", evidence_grade: "R", owner_operator: "属性整理", status: "WATCH" },
-  { code: "M26", name: "Denominator Open Count", plain_name: "现存待处理问题数", category: "运营质量", formula: "原有减去合并与真修好再加新发现", current_value: "58", target_value: "<= 40", evidence_grade: "R", owner_operator: "属性整理", status: "OK" },
-  { code: "M27", name: "14d Rework Rate", plain_name: "近 14 天返工率", category: "运营质量", formula: "上线后 14 天内撤回或重开比例", current_value: "0.8%", target_value: "< 1.0%", evidence_grade: "E", owner_operator: "商品规范", status: "OK" },
-  { code: "M28", name: "API Rate Headroom", plain_name: "接口安全余量", category: "系统稳定", formula: "当前剩余可用接口配额比例", current_value: "86%", target_value: ">= 40%", evidence_grade: "R", owner_operator: "系统巡检", status: "OK" },
-  { code: "M29", name: "VoC Negative Cluster Rate", plain_name: "近 14 天差评占比", category: "售后质量", formula: "已归类负评占总评价比例", current_value: "6.4%", target_value: "<= 7.0%", evidence_grade: "M", owner_operator: "评价分析", status: "OK" },
-  { code: "M30", name: "E2E Readback Match Rate", plain_name: "上线后核对一致率", category: "运营质量", formula: "修改完成并读回核对一致的比例", current_value: "100.0%", target_value: "100.0%", evidence_grade: "R", owner_operator: "商品规范", status: "OK" },
-];
-
-export const SEED_G1_G11_MATRIX: GovernanceMatrixItem[] = [
-  { gate_id: "G1", name: "店铺数据严格隔离", domain: "账号安全", owner_operator: "安全中心", autonomy_level: "L0", evidence_grade: "R", coverage_pct: 100, enforce_mode: "强制开启", status: "ENFORCED" },
-  { gate_id: "G2", name: "高危删除与发布拦截", domain: "操作护栏", owner_operator: "安全中心", autonomy_level: "L0", evidence_grade: "R", coverage_pct: 100, enforce_mode: "强制拦截", status: "ENFORCED" },
-  { gate_id: "G3", name: "广告后净利 28% 底线保护", domain: "利润护栏", owner_operator: "财务核算", autonomy_level: "L2", evidence_grade: "R", coverage_pct: 100, enforce_mode: "低于拦截", status: "ENFORCED" },
-  { gate_id: "G4", name: "违禁词与母婴认证检查", domain: "商品合规", owner_operator: "商品规范", autonomy_level: "L2", evidence_grade: "R", coverage_pct: 100, enforce_mode: "违规拦截", status: "ENFORCED" },
-  { gate_id: "G5", name: "0 元赠品定向白名单", domain: "例外规则", owner_operator: "商品规范", autonomy_level: "L2", evidence_grade: "R", coverage_pct: 100, enforce_mode: "限期有效", status: "ENFORCED" },
-  { gate_id: "G6", name: "商品说明超长保护", domain: "平台限制", owner_operator: "商品规范", autonomy_level: "L2", evidence_grade: "R", coverage_pct: 100, enforce_mode: "超限拦截", status: "ENFORCED" },
-  { gate_id: "G7", name: "纯主观建议不自动改店", domain: "审批边界", owner_operator: "运营规范", autonomy_level: "L3", evidence_grade: "R", coverage_pct: 100, enforce_mode: "必须确认", status: "ENFORCED" },
-  { gate_id: "G8", name: "上线前对比预览", domain: "变更评审", owner_operator: "运营规范", autonomy_level: "L2", evidence_grade: "E", coverage_pct: 96, enforce_mode: "默认开启", status: "ACTIVE" },
-  { gate_id: "G9", name: "修改留档与一键撤回", domain: "操作留痕", owner_operator: "财务核算", autonomy_level: "L2", evidence_grade: "R", coverage_pct: 100, enforce_mode: "不可篡改", status: "ENFORCED" },
-  { gate_id: "G10", name: "上线后 7 天效果盯盘", domain: "复核回访", owner_operator: "评价分析", autonomy_level: "L1", evidence_grade: "E", coverage_pct: 92, enforce_mode: "自动回访", status: "ACTIVE" },
-  { gate_id: "G11", name: "真实问题账目核对", domain: "经营真实性", owner_operator: "运营规范", autonomy_level: "L1", evidence_grade: "R", coverage_pct: 100, enforce_mode: "实时核验", status: "READY" },
-];
-
-export function createSeedProposals(): ProposalRecord[] {
-  return [
-    {
-      proposal_id: "PROP-2026-0842",
-      tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-      store_id: DEFAULT_STORE_CONTEXT.store_id,
-      entity_gid: "gid://shopify/Product/884201934012",
-      sku_code: "SKU-MC-S12P",
-      market: "US",
-      title: "S12 Pro 赠品套件误报豁免与详情页卖点改稿",
-      plain_title: "S12 Pro 赠品套件豁免误报，并补充常见尺码说明",
-      summary: "保留 0 元赠品安全放行，把详情页里容易被误判的句子改成真实材质与规格介绍。",
-      plain_summary: "仅对 0 元赠品配件包价格放行，库存和违禁词检查继续严格执行；同步更新详情页问答，方便新手妈妈挑选尺码。",
-      plain_category_label: "详情页与规则",
-      plain_impact_label: "预估每月多赚 $24,800",
-      plain_time_label: "14:15",
-      is_urgent_ad_stop: false,
-      plain_exception_note: "赠品配件包单价为 $0.00 已加入定向白名单（有效期至 2027-01-31），仅豁免低价提示，库存与违禁词检查保持严格拦截。",
-      plain_comparisons: [
-        {
-          label: "详情页核心简介",
-          before_text: "免手扶吸奶器可快速疏通堵塞问题。",
-          after_text: "免手扶穿戴式吸奶器，24mm 食品级液态硅胶配件，180ml 大容量储奶杯。",
-          note: "去掉容易违规的功效表述，换成清晰实测参数",
-        },
-        {
-          label: "赠品配件包价格检查",
-          before_text: "系统提示异常：SKU-MC-G04 价格为 $0.00 被拦下",
-          after_text: "已按 0 元赠品白名单安全放行，不影响自动折扣",
-          note: "结账实测实付金额不会出现负数",
-        },
-        {
-          label: "页面常见问题区",
-          before_text: "当前缺失 4 条尺码选择与清洗说明",
-          after_text: "新增 4 条经过核实的尺码、清洗与配件替换问答",
-          note: "帮助减少选错尺码带来的退换货",
-        },
-      ],
-      checkout_check_steps: [
-        {
-          title: "同款不同尺码分开两行",
-          passed: true,
-          detail: "把 SKU-MC-S12P 的 24mm 与 27mm 分别加入购物车，系统正确拆成 2 行，尺码信息互不覆盖。",
-        },
-        {
-          title: "自动折扣金额核算准确",
-          passed: true,
-          detail: "套装自动折扣计算误差小于 $0.01，结账应付金额与页面展示一致。",
-        },
-        {
-          title: "0 元赠品安全不倒贴",
-          passed: true,
-          detail: "SKU-MC-G04 赠品正常随单附送，整单实付金额大于 0，不会出现负数风险。",
-        },
-        {
-          title: "详情页与购物车 0 报错",
-          passed: true,
-          detail: "模拟打开商品页、切换规格并进入结账前页面，全程无页面报错与卡顿。",
-        },
-      ],
-      operator_family: "compliance_ops",
-      autonomy_level: "L2",
-      status: "WAITING_APPROVAL",
-      affected_sku_count: 4,
-      waitpoint_timeout_label: "03:42:18",
-      waitpoint_expires_at: "2026-12-30T19:00:00Z",
-      exception_rule_ref: "#R-042",
-      exception_banner_text: "定向白名单已生效：仅豁免赠品配件包 $0.00 低价拦截，库存与违禁词检查保持严格生效。",
-      dry_run_diff: {
-        "flange_kit_gift.price": { before: "$0.00 (触发拦截)", after: "$0.00 (豁免 #R-042)", rule_ref: "#R-042" },
-        "seo.description": { before: "Hands-free pump relieves clogs fast.", after: "Hands-free wearable breast pump, 24mm BPA-free silicone flange, 180ml capacity." },
-        "metafields.faq_schema": { before: "missing", after: "4 verified Q&A (3.2KB)" },
-      },
-      diff_entries: [
-        { field: "赠品配件单价", label: "赠品配件单价", before: "$0.00（被拦下）", after: "$0.00（白名单放行）", rule_ref: "赠品白名单", is_exception_waived: true },
-        { field: "主品可用库存", label: "主品可用库存", before: "148 件", after: "148 件（核对正常）" },
-        { field: "详情页简介", label: "详情页简介", before: "免手扶吸奶器可快速疏通堵塞问题。", after: "免手扶穿戴式吸奶器，24mm 食品级液态硅胶配件，180ml 大容量。" },
-        { field: "常见问答模块", label: "常见问答模块", before: "缺失", after: "已补齐 4 条常见问答" },
-      ],
-      gate_results: [
-        { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "认证未过期，赠品规则核对一致" },
-        { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "广告后净利 28.4% → 28.7%（高于 28% 底线）" },
-        { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅修改 3 处必要内容，无误删风险" },
-        { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "双尺码分两行、赠品安全、0 报错" },
-      ],
-      evidences: [
-        { evidence_id: "EV-R-8421", grade: "R", source: "赠品白名单", summary: "有效期至 2027-01-31，仅针对赠品配件包" },
-        { evidence_id: "EV-E-8422", grade: "E", source: "模拟下单实测", summary: "页面问答和购物车加购测试全部通过" },
-      ],
-      cm3_impact: {
-        before_cm3_pct: 28.4,
-        after_cm3_pct: 28.7,
-        guardrail_floor_pct: 28.0,
-        delta_pp: 0.3,
-        estimated_revenue_impact_usd: 24800,
-        note: "赠品 0 元不计入主品降价，预计带动套装转化小幅提升。",
-      },
-      before_snapshot: {
-        product_status: "ACTIVE",
-        flange_kit_gift_price: 0,
-        seo_description: "Hands-free pump relieves clogs fast.",
-        faq_schema_bytes: 0,
-        inventory_quantity: 148,
-      },
-      after_snapshot: {
-        product_status: "ACTIVE",
-        flange_kit_gift_price: 0,
-        seo_description: "Hands-free wearable breast pump, 24mm BPA-free silicone flange, 180ml capacity.",
-        faq_schema_bytes: 3240,
-        inventory_quantity: 148,
-      },
-      committed_mutation_id: null,
-      pre_commit_mutation_id: null,
-      before_state_hash: null,
-      after_state_hash: null,
-      delay_reverify_waitpoint_id: null,
-      delay_reverify_expires_at: null,
-      review_notes: [],
-      created_at: "2026-12-30T11:20:00Z",
-      updated_at: "2026-12-30T14:15:00Z",
-    },
-    {
-      proposal_id: "PROP-2026-0843",
-      tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-      store_id: DEFAULT_STORE_CONTEXT.store_id,
-      entity_gid: "gid://shopify/Product/884201934098",
-      sku_code: "SKU-MC-M5D",
-      market: "US",
-      title: "M5 吸奶器敏感词清理与材质参数补齐",
-      plain_title: "M5 吸奶器清理 3 处违禁表述，并补齐材质说明",
-      summary: "移除 3 处容易引发平台限流的医疗功效表述，补齐材质说明。",
-      plain_summary: "将容易被判定违规的医疗词汇改成柔和舒适的日常体验描述，同时补齐材质证明信息。",
-      plain_category_label: "违禁词清理",
-      plain_impact_label: "预估每月减少损失 $18,500",
-      plain_time_label: "13:55",
-      is_urgent_ad_stop: false,
-      plain_comparisons: [
-        {
-          label: "详情页功能描述",
-          before_text: "临床验证可治愈乳腺不适问题。",
-          after_text: "专为日常轻柔、舒适的免手扶使用体验设计。",
-          note: "符合母婴用品合规要求",
-        },
-        {
-          label: "材质参数说明",
-          before_text: "食品级塑料",
-          after_text: "食品级不含双酚 A 液态硅胶（已核对材质证明）",
-          note: "信息更具体，提升买家信任感",
-        },
-      ],
-      checkout_check_steps: [
-        { title: "同款不同尺码分开两行", passed: true, detail: "加购 24mm 与 27mm 规格时正确分成 2 行。" },
-        { title: "自动折扣金额核算准确", passed: true, detail: "价格和折扣与修改前完全一致，零偏差。" },
-        { title: "0 元赠品安全不倒贴", passed: true, detail: "不影响随单赠品规则，实付金额正常。" },
-        { title: "详情页与购物车 0 报错", passed: true, detail: "模拟浏览与下单流程全程无报错。" },
-      ],
-      operator_family: "compliance_ops",
-      autonomy_level: "L2",
-      status: "WAITING_APPROVAL",
-      affected_sku_count: 6,
-      waitpoint_timeout_label: "05:18:40",
-      waitpoint_expires_at: "2026-12-30T20:30:00Z",
-      exception_rule_ref: null,
-      exception_banner_text: null,
-      dry_run_diff: {
-        "descriptionHtml.claim": { before: "Clinically proven to cure mastitis discomfort.", after: "Designed for gentle, comfortable hands-free expressing." },
-        "metafields.spec_material": { before: "Food-grade plastic", after: "Food-grade BPA-free liquid silicone" },
-      },
-      diff_entries: [
-        { field: "详情页功能描述", label: "详情页功能描述", before: "临床验证可治愈乳腺不适问题。", after: "专为轻柔舒适的免手扶体验设计。" },
-        { field: "材质说明", label: "材质说明", before: "食品级塑料", after: "食品级不含双酚 A 液态硅胶" },
-      ],
-      gate_results: [
-        { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "3 处敏感词全部清零" },
-        { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "不涉及改价，利润安全" },
-        { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅调整详情页文字与材质说明" },
-        { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "页面展示与下单正常" },
-      ],
-      evidences: [
-        { evidence_id: "EV-R-8431", grade: "R", source: "违禁词巡检", summary: "命中 3 处违禁表述，全部替换为中性说明" },
-        { evidence_id: "EV-E-8432", grade: "E", source: "搜索对比", summary: "补齐参数后预计缩小与 Elvie 的曝光差距" },
-      ],
-      cm3_impact: {
-        before_cm3_pct: 28.4,
-        after_cm3_pct: 28.6,
-        guardrail_floor_pct: 28.0,
-        delta_pp: 0.2,
-        estimated_revenue_impact_usd: 18500,
-        note: "降低下架风险，同时提升搜索与推荐曝光。",
-      },
-      before_snapshot: {
-        medical_claim_hits: 3,
-        spec_material: "Food-grade plastic",
-        jsonld_complete: false,
-      },
-      after_snapshot: {
-        medical_claim_hits: 0,
-        spec_material: "Food-grade BPA-free liquid silicone",
-        jsonld_complete: true,
-      },
-      committed_mutation_id: null,
-      pre_commit_mutation_id: null,
-      before_state_hash: null,
-      after_state_hash: null,
-      delay_reverify_waitpoint_id: null,
-      delay_reverify_expires_at: null,
-      review_notes: [],
-      created_at: "2026-12-30T10:45:00Z",
-      updated_at: "2026-12-30T13:55:00Z",
-    },
-    {
-      proposal_id: "PROP-2026-0844",
-      tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-      store_id: DEFAULT_STORE_CONTEXT.store_id,
-      entity_gid: "gid://shopify/DiscountAutomaticNode/5109248811",
-      sku_code: "SKU-MC-V1P",
-      market: "US",
-      title: "紧急广告止损：V1 Pro 叠券封顶至 12%",
-      plain_title: "紧急止损：收紧 V1 Pro 大促叠券上限至 12%",
-      summary: "大促自动折扣与红人码叠加导致真实净利跌破 28% 底线，建议改为最高 12% 单层封顶。",
-      plain_summary: "近期 214 笔叠加订单扣除广告后真实净利只有 27.6%，关闭叠券后可恢复到 28.9%。",
-      plain_category_label: "紧急广告止损",
-      plain_impact_label: "预估每月挽回 $14,200",
-      plain_time_label: "14:32",
-      is_urgent_ad_stop: true,
-      plain_comparisons: [
-        {
-          label: "是否允许叠加其他优惠券",
-          before_text: "允许叠加（最高折上折到 18%）",
-          after_text: "关闭叠加（仅保留单层最高 12% 优惠）",
-          note: "防止边缘款式卖一单亏一单",
-        },
-        {
-          label: "广告后真实净利",
-          before_text: "27.6%（低于 28% 安全底线）",
-          after_text: "28.9%（回到安全区间）",
-          note: "基于近 7 天 214 笔真实订单测算",
-        },
-      ],
-      checkout_check_steps: [
-        { title: "同款不同尺码分开两行", passed: true, detail: "两行不同尺码均按单层最高 12% 正确计算。" },
-        { title: "自动折扣金额核算准确", passed: true, detail: "尝试叠加红人码时自动拦截二次扣减，实付准确。" },
-        { title: "0 元赠品安全不倒贴", passed: true, detail: "赠品随单规则保留，不会造成负额订单。" },
-        { title: "详情页与购物车 0 报错", passed: true, detail: "结账提示语清晰自然，0 报错。" },
-      ],
-      operator_family: "finance_ops",
-      autonomy_level: "L2",
-      status: "WAITING_APPROVAL",
-      affected_sku_count: 9,
-      waitpoint_timeout_label: "01:55:09",
-      waitpoint_expires_at: "2026-12-30T17:15:00Z",
-      exception_rule_ref: null,
-      exception_banner_text: null,
-      dry_run_diff: {
-        "discount.combinesWith.orderDiscounts": { before: "true (允许叠券 18%)", after: "false (单层封顶 12%)" },
-        "discount.customerGets.value.percentage": { before: "0.15", after: "0.12" },
-      },
-      diff_entries: [
-        { field: "允许订单叠券", label: "允许订单叠券", before: "允许（最高 18%）", after: "关闭叠券" },
-        { field: "折扣上限", label: "折扣上限", before: "15%", after: "12%" },
-        { field: "广告后真实净利", label: "广告后真实净利", before: "27.6%（偏低）", after: "28.9%（安全）" },
-      ],
-      gate_results: [
-        { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "仅调整活动折扣上限，不删商品" },
-        { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "修复后真实净利 28.9%（高于 28%）" },
-        { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅影响美国站 V1 Pro 活动组 9 个商品" },
-        { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "结账金额与提示语校验通过" },
-      ],
-      evidences: [
-        { evidence_id: "EV-E-8441", grade: "E", source: "订单实测", summary: "近 7 天 214 笔叠券订单实测净利仅 27.6%" },
-        { evidence_id: "EV-M-8442", grade: "M", source: "销量预估", summary: "预计转化几乎无损，整体利润显著回正" },
-      ],
-      cm3_impact: {
-        before_cm3_pct: 27.6,
-        after_cm3_pct: 28.9,
-        guardrail_floor_pct: 28.0,
-        delta_pp: 1.3,
-        estimated_revenue_impact_usd: 14200,
-        note: "立即消除亏本叠券风险。",
-      },
-      before_snapshot: {
-        combines_order_discounts: true,
-        discount_pct: 15,
-        projected_cm3_pct: 27.6,
-      },
-      after_snapshot: {
-        combines_order_discounts: false,
-        discount_pct: 12,
-        projected_cm3_pct: 28.9,
-      },
-      committed_mutation_id: null,
-      pre_commit_mutation_id: null,
-      before_state_hash: null,
-      after_state_hash: null,
-      delay_reverify_waitpoint_id: null,
-      delay_reverify_expires_at: null,
-      review_notes: [],
-      created_at: "2026-12-30T14:32:00Z",
-      updated_at: "2026-12-30T14:35:00Z",
-    },
-    {
-      proposal_id: "PROP-2026-0845",
-      tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-      store_id: DEFAULT_STORE_CONTEXT.store_id,
-      entity_gid: "gid://shopify/Product/884201934401",
-      sku_code: "SKU-MC-B12",
-      market: "EU",
-      title: "CozyFit 哺乳内衣重复颜色写法统一",
-      plain_title: "CozyFit 哺乳内衣统一 4 种裸色叫法并补齐类目",
-      summary: "统一 Nude/Skin/Beige/Soft Tan 命名，方便欧洲站筛选查找。",
-      plain_summary: "把同一种色号的多余写法合并规整，并归入哺乳内衣标准分类，保留原有链接不丢权重。",
-      plain_category_label: "属性合并",
-      plain_impact_label: "预估每月多赚 $11,600",
-      plain_time_label: "12:00",
-      is_urgent_ad_stop: false,
-      plain_comparisons: [
-        {
-          label: "颜色选项写法",
-          before_text: "Nude / Skin / Beige / Soft Tan（4 种混乱命名）",
-          after_text: "Warm Nude / Soft Beige（清晰归并成 2 类）",
-          note: "买家筛选颜色时不会漏看有货尺码",
-        },
-        {
-          label: "商品所属分类",
-          before_text: "未归类",
-          after_text: "服饰配件 > 哺乳内衣",
-          note: "方便搜索展示和广告素材匹配",
-        },
-      ],
-      checkout_check_steps: [
-        { title: "同款不同尺码分开两行", passed: true, detail: "合并色号后切换不同尺码加购仍正确分两行。" },
-        { title: "自动折扣金额核算准确", passed: true, detail: "商品售价和满减条件保持不变。" },
-        { title: "0 元赠品安全不倒贴", passed: true, detail: "无赠品规则冲突。" },
-        { title: "详情页与购物车 0 报错", passed: true, detail: "原商品访问链接保留可跳转，0 报错。" },
-      ],
-      operator_family: "refine_ops",
-      autonomy_level: "L2",
-      status: "WAITING_APPROVAL",
-      affected_sku_count: 18,
-      waitpoint_timeout_label: "07:12:33",
-      waitpoint_expires_at: "2026-12-30T22:30:00Z",
-      exception_rule_ref: null,
-      exception_banner_text: null,
-      dry_run_diff: {
-        "options.Color": { before: "Nude / Skin / Beige / Soft Tan", after: "Warm Nude / Soft Beige" },
-        "productCategory": { before: "uncategorized", after: "Apparel & Accessories > Nursing Bras" },
-      },
-      diff_entries: [
-        { field: "颜色选项写法", label: "颜色选项写法", before: "Nude / Skin / Beige / Soft Tan", after: "Warm Nude / Soft Beige" },
-        { field: "商品分类", label: "商品分类", before: "未归类", after: "服饰配件 > 哺乳内衣" },
-      ],
-      gate_results: [
-        { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "保留历史链接，避免失效" },
-        { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "价格和成本零变化" },
-        { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "支持随时一键恢复原写法" },
-        { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "筛选与加购测试正常" },
-      ],
-      evidences: [
-        { evidence_id: "EV-R-8451", grade: "R", source: "属性核对", summary: "识别出 4 组同义色号可安全归并" },
-      ],
-      cm3_impact: {
-        before_cm3_pct: 28.4,
-        after_cm3_pct: 28.4,
-        guardrail_floor_pct: 28.0,
-        delta_pp: 0.0,
-        estimated_revenue_impact_usd: 11600,
-        note: "改善分类页筛选体验与广告展示精准度。",
-      },
-      before_snapshot: {
-        color_variants_raw: 4,
-        taxonomy_mapped: false,
-      },
-      after_snapshot: {
-        color_variants_raw: 2,
-        taxonomy_mapped: true,
-      },
-      committed_mutation_id: null,
-      pre_commit_mutation_id: null,
-      before_state_hash: null,
-      after_state_hash: null,
-      delay_reverify_waitpoint_id: null,
-      delay_reverify_expires_at: null,
-      review_notes: [],
-      created_at: "2026-12-30T09:15:00Z",
-      updated_at: "2026-12-30T12:00:00Z",
-    },
-    {
-      proposal_id: "PROP-2026-0846",
-      tenant_id: DEFAULT_STORE_CONTEXT.tenant_id,
-      store_id: DEFAULT_STORE_CONTEXT.store_id,
-      entity_gid: "gid://shopify/OnlineStoreTheme/149082112004",
-      sku_code: "THEME-US-PROD",
-      market: "US",
-      title: "手机端商品图与脚本加载提速",
-      plain_title: "手机端首屏加载提速 0.38 秒（已通过模拟测试）",
-      summary: "替换 11 处老旧图片写法，并延迟加载 4 个不影响首屏展示的脚本。",
-      plain_summary: "让妈妈在手机上更快看到商品主图与价格，不改变任何页面外观、价格和折扣规则。",
-      plain_category_label: "页面提速",
-      plain_impact_label: "预估每月多赚 $8,450",
-      plain_time_label: "12:15",
-      is_urgent_ad_stop: false,
-      plain_comparisons: [
-        {
-          label: "手机端主图加载方式",
-          before_text: "11 处使用老旧固定尺寸加载，首屏较慢",
-          after_text: "切换为新版自适应清晰加载，自动匹配手机屏幕",
-          note: "图片更清晰且加载流量更省",
-        },
-        {
-          label: "首屏等待时间",
-          before_text: "2.24 秒（偏慢）",
-          after_text: "1.86 秒（快 0.38 秒）",
-          note: "预计降低广告落地页跳出率",
-        },
-      ],
-      checkout_check_steps: [
-        { title: "同款不同尺码分开两行", passed: true, detail: "加购交互未受影响，两行规格独立保留。" },
-        { title: "自动折扣金额核算准确", passed: true, detail: "价格与折扣计算正常。" },
-        { title: "0 元赠品安全不倒贴", passed: true, detail: "赠品随单规则正常。" },
-        { title: "详情页与购物车 0 报错", passed: true, detail: "模拟手机浏览与下单全程 0 报错。" },
-      ],
-      operator_family: "visual_theme_ops",
-      autonomy_level: "L3",
-      status: "WAITING_APPROVAL",
-      affected_sku_count: 12,
-      waitpoint_timeout_label: "00:48:12",
-      waitpoint_expires_at: "2026-12-30T16:00:00Z",
-      exception_rule_ref: null,
-      exception_banner_text: null,
-      dry_run_diff: {
-        "snippets/card-product.liquid": { before: "image | img_url: '600x'", after: "image | image_url: width: 600" },
-        "layout/theme.liquid": { before: "<script src=\"analytics-helper.js\"></script>", after: "<script src=\"analytics-helper.js\" defer></script>" },
-      },
-      diff_entries: [
-        { field: "图片加载方式", label: "图片加载方式", before: "旧版写法（11 处）", after: "新版自适应加载" },
-        { field: "拖慢首屏脚本", label: "拖慢首屏脚本", before: "先加载脚本（4 处）", after: "先展示页面再加载脚本" },
-        { field: "手机首屏速度", label: "手机首屏速度", before: "2.24 秒", after: "1.86 秒（快 0.38 秒）" },
-      ],
-      gate_results: [
-        { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "不包含删除主题等高危操作" },
-        { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "价格和折扣零变化" },
-        { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅优化加载速度，可随时撤回" },
-        { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "页面 0 报错，视觉一致" },
-      ],
-      evidences: [
-        { evidence_id: "EV-R-8461", grade: "R", source: "页面扫描", summary: "确认 11 处旧版图片写法与 4 处阻塞脚本" },
-        { evidence_id: "EV-E-8462", grade: "E", source: "测速实测", summary: "首屏时间 2.24 秒降为 1.86 秒" },
-      ],
-      cm3_impact: {
-        before_cm3_pct: 28.4,
-        after_cm3_pct: 28.5,
-        guardrail_floor_pct: 28.0,
-        delta_pp: 0.1,
-        estimated_revenue_impact_usd: 8450,
-        note: "加快手机端打开速度，减少广告流量流失。",
-      },
-      before_snapshot: {
-        img_url_count: 11,
-        blocking_script_count: 4,
-        lcp_ms: 2240,
-      },
-      after_snapshot: {
-        img_url_count: 0,
-        blocking_script_count: 0,
-        lcp_ms: 1860,
-      },
-      committed_mutation_id: null,
-      pre_commit_mutation_id: null,
-      before_state_hash: null,
-      after_state_hash: null,
-      delay_reverify_waitpoint_id: null,
-      delay_reverify_expires_at: null,
-      review_notes: [],
-      created_at: "2026-12-30T11:50:00Z",
-      updated_at: "2026-12-30T12:15:00Z",
-    },
-  ];
+function asObj(v: unknown): Obj {
+  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {};
 }
 
-export function createSeedCatalogProducts(): CatalogProductItem[] {
-  return [
-    {
-      sku: "SKU-MC-S12P",
-      title: "S12 Pro 双边免手扶吸奶器",
-      market: "US",
-      product_type: "主推在售",
-      price_display: "$139.99",
-      health_status: "NORMAL",
-      status_label: "体检通过",
-      issue_note: "主图清晰、材质证明与规格齐全，正常售卖中",
-      detail_summary: "当前美国站主力爆款，支持 24mm / 27mm 双尺码分开加购；自动折扣与赠品规则核对正常。",
-      missing_fields: [],
-      linked_proposal_id: "PROP-2026-0842",
+function asArr(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
+function asStr(v: unknown, fb = ""): string {
+  return typeof v === "string" ? v : fb;
+}
+
+function asNum(v: unknown, fb = 0): number {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim()) {
+    const n = Number(v.replace(/[%,$€£CA\s]/g, ""));
+    if (Number.isFinite(n)) return n;
+  }
+  return fb;
+}
+
+function toMarket(raw: unknown, fb: Exclude<MarketCode, "ALL"> = "US"): Exclude<MarketCode, "ALL"> {
+  const s = asStr(raw).trim().toUpperCase();
+  if (
+    s === "US" || s === "EU" || s === "UK" || s === "CA" ||
+    s === "DE" || s === "FR" || s === "IT" || s === "ES" || s === "SE"
+  ) {
+    return s;
+  }
+  return fb;
+}
+
+function toGrade(raw: unknown): EvidenceGrade {
+  const s = asStr(raw).toUpperCase();
+  return s === "R" || s === "M" ? s : "E";
+}
+
+function toGateCode(raw: unknown): GateCode {
+  const s = asStr(raw).toUpperCase();
+  if (
+    s === "INTAKE_COMPLIANCE" ||
+    s === "FINANCE_BOUNDARY" ||
+    s === "SANDBOX_DIFF" ||
+    s === "E2E_READBACK"
+  ) {
+    return s;
+  }
+  return "INTAKE_COMPLIANCE";
+}
+
+function getStoreFixture(mapObj: Obj, storeId: string, defaultStoreId: string): Obj {
+  const exact = asObj(mapObj[storeId]);
+  if (Object.keys(exact).length > 0) return exact;
+  return asObj(mapObj[defaultStoreId]);
+}
+
+export function buildMetricsDictionaryForPack(ctx: StoreIsolationContext): MetricDictionaryItem[] {
+  const { brand } = resolvePackForContext(ctx);
+  const cockpit = asObj(brand.demo_fixtures.cockpit);
+  return asArr(cockpit.metrics_dictionary).map((entry, idx) => {
+    const m = asObj(entry);
+    const st = asStr(m.status, "OK").toUpperCase();
+    return {
+      code: asStr(m.code, `M${String(idx + 1).padStart(2, "0")}`),
+      name: asStr(m.label ?? m.name, ""),
+      plain_name: asStr(m.plain_name ?? m.label ?? m.name, ""),
+      category: asStr(m.category ?? m.domain, "经营指标"),
+      formula: asStr(m.formula, ""),
+      current_value: asStr(m.current_value, "-"),
+      target_value: asStr(m.target_value ?? m.guardrail, "-"),
+      evidence_grade: toGrade(m.evidence_grade),
+      owner_operator: asStr(m.owner_operator, "系统巡检"),
+      status: st === "ALERT" ? "ALERT" : st === "WATCH" ? "WATCH" : "OK",
+    };
+  });
+}
+
+export function buildG1G11MatrixForPack(ctx: StoreIsolationContext): GovernanceMatrixItem[] {
+  const { brand } = resolvePackForContext(ctx);
+  const cockpit = asObj(brand.demo_fixtures.cockpit);
+  return asArr(cockpit.g1_g11_matrix).map((entry, idx) => {
+    const g = asObj(entry);
+    const lvl = asStr(g.autonomy_level, "L2").toUpperCase();
+    const st = asStr(g.status, "ACTIVE").toUpperCase();
+    return {
+      gate_id: asStr(g.code ?? g.gate_id, `G${idx + 1}`),
+      name: asStr(g.plain_name ?? g.name, `护栏 G${idx + 1}`),
+      domain: asStr(g.domain, "安全治理"),
+      owner_operator: asStr(g.owner_operator ?? g.owner, "安全中心"),
+      autonomy_level: (lvl === "L0" || lvl === "L1" || lvl === "L3" ? lvl : "L2"),
+      evidence_grade: toGrade(g.evidence_grade),
+      coverage_pct: asNum(g.coverage_pct, 100),
+      enforce_mode: asStr(g.enforce_mode, "强制开启"),
+      status: st === "ENFORCED" ? "ENFORCED" : st === "READY" ? "READY" : "ACTIVE",
+    };
+  });
+}
+
+export function buildCompetitorGeoForPack(ctx: StoreIsolationContext): CompetitorGeoItem[] {
+  const { brand, store } = resolvePackForContext(ctx);
+  const cockpit = asObj(brand.demo_fixtures.cockpit);
+  const byStore = asObj(cockpit.by_store);
+  const storeFix = getStoreFixture(byStore, store.store_id, brand.default_store_id);
+  const rawStoreComp = asArr(storeFix.competitor_geo);
+
+  if (store.store_id === brand.default_store_id && brand.competitors.length > 0) {
+    return brand.competitors.map((c) => ({
+      rank: c.rank,
+      brand: c.brand,
+      is_self: c.is_self,
+      geo_citation_share_pct: c.geo_citation_share_pct,
+      ai_answer_presence_pct: c.ai_answer_presence_pct,
+      schema_readiness: c.schema_readiness,
+      webmcp_status: c.webmcp_status,
+      avg_mention_position: c.avg_mention_position,
+      delta_vs_self_pp: c.delta_vs_self_pp,
+    }));
+  }
+
+  if (rawStoreComp.length > 0) {
+    return rawStoreComp.map((entry, idx) => {
+      const c = asObj(entry);
+      const share = asNum(c.geo_citation_share_pct ?? c.geo_share_pct, 0);
+      return {
+        rank: asNum(c.rank, idx + 1),
+        brand: asStr(c.brand, `Brand ${idx + 1}`),
+        is_self: Boolean(c.is_self),
+        geo_citation_share_pct: share,
+        ai_answer_presence_pct: asNum(c.ai_answer_presence_pct ?? c.schema_score, share),
+        schema_readiness: asStr(c.schema_readiness, asNum(c.schema_score, 0) >= 80 ? "完整" : "良好"),
+        webmcp_status: asStr(c.webmcp_status, c.webmcp_ready ? "就绪" : "未接入"),
+        avg_mention_position: asNum(c.avg_mention_position, idx + 1),
+        delta_vs_self_pp: asNum(c.delta_vs_self_pp, 0),
+      };
+    });
+  }
+
+  return brand.competitors.map((c) => ({
+    rank: c.rank,
+    brand: c.brand,
+    is_self: c.is_self,
+    geo_citation_share_pct: c.geo_citation_share_pct,
+    ai_answer_presence_pct: c.ai_answer_presence_pct,
+    schema_readiness: c.schema_readiness,
+    webmcp_status: c.webmcp_status,
+    avg_mention_position: c.avg_mention_position,
+    delta_vs_self_pp: c.delta_vs_self_pp,
+  }));
+}
+
+export function buildCockpitSeedForPack(ctx: StoreIsolationContext): {
+  netRevenue: number;
+  netRevenueDisplay: string;
+  netRevenueDelta: string;
+  gmv: number;
+  gmvDisplay: string;
+  cm1Pct: number;
+  cm2Pct: number;
+  cm3Pct: number;
+  cm3FloorPct: number;
+  techCroScore: number;
+  seoAeoGeoScore: number;
+  webmcpReady: boolean;
+  reworkRatePct: number;
+  ledger: DenominatorLedgerSnapshot;
+  scqaRows: ScqaRow[];
+  todayEvents: TodayEventItem[];
+  competitors: CompetitorGeoItem[];
+  metricsDictionary: MetricDictionaryItem[];
+  g1G11Matrix: GovernanceMatrixItem[];
+} {
+  const { brand, store, cm3FloorPct } = resolvePackForContext(ctx);
+  const cockpit = asObj(brand.demo_fixtures.cockpit);
+  const byStore = asObj(cockpit.by_store);
+  const sf = getStoreFixture(byStore, store.store_id, brand.default_store_id);
+  const marketCode = toMarket(store.market_code, "US");
+  const denom = asObj(sf.denominator);
+  const baseline = asNum(denom.baseline_count, 100);
+  const excluded = asNum(denom.scope_excluded_count, 40);
+  const remediated = asNum(denom.true_remediated_count, 40);
+  const newly = asNum(denom.newly_introduced_count, 5);
+  const openCount = asNum(denom.current_open_count, baseline - excluded - remediated + newly);
+
+  const ledger: DenominatorLedgerSnapshot = {
+    tenant_id: brand.tenant_id,
+    store_id: store.store_id,
+    audit_scope: "catalog_governance",
+    baseline_count: baseline,
+    scope_excluded_count: excluded,
+    true_remediated_count: remediated,
+    newly_introduced_count: newly,
+    current_open_count: openCount,
+    is_balanced: baseline - excluded - remediated + newly === openCount,
+  };
+
+  const proposals = buildProposalsForPack(ctx);
+  const fallbackPropId = proposals[0]?.proposal_id ?? "PROP-001";
+  const scqaRows: ScqaRow[] = asArr(sf.scqa_overview).map((entry, idx) => {
+    const r = asObj(entry);
+    const propId = asStr(r.linked_proposal_id, fallbackPropId);
+    const impactUsd = asNum(r.impact_usd ?? r.expected_value_usd, 0);
+    const title = asStr(r.title, `重点问题 ${idx + 1}`);
+    const isUrgent = title.includes("紧急") || title.includes("止损") || title.includes("红线");
+    return {
+      priority: asStr(r.id ?? r.priority, `P${idx + 1}`),
+      title,
+      plain_title: asStr(r.plain_title, title),
+      plain_action_label: asStr(r.plain_action_label, isUrgent ? "紧急止损" : "查看方案"),
+      action_href: asStr(r.action_href, `/approvals?proposal=${encodeURIComponent(propId)}`),
+      domain: asStr(r.domain, "compliance_ops"),
+      market: toMarket(r.market, marketCode),
+      situation_summary: asStr(r.answer ?? r.complication ?? r.situation, "查看优化与修复方案"),
+      expected_value_usd: impactUsd,
+      expected_value_display: asStr(
+        r.impact_label ?? r.expected_value_display,
+        `${store.currency_symbol}${Math.round(impactUsd).toLocaleString("en-US")}`,
+      ),
+      evidence_grade: toGrade(r.evidence_grade),
+      horizon: asStr(r.horizon) === "Next" ? "Next" : asStr(r.horizon) === "Later" ? "Later" : "Now",
+      affected_skus: asNum(r.affected_skus, 4),
+      linked_proposal_id: propId,
+      status_label: asStr(r.status_label, isUrgent ? "紧急止损" : "待我确认"),
+    };
+  });
+
+  const rawWbEvents = asArr(sf.workbench_today_events);
+  const rawEvents = rawWbEvents.length > 0 ? rawWbEvents : asArr(sf.today_events);
+  const todayEvents: TodayEventItem[] = rawEvents.map((entry, idx) => {
+    const e = asObj(entry);
+    const sev = asStr(e.severity, "ROUTINE").toUpperCase();
+    const rawTs = asStr(e.timestamp, "14:00");
+    const shortTs = rawTs.includes("T") ? rawTs.slice(11, 16) : rawTs;
+    return {
+      event_id: asStr(e.event_id, `EVT-${store.store_id}-${idx + 1}`),
+      severity: sev === "P0" ? "P0" : sev === "HEAL" ? "HEAL" : "ROUTINE",
+      timestamp: shortTs,
+      title: asStr(e.title, "系统提醒"),
+      plain_title: asStr(e.plain_title ?? e.title, "系统提醒"),
+      detail: asStr(e.detail, ""),
+      actor: asStr(e.actor ?? e.category, "routine_watch"),
+      linked_proposal_id: asStr(e.linked_proposal_id) || undefined,
+    };
+  });
+
+  const deltaRaw = asStr(sf.delta_pct, "+0.0%");
+  const deltaLabel =
+    deltaRaw === "0.0%" && store.store_status.toUpperCase() === "PROVISIONING"
+      ? "筹备测试中"
+      : deltaRaw.startsWith("较昨日")
+        ? deltaRaw
+        : `较昨日 ${deltaRaw}`;
+
+  return {
+    netRevenue: asNum(sf.net_revenue_amount, 0),
+    netRevenueDisplay: asStr(sf.net_revenue_display, `${store.currency_symbol}0`),
+    netRevenueDelta: deltaLabel,
+    gmv: asNum(sf.gmv_amount, 0),
+    gmvDisplay: asStr(sf.gmv_display, `${store.currency_symbol}0`),
+    cm1Pct: asNum(sf.cm1_num ?? sf.cm1_pct, 0),
+    cm2Pct: asNum(sf.cm2_num ?? sf.cm2_pct, 0),
+    cm3Pct: asNum(sf.cm3_num ?? sf.cm3_pct, 0),
+    cm3FloorPct,
+    techCroScore: asNum(sf.tech_cro_score, 85),
+    seoAeoGeoScore: asNum(sf.seo_aeo_geo_score, 76),
+    webmcpReady: Boolean(sf.webmcp_ready ?? true),
+    reworkRatePct: asNum(sf.rework_rate_num ?? sf.rework_rate_pct, 0.5),
+    ledger,
+    scqaRows,
+    todayEvents,
+    competitors: buildCompetitorGeoForPack(ctx),
+    metricsDictionary: buildMetricsDictionaryForPack(ctx),
+    g1G11Matrix: buildG1G11MatrixForPack(ctx),
+  };
+}
+
+export function buildAutoCompletedForPack(ctx: StoreIsolationContext): AutoCompletedItem[] {
+  const { brand, store } = resolvePackForContext(ctx);
+  const cockpit = asObj(brand.demo_fixtures.cockpit);
+  const byStore = asObj(cockpit.by_store);
+  const exact = asObj(byStore[store.store_id]);
+  const fallback = asObj(byStore[brand.default_store_id]);
+  const raw = asArr(exact.auto_completed_items).length > 0
+    ? asArr(exact.auto_completed_items)
+    : asArr(fallback.auto_completed_items);
+  return raw.map((entry, idx) => {
+    const a = asObj(entry);
+    return {
+      item_id: asStr(a.item_id, `AUTO-${idx + 1}`),
+      completed_at: asStr(a.completed_at, "12:00"),
+      title: asStr(a.title, "自动体检项"),
+      result_summary: asStr(a.result_summary, "已完成"),
+      category_label: asStr(a.category_label, "自动巡检"),
+    };
+  });
+}
+
+function mapRawProposal(
+  raw: Obj,
+  brand: RawBrandPack,
+  storeId: string,
+  currencySymbol: string,
+  defaultMarket: Exclude<MarketCode, "ALL">,
+  cm3FloorPct: number,
+  idx: number,
+  localizePrefix?: string,
+): ProposalRecord {
+  const baseId = asStr(raw.proposal_id, `PROP-${idx + 1}`);
+  const proposalId = localizePrefix ? `${baseId}-${localizePrefix}` : baseId;
+  const dryRunRaw = asObj(raw.dry_run_diff_json ?? raw.dry_run_diff);
+  const dryRunDiff: ProposalRecord["dry_run_diff"] = {};
+  const diffEntries: ProposalRecord["diff_entries"] = [];
+  for (const [k, v] of Object.entries(dryRunRaw)) {
+    const vo = asObj(v);
+    const b = typeof vo.before === "string" ? vo.before : JSON.stringify(vo.before ?? "");
+    const a = typeof vo.after === "string" ? vo.after : JSON.stringify(vo.after ?? "");
+    dryRunDiff[k] = { before: b, after: a };
+    diffEntries.push({ field: k, label: k, before: b, after: a });
+  }
+
+  const beforeItems = asArr(raw.plain_before_items).map(String);
+  const afterItems = asArr(raw.plain_after_items).map(String);
+  const plainComparisons =
+    beforeItems.length > 0 || afterItems.length > 0
+      ? [
+          {
+            label: "修改前后对比",
+            before_text: beforeItems.join("；") || "维持现状",
+            after_text: afterItems.join("；") || "按方案更新",
+          },
+        ]
+      : diffEntries.map((d) => ({ label: d.label, before_text: d.before, after_text: d.after }));
+
+  const replayObj = asObj(raw.e2e_replay_summary);
+  const checkoutSteps = asArr(replayObj.checks).map((line) => {
+    const txt = String(line);
+    return { title: txt.slice(0, 18), passed: Boolean(replayObj.passed ?? true), detail: txt };
+  });
+
+  const cm3Raw = asObj(raw.cm3_impact_json ?? raw.cm3_impact);
+  const rawBefore = asNum(cm3Raw.cm3_before ?? cm3Raw.before_cm3_pct, cm3FloorPct / 100);
+  const rawAfter = asNum(cm3Raw.cm3_after ?? cm3Raw.after_cm3_pct, cm3FloorPct / 100);
+  const rawFloor = asNum(cm3Raw.floor ?? cm3Raw.guardrail_floor_pct, cm3FloorPct / 100);
+  const beforePct = rawBefore <= 1 ? Number((rawBefore * 100).toFixed(1)) : rawBefore;
+  const afterPct = rawAfter <= 1 ? Number((rawAfter * 100).toFixed(1)) : rawAfter;
+  const floorPct = rawFloor <= 1 ? Number((rawFloor * 100).toFixed(1)) : rawFloor;
+
+  const title = asStr(raw.title, proposalId);
+  const plainTitle = asStr(raw.plain_title, title);
+  const gainRaw = asStr(raw.plain_gain_label ?? raw.plain_impact_label, "预估正向收益");
+  const gainDisplay = currencySymbol === "$" ? gainRaw : gainRaw.replaceAll("$", currencySymbol);
+  const excRef = asStr(raw.exception_rule_ref) || null;
+  const matchingExc = excRef
+    ? brand.default_exceptions.find((e) => e.rule_ref === excRef)
+    : undefined;
+  const autonomyRaw = asStr(raw.autonomy_level, "L2").toUpperCase();
+  const isUrgent = Boolean(raw.is_urgent_ad_stop) || title.includes("紧急") || title.includes("止损");
+
+  return {
+    proposal_id: proposalId,
+    tenant_id: brand.tenant_id,
+    store_id: storeId,
+    entity_gid: asStr(raw.entity_gid, `gid://shopify/Product/${idx + 1}`),
+    sku_code: asStr(raw.sku_code, `SKU-${idx + 1}`),
+    market: localizePrefix ? defaultMarket : toMarket(raw.market, defaultMarket),
+    title,
+    plain_title: plainTitle,
+    summary: asStr(raw.summary, plainTitle),
+    plain_summary: asStr(raw.plain_summary, plainTitle),
+    plain_category_label: isUrgent ? "紧急广告止损" : excRef ? "白名单与合规" : "商品与页面优化",
+    plain_impact_label: gainDisplay,
+    plain_time_label: "14:40",
+    is_urgent_ad_stop: isUrgent,
+    plain_comparisons: plainComparisons,
+    checkout_check_steps: checkoutSteps,
+    plain_exception_note: matchingExc?.plain_summary ?? null,
+    operator_family: "compliance_ops",
+    autonomy_level: autonomyRaw === "L0" || autonomyRaw === "L1" || autonomyRaw === "L3" ? autonomyRaw : "L2",
+    status: "WAITING_APPROVAL",
+    affected_sku_count: asNum(raw.affected_sku_count, 1),
+    waitpoint_timeout_label: asStr(raw.waitpoint_timeout_label, "24h"),
+    waitpoint_expires_at: "2026-12-31T14:40:00Z",
+    exception_rule_ref: excRef,
+    exception_banner_text: matchingExc?.plain_summary ?? null,
+    dry_run_diff: dryRunDiff,
+    diff_entries: diffEntries,
+    gate_results: asArr(raw.gate_results_json ?? raw.gate_results).map((g) => {
+      const go = asObj(g);
+      return {
+        gate_code: toGateCode(go.gate_code),
+        label: asStr(go.label) || undefined,
+        passed: Boolean(go.passed ?? true),
+        detail: asStr(go.detail, ""),
+      };
+    }),
+    evidences: asArr(raw.evidences_json ?? raw.evidences).map((ev, eIdx) => {
+      const eo = asObj(ev);
+      return {
+        evidence_id: asStr(eo.evidence_id, `EV-${proposalId}-${eIdx}`),
+        grade: toGrade(eo.grade),
+        source: asStr(eo.source, "系统核验"),
+        summary: asStr(eo.summary, ""),
+      };
+    }),
+    cm3_impact: {
+      before_cm3_pct: beforePct,
+      after_cm3_pct: afterPct,
+      guardrail_floor_pct: floorPct,
+      delta_pp: Number((afterPct - beforePct).toFixed(1)),
+      estimated_revenue_impact_usd: asNum(cm3Raw.delta_usd, 0),
+      note: `确认上线后自动跟踪 7 天效果，守住 ${floorPct.toFixed(1)}% 底线。`,
     },
-    {
-      sku: "SKU-MC-G04",
-      title: "S12 Pro 赠品吸嘴配件包",
-      market: "US",
-      product_type: "0 元赠品",
-      price_display: "$0.00",
-      health_status: "GIFT_EXEMPT",
-      status_label: "免检放行",
-      issue_note: "0 元赠品已加入定向白名单，不触发低价拦截",
-      detail_summary: "该商品仅随主品套装赠送，有效期至 2027-01-31；结账实测实付总额大于 0，库存检查继续严格执行。",
-      missing_fields: [],
-      linked_proposal_id: "PROP-2026-0842",
-    },
-    {
-      sku: "SKU-MC-M09",
-      title: "M9 便携穿戴吸奶器（新品）",
-      market: "US",
-      product_type: "新品待审",
-      price_display: "$159.99",
-      health_status: "BLOCKED_MISSING_SPEC",
-      status_label: "禁止上架",
-      issue_note: "缺材质证明与实测参数，系统已禁止直接上架",
-      detail_summary: "必须补全并确认材质名称、标准尺寸规格以及材质检测证明，才允许生成草稿送审。",
-      missing_fields: ["材质证明未勾选确认", "实测尺寸规格未填写"],
+    before_snapshot: asObj(raw.before_snapshot_json) as ProposalRecord["before_snapshot"],
+    after_snapshot: asObj(raw.after_snapshot_json) as ProposalRecord["after_snapshot"],
+    committed_mutation_id: null,
+    pre_commit_mutation_id: null,
+    before_state_hash: null,
+    after_state_hash: null,
+    delay_reverify_waitpoint_id: null,
+    delay_reverify_expires_at: null,
+    review_notes: [],
+    created_at: SNAPSHOT_TIMESTAMP,
+    updated_at: SNAPSHOT_TIMESTAMP,
+  };
+}
+
+export function buildProposalsForPack(ctx: StoreIsolationContext): ProposalRecord[] {
+  const { brand, store, cm3FloorPct } = resolvePackForContext(ctx);
+  const propRoot = asObj(brand.demo_fixtures.proposals);
+  const byStore = asObj(propRoot.control_plane_by_store);
+  const exact = asArr(byStore[store.store_id]);
+  const market = toMarket(store.market_code, "US");
+  if (exact.length > 0) {
+    return exact.map((entry, idx) =>
+      mapRawProposal(asObj(entry), brand, store.store_id, store.currency_symbol, market, cm3FloorPct, idx),
+    );
+  }
+  const base = asArr(byStore[brand.default_store_id]).slice(0, 3);
+  return base.map((entry, idx) =>
+    mapRawProposal(
+      asObj(entry),
+      brand,
+      store.store_id,
+      store.currency_symbol,
+      market,
+      cm3FloorPct,
+      idx,
+      market,
+    ),
+  );
+}
+
+export function buildCatalogSeedForPack(ctx: StoreIsolationContext): {
+  totalProductsCount: number;
+  basePendingAttentionCount: number;
+  baseDuplicateGroupCount: number;
+  products: CatalogProductItem[];
+  recipes: DuplicateAttributeRecipe[];
+  images: ImageComplianceItem[];
+} {
+  const { brand, vertical, store } = resolvePackForContext(ctx);
+  const catRoot = asObj(brand.demo_fixtures.catalog);
+  const skusByStore = asObj(catRoot.skus_by_store);
+  const rawSkus = asArr(skusByStore[store.store_id]).length > 0
+    ? asArr(skusByStore[store.store_id])
+    : asArr(skusByStore[brand.default_store_id]);
+  const marketDefault = toMarket(store.market_code, "US");
+  const reqCertsByMarket = vertical.compliance_profile.market_required_certs;
+
+  const products: CatalogProductItem[] = rawSkus.map((entry) => {
+    const s = asObj(entry);
+    const sku = asStr(s.sku, "SKU");
+    const price = asStr(s.price, "0");
+    const excs = asArr(s.exceptions);
+    const isGift =
+      Number(price) <= 0 &&
+      excs.some((e) => asStr(asObj(e).rule_code) === "PRICE_NON_POSITIVE");
+
+    const specsObj = asObj(s.specs);
+    const reqSpecs = asArr(s.required_specs).map(String);
+    const missingSpecs = reqSpecs.filter((k) => specsObj[k] === undefined || specsObj[k] === "");
+    const targetMarkets = asArr(s.target_markets).map(String);
+    const certs = asArr(s.certifications).map((c) => asStr(asObj(c).cert_type).toUpperCase());
+    const missingCerts: string[] = [];
+    for (const mkt of targetMarkets) {
+      for (const req of reqCertsByMarket[mkt] ?? []) {
+        if (!certs.includes(req.toUpperCase())) {
+          missingCerts.push(`${mkt} ${req} 资质`);
+        }
+      }
+    }
+    const missingFields = [...missingCerts, ...missingSpecs];
+    const suggested = asStr(s.suggested_action, "");
+    const forceStatus = asStr(s.force_status, "").toUpperCase();
+
+    let healthStatus: CatalogHealthStatus = "NORMAL";
+    let statusLabel = "体检通过";
+    if (isGift) {
+      healthStatus = "GIFT_EXEMPT";
+      statusLabel = "0 元赠品免检";
+    } else if (missingFields.length > 0) {
+      healthStatus = "BLOCKED_MISSING_SPEC";
+      statusLabel = "禁止上架";
+    } else if (forceStatus === "WARNING" || suggested.includes("草稿") || suggested.includes("补")) {
+      healthStatus = "READY_FOR_DRAFT";
+      statusLabel = asStr(s.force_status_label, "可上架");
+    }
+
+    const firstTag = asArr(s.market_tags)[0];
+    return {
+      sku,
+      title: asStr(s.product_name ?? s.title, sku),
+      market: toMarket(firstTag ?? targetMarkets[0], marketDefault),
+      product_type: asStr(s.product_type, "商品"),
+      price_display: `${store.currency_symbol}${Number(price).toFixed(2)}`,
+      health_status: healthStatus,
+      status_label: statusLabel,
+      issue_note: asStr(s.display_note, "体检正常"),
+      detail_summary: asStr(s.display_note, suggested || "商品参数与资质均已核验。"),
+      missing_fields: missingFields,
       linked_proposal_id: null,
-    },
-    {
-      sku: "SKU-MC-B12",
-      title: "CozyFit 无缝哺乳内衣（升级款）",
-      market: "EU",
-      product_type: "新品待审",
-      price_display: "$39.99",
-      health_status: "READY_FOR_DRAFT",
-      status_label: "可上架",
-      issue_note: "资质、主图、价格与尺码全部通过，可生成草稿送审",
-      detail_summary: "升级款透气面料已完成检测核验，生成草稿后默认处于下架草稿态，不会直接对外售卖。",
-      missing_fields: [],
-      linked_proposal_id: null,
-    },
-    {
-      sku: "SKU-MC-W03",
-      title: "智能恒温调奶器（家用版）",
-      market: "UK",
-      product_type: "在售商品",
-      price_display: "$69.99",
-      health_status: "NORMAL",
-      status_label: "体检通过",
-      issue_note: "认证有效期剩余 194 天，建议补充温度单位图卡",
-      detail_summary: "商品基础资质齐全，买家反馈集中于摄氏度/华氏度切换说明，可在「广告与评价」一键生成改稿。",
-      missing_fields: [],
-      linked_proposal_id: null,
-    },
-    {
-      sku: "SKU-MC-P07",
-      title: "U 型孕妇护腰支撑枕",
-      market: "EU",
-      product_type: "在售商品",
-      price_display: "$59.99",
-      health_status: "NORMAL",
-      status_label: "体检通过",
-      issue_note: "类目与价格正常，可顺带合并色号重复写法",
-      detail_summary: "当前库存充足，颜色选项包含 3 种近似写法，建议在合并横幅中一键规整。",
-      missing_fields: [],
-      linked_proposal_id: null,
-    },
-  ];
+    };
+  });
+
+  const recipes: DuplicateAttributeRecipe[] = asArr(catRoot.duplicate_recipes).map((entry, idx) => {
+    const r = asObj(entry);
+    return {
+      recipe_id: asStr(r.recipe_id, `RCP-${idx + 1}`),
+      attribute_name: asStr(r.attribute_name, "重复属性"),
+      raw_values: asArr(r.raw_values).map(String),
+      merged_value: asStr(r.merged_value, ""),
+      affected_skus: asNum(r.affected_skus, 1),
+      status: asStr(r.status).toUpperCase() === "MERGED" ? "MERGED" : "PENDING",
+    };
+  });
+
+  const images: ImageComplianceItem[] = asArr(catRoot.image_compliance).map((entry, idx) => {
+    const img = asObj(entry);
+    const pass = asStr(img.status, "PASS").toUpperCase() === "PASS";
+    return {
+      sku: asStr(img.sku, `IMG-${idx + 1}`),
+      product_name: asStr(img.product_name, `商品 ${idx + 1}`),
+      resolution: asStr(img.resolution, "1600×1600"),
+      background_check: asStr(img.background_check, "干净无杂物"),
+      text_overlay_check: asStr(img.text_overlay_check, "无夸大标语"),
+      status: pass ? "PASS" : "NEEDS_FIX",
+      status_label: asStr(img.status_label, pass ? "合格" : "待补拍"),
+      note: asStr(img.note, ""),
+    };
+  });
+
+  const blockedCount = products.filter((p) => p.health_status === "BLOCKED_MISSING_SPEC").length;
+  return {
+    totalProductsCount: store.product_count,
+    basePendingAttentionCount: Math.max(blockedCount, store.product_count > 100 ? blockedCount + 6 : blockedCount),
+    baseDuplicateGroupCount: recipes.length,
+    products,
+    recipes,
+    images,
+  };
 }
 
-export function createSeedDuplicateRecipes(): DuplicateAttributeRecipe[] {
-  return [
-    { recipe_id: "RCP-01", attribute_name: "颜色 · 裸色系", raw_values: ["Nude", "Skin", "Beige", "Soft Tan"], merged_value: "Warm Nude / Soft Beige", affected_skus: 18, status: "PENDING" },
-    { recipe_id: "RCP-02", attribute_name: "配件尺码 · 24mm", raw_values: ["24 mm", "24MM", "24毫米", "24 mm Flange"], merged_value: "24mm", affected_skus: 11, status: "PENDING" },
-    { recipe_id: "RCP-03", attribute_name: "配件尺码 · 27mm", raw_values: ["27 mm", "27MM", "27毫米"], merged_value: "27mm", affected_skus: 9, status: "PENDING" },
-    { recipe_id: "RCP-04", attribute_name: "颜色 · 黑色系", raw_values: ["Black", "Jet Black", "Matte Blk"], merged_value: "Classic Black", affected_skus: 14, status: "PENDING" },
-    { recipe_id: "RCP-05", attribute_name: "套装规格 · 双边", raw_values: ["Double", "2-Pack", "Dual Pump"], merged_value: "Double Set", affected_skus: 8, status: "PENDING" },
-    { recipe_id: "RCP-06", attribute_name: "材质标注 · 硅胶", raw_values: ["Silicone", "Food Silicone", "Liquid-Silicone"], merged_value: "Food-Grade Silicone", affected_skus: 12, status: "PENDING" },
-  ];
-}
+export function buildGrowthSeedForPack(ctx: StoreIsolationContext): {
+  adGroups: AdGroupProfitRow[];
+  conversionSteps: ConversionDropStep[];
+  reviewClusters: ReviewThemeCluster[];
+} {
+  const { brand, store, cm3FloorPct } = resolvePackForContext(ctx);
+  const gRoot = asObj(brand.demo_fixtures.growth_voc);
+  const floorRatio = brand.cm3_floor;
+  const market = toMarket(store.market_code, "US");
+  const sym = store.currency_symbol;
 
-export function createSeedImageCompliance(): ImageComplianceItem[] {
-  return [
-    { sku: "SKU-MC-S12P", product_name: "S12 Pro 双边吸奶器", resolution: "1600×1600", background_check: "干净无杂物", text_overlay_check: "无夸大标语", status: "PASS", status_label: "合格", note: "首图与场景图均达标" },
-    { sku: "SKU-MC-G04", product_name: "S12 Pro 赠品配件包", resolution: "1200×1200", background_check: "干净无杂物", text_overlay_check: "已标注赠品", status: "PASS", status_label: "合格", note: "赠品标识清晰不误导" },
-    { sku: "SKU-MC-M09", product_name: "M9 便携吸奶器（新品）", resolution: "800×800", background_check: "背景偏暗", text_overlay_check: "需去旧水印", status: "NEEDS_FIX", status_label: "待补拍", note: "清晰度偏低，建议换成 1200px 以上原图" },
-    { sku: "SKU-MC-B12", product_name: "CozyFit 哺乳内衣（升级款）", resolution: "1500×1500", background_check: "干净无杂物", text_overlay_check: "无夸大标语", status: "PASS", status_label: "合格", note: "可随新品草稿一并提交" },
-    { sku: "SKU-MC-W03", product_name: "智能恒温调奶器", resolution: "1400×1400", background_check: "干净无杂物", text_overlay_check: "建议补操作图", status: "PASS", status_label: "合格", note: "建议第 4 张补充温度切换示意图" },
-  ];
-}
+  const campsByStore = asObj(gRoot.campaigns_by_store);
+  const rawCamps = asArr(campsByStore[store.store_id]).length > 0
+    ? asArr(campsByStore[store.store_id])
+    : asArr(campsByStore[brand.default_store_id]);
+  const adGroups: AdGroupProfitRow[] = rawCamps.map((entry, idx) => {
+    const c = asObj(entry);
+    const spend = asNum(c.spend_7d_usd, 0);
+    const roas = asNum(c.platform_roas, 0);
+    const margin = asNum(c.real_net_margin_ratio, floorRatio);
+    const invDays = asNum(c.inventory_days, 15);
+    let recAction: AdGroupProfitRow["recommended_action"] = "scale";
+    let tone: AdGroupProfitRow["verdict_tone"] = "PROFIT";
+    let verdict = `净利 ${(margin * 100).toFixed(1)}% · 高于 ${cm3FloorPct.toFixed(1)}% 底线`;
+    let recLabel = "建议放量 +20%";
+    let btnLabel = "申请放量";
+    if (invDays <= 2 || margin < floorRatio - 0.04) {
+      recAction = "pause";
+      tone = "LOSS";
+      verdict =
+        invDays <= 2
+          ? `库存仅 ${invDays} 天 · 净利 ${(margin * 100).toFixed(1)}%`
+          : `净利 ${(margin * 100).toFixed(1)}% · 跌破 ${cm3FloorPct.toFixed(1)}% 红线`;
+      recLabel = "紧急建议暂停";
+      btnLabel = "申请暂停";
+    } else if (margin < floorRatio) {
+      recAction = "reduce";
+      tone = "WATCH";
+      verdict = `净利 ${(margin * 100).toFixed(1)}% · 低于 ${cm3FloorPct.toFixed(1)}% 底线`;
+      recLabel = "建议降额 30%";
+      btnLabel = "申请降额";
+    }
+    return {
+      ad_group_id: asStr(c.campaign_id, `ADG-${idx + 1}`),
+      name: asStr(c.campaign_name, `广告组 ${idx + 1}`),
+      channel: asStr(c.channel, "Meta"),
+      market,
+      spend_7d_usd: spend,
+      spend_7d_display: `${sym}${Math.round(spend).toLocaleString("en-US")}`,
+      real_roas: roas,
+      profit_verdict: verdict,
+      verdict_tone: tone,
+      recommended_action: recAction,
+      recommended_label: recLabel,
+      action_button_label: btnLabel,
+      monthly_impact_usd: Math.max(800, Math.round(spend * 0.4)),
+      pending_proposal_id: null,
+    };
+  });
 
-export function createSeedAdGroups(): AdGroupProfitRow[] {
-  return [
-    {
-      ad_group_id: "ADG-01",
-      name: "US · S12 Pro 宽泛关键词组",
-      channel: "搜索广告",
-      market: "US",
-      spend_7d_usd: 6420,
-      spend_7d_display: "$6,420",
-      real_roas: 1.92,
-      profit_verdict: "广告后净利 22.1% · 亏损",
-      verdict_tone: "LOSS",
-      recommended_action: "pause",
-      recommended_label: "建议暂停",
-      action_button_label: "申请暂停",
-      monthly_impact_usd: 3200,
-      pending_proposal_id: null,
-    },
-    {
-      ad_group_id: "ADG-02",
-      name: "US · V1 Pro 大促再营销视频",
-      channel: "社媒视频",
-      market: "US",
-      spend_7d_usd: 4980,
-      spend_7d_display: "$4,980",
-      real_roas: 2.18,
-      profit_verdict: "广告后净利 27.6% · 边缘",
-      verdict_tone: "WATCH",
-      recommended_action: "reduce",
-      recommended_label: "建议降额",
-      action_button_label: "申请降额",
-      monthly_impact_usd: 1620,
-      pending_proposal_id: null,
-    },
-    {
-      ad_group_id: "ADG-03",
-      name: "EU · CozyFit 哺乳内衣场景词",
-      channel: "购物广告",
-      market: "EU",
-      spend_7d_usd: 3210,
-      spend_7d_display: "$3,210",
-      real_roas: 4.35,
-      profit_verdict: "广告后净利 35.8% · 优质",
-      verdict_tone: "PROFIT",
-      recommended_action: "scale",
-      recommended_label: "建议放量",
-      action_button_label: "申请放量",
-      monthly_impact_usd: 4400,
-      pending_proposal_id: null,
-    },
-    {
-      ad_group_id: "ADG-04",
-      name: "UK · M5 品牌词与比价词",
-      channel: "搜索广告",
-      market: "UK",
-      spend_7d_usd: 2150,
-      spend_7d_display: "$2,150",
-      real_roas: 3.94,
-      profit_verdict: "广告后净利 33.2% · 优质",
-      verdict_tone: "PROFIT",
-      recommended_action: "scale",
-      recommended_label: "建议放量",
-      action_button_label: "申请放量",
-      monthly_impact_usd: 2100,
-      pending_proposal_id: null,
-    },
-  ];
-}
+  const funnelByStore = asObj(gRoot.funnel_steps_by_store);
+  const rawSteps = asArr(funnelByStore[store.store_id]).length > 0
+    ? asArr(funnelByStore[store.store_id])
+    : asArr(funnelByStore[brand.default_store_id]);
+  const conversionSteps: ConversionDropStep[] = rawSteps.map((entry, idx) => {
+    const st = asObj(entry);
+    const delta = st.delta_pct === null || st.delta_pct === undefined ? 0 : asNum(st.delta_pct, 0);
+    const bottleneck = delta <= -10;
+    return {
+      step_key: `step-${idx + 1}`,
+      step_label: `${asNum(st.step_order, idx + 1)}. ${asStr(st.label, "环节")}`,
+      rate_pct: bottleneck ? 42 : idx === 0 ? 100 : Math.max(25, 92 - idx * 14),
+      delta_label: asStr(st.metric_value_label, `${delta}%`),
+      note: asStr(st.note_plain, ""),
+      is_bottleneck: bottleneck,
+    };
+  });
 
-export function createSeedConversionSteps(): ConversionDropStep[] {
-  return [
-    { step_key: "impression", step_label: "1. 看到广告与搜索结果", rate_pct: 100, delta_label: "持平", note: "本周曝光量稳定，核心词排名第 2。", is_bottleneck: false },
-    { step_key: "click", step_label: "2. 点击进入详情页", rate_pct: 42, delta_label: "+0.4%", note: "主图清晰，点击率高于上月。", is_bottleneck: false },
-    { step_key: "dwell", step_label: "3. 浏览参数与评价", rate_pct: 68, delta_label: "-0.8%", note: "手机首屏打开偏慢，略微拉低停留。", is_bottleneck: false },
-    { step_key: "cart", step_label: "4. 选尺码并加入购物车", rate_pct: 29, delta_label: "-4.6%", note: "主要卡点：买家不确定 24mm 还是 27mm，中途退出增多。", is_bottleneck: true },
-    { step_key: "checkout", step_label: "5. 顺利完成付款", rate_pct: 64, delta_label: "+0.2%", note: "加购后结账稳定，折扣与赠品无报错。", is_bottleneck: false },
-  ];
-}
+  const vocByStore = asObj(gRoot.voc_clusters_by_store);
+  const rawVocs = asArr(vocByStore[store.store_id]).length > 0
+    ? asArr(vocByStore[store.store_id])
+    : asArr(vocByStore[brand.default_store_id]);
+  const actionableVocs = rawVocs.filter((v) => asStr(asObj(v).category) === "misunderstanding");
+  const pickedVocs = (actionableVocs.length > 0 ? actionableVocs : rawVocs).slice(0, 2);
+  const reviewClusters: ReviewThemeCluster[] = pickedVocs.map((entry, idx) => {
+    const v = asObj(entry);
+    const cnt = asNum(v.review_count, 10);
+    const quotes = asArr(v.sample_quotes).map(String);
+    return {
+      cluster_id: asStr(v.cluster_id, `VOC-${idx + 1}`),
+      sku: asStr(v.sku, "SKU"),
+      title: `${asStr(v.product_name, "核心商品")} · ${asStr(v.issue_phrase, "高频反馈")}`,
+      mention_count: cnt,
+      window_label: `近 14 天 · ${cnt} 条反馈`,
+      sample_quote: quotes[0] ?? asStr(v.root_cause_plain, "买家反馈说明可更清晰。"),
+      rewrite_suggestion: asStr(v.suggested_pdp_copy, asStr(v.root_cause_plain, "优化首屏使用指引")),
+      before_copy: asStr(v.current_pdp_copy, "原有说明"),
+      after_copy: asStr(v.suggested_pdp_copy, "建议更新说明"),
+      estimated_gain_usd: asNum(v.estimated_monthly_saving_usd, 2400),
+      pending_proposal_id: null,
+    };
+  });
 
-export function createSeedReviewClusters(): ReviewThemeCluster[] {
-  return [
-    {
-      cluster_id: "VOC-01",
-      sku: "SKU-MC-S12P",
-      title: "不知道怎么选 24mm 还是 27mm 吸嘴尺码",
-      mention_count: 52,
-      window_label: "近 14 天 · 52 条差评与追评",
-      sample_quote: "“包装里尺码对照表不太好找，买回来发现大了半号，还得再申请换货。”",
-      rewrite_suggestion: "在首屏下方增加 3 步量尺寸短句，并突出双尺码套装说明。",
-      before_copy: "标配 24mm 吸嘴，如需其他尺码请在配件区单独购买。",
-      after_copy: "下单前 10 秒对照尺码：多数妈妈适合 24mm，产后涨奶或偏大请选 27mm；不确定可选双尺码套装。",
-      estimated_gain_usd: 3600,
-      pending_proposal_id: null,
-    },
-    {
-      cluster_id: "VOC-02",
-      sku: "SKU-MC-W03",
-      title: "夜间调奶不知道怎么切换摄氏度和华氏度",
-      mention_count: 34,
-      window_label: "近 14 天 · 34 条评价反馈",
-      sample_quote: "“晚上摸黑找按钮，长按 3 秒切换单位写在说明书最后一页，根本没看到。”",
-      rewrite_suggestion: "把“长按 +/− 键 3 秒切换 °C/°F”置顶到详情页核心卖点区。",
-      before_copy: "支持多档精准控温，适合夜间快速冲奶。",
-      after_copy: "支持 °C / °F 一键切换（长按 + 与 − 键 3 秒即可），夜间大字背光，闭眼也能调准温度。",
-      estimated_gain_usd: 2150,
-      pending_proposal_id: null,
-    },
-  ];
+  return { adGroups, conversionSteps, reviewClusters };
 }

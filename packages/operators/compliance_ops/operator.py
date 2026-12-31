@@ -13,6 +13,7 @@ if __package__ and "." in __package__:
         OperatorResult,
         validate_operator_input,
     )
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import (
         ContractViolationError,
@@ -22,6 +23,7 @@ else:
         OperatorResult,
         validate_operator_input,
     )
+    from pack_registry import get_default_pack_registry
 
 from .engine import ComplianceProductInput, audit_product_compliance
 
@@ -51,7 +53,9 @@ class ComplianceOpsOperator(DeterministicOperator):
             raise ContractViolationError(
                 "Isolation context mismatch between OperatorContext and ComplianceProductInput"
             )
-        audit = audit_product_compliance(product)
+        reg = get_default_pack_registry()
+        brand_pack = reg.find_brand_pack(ctx.brand_id) if ctx.brand_id else None
+        audit = audit_product_compliance(payload, brand_pack=brand_pack)
         return OperatorResult(
             operator_id=self._DESCRIPTOR.operator_id,
             tenant_id=ctx.tenant_id,

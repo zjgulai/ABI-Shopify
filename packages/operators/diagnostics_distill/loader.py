@@ -1,4 +1,4 @@
-"""Momcozy 审计包双模加载器（live_audit_dir 严格 fail-closed / golden_fixture 离线基准）。"""
+"""站群审计包双模加载器（live_audit_dir 严格 fail-closed / golden_fixture 离线基准）。"""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from typing import Any
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError
+    from pack_registry import get_default_pack_registry
 
 from .golden_fixture import (
     build_golden_bundle,
@@ -25,6 +27,7 @@ from .golden_fixture import (
     build_golden_trends,
 )
 from .models import (
+    BrandDiagnosticBundle,
     CollectionSessionHistory,
     CollectionSessionRecord,
     ConfidenceLevel,
@@ -33,12 +36,11 @@ from .models import (
     ExternalForensics,
     ForensicsSummary,
     LossEstimate,
-    MomcozyDiagnosticBundle,
     ScqaSummary,
     TrendsSummary,
 )
 
-ENV_AUDIT_DATA_DIR = "LUTE_MOMCOZY_AUDIT_DATA_DIR"
+ENV_AUDIT_DATA_DIR = "LUTE_MOMCOZY_AUDIT_DATA_DIR"  # backward-compat env var
 _VALID_CONFIDENCES: set[str] = {"high", "medium", "low"}
 
 
@@ -319,23 +321,40 @@ def _overlay_trends(
     )
 
 
-def load_momcozy_diagnostic_bundle(
+def _resolve_effective_brand_id(
+    tenant_id: str,
+    store_id: str,
+    brand_id: str | None,
+) -> str:
+    if brand_id is not None:
+        return _require_non_blank("brand_id", brand_id)
+    reg = get_default_pack_registry()
+    found = reg.resolve_by_tenant_store(tenant_id, store_id)
+    if found is not None:
+        return found[0].primary_legacy_brand_id
+    for bp in reg.list_brand_packs():
+        if bp.vertical_id == "maternal-baby":
+            return bp.primary_legacy_brand_id
+    return reg.list_brand_packs()[0].primary_legacy_brand_id
+
+
+def load_brand_diagnostic_bundle(
     tenant_id: str,
     store_id: str,
     *,
     audit_data_dir: str | Path | None = None,
-    brand_id: str = "brd_momcozy",
-) -> MomcozyDiagnosticBundle:
-    """加载 Momcozy 10 视图诊断包。
+    brand_id: str | None = None,
+) -> BrandDiagnosticBundle:
+    """加载品牌站群 10 视图诊断包。
 
-    - 若显式传入非空 `audit_data_dir` 或环境变量 `LUTE_MOMCOZY_AUDIT_DATA_DIR` 非空：
+    - 若显式传入非空 `audit_data_dir` 或环境变量 `ENV_AUDIT_DATA_DIR` 非空：
       读取 `public-cross-audit.json` 与 `sessions/*.json`，返回 `data_source_mode="live_audit_dir"`，
       目录缺失、文件缺失或 JSON/契约损坏时严格 fail-closed 抛出异常。
-    - 否则返回脱敏基准包 `data_source_mode="golden_fixture"`。
+    - 否则按活跃 BrandPack 返回脱敏基准包 `data_source_mode="golden_fixture"`。
     """
     clean_tenant = _require_non_blank("tenant_id", tenant_id)
     clean_store = _require_non_blank("store_id", store_id)
-    clean_brand = _require_non_blank("brand_id", brand_id)
+    clean_brand = _resolve_effective_brand_id(clean_tenant, clean_store, brand_id)
 
     raw_dir = str(audit_data_dir).strip() if audit_data_dir is not None else ""
     if not raw_dir:
@@ -359,7 +378,7 @@ def load_momcozy_diagnostic_bundle(
     trends = _overlay_trends(history, clean_tenant, clean_store)
 
     try:
-        return MomcozyDiagnosticBundle(
+        return BrandDiagnosticBundle(
             tenant_id=clean_tenant,
             store_id=clean_store,
             brand_id=clean_brand,
@@ -367,17 +386,21 @@ def load_momcozy_diagnostic_bundle(
             generated_at=generated_at.strip(),
             audit_data_dir=str(audit_path),
             narrative=narrative,
-            cross_audit=build_golden_cross_audit(clean_tenant, clean_store),
+            cross_audit=build_golden_cross_audit(clean_tenant, clean_store, brand_id=clean_brand),
             forensics=forensics,
             trends=trends,
-            geo_competitors=build_golden_geo_competitors(clean_tenant, clean_store),
-            metric_dictionary=build_golden_metric_dictionary(clean_tenant, clean_store),
-            gaps_360=build_golden_gaps_360(clean_tenant, clean_store),
+            geo_competitors=build_golden_geo_competitors(clean_tenant, clean_store, brand_id=clean_brand),
+            metric_dictionary=build_golden_metric_dictionary(clean_tenant, clean_store, brand_id=clean_brand),
+            gaps_360=build_golden_gaps_360(clean_tenant, clean_store, brand_id=clean_brand),
             collection_history=history,
-            execution_plan=build_golden_execution_plan(clean_tenant, clean_store),
-            decision_ledgers=build_golden_decision_ledgers(clean_tenant, clean_store),
+            execution_plan=build_golden_execution_plan(clean_tenant, clean_store, brand_id=clean_brand),
+            decision_ledgers=build_golden_decision_ledgers(clean_tenant, clean_store, brand_id=clean_brand),
         )
     except Exception as exc:
         if isinstance(exc, ContractViolationError):
             raise
         raise ContractViolationError(f"Invalid live audit bundle: {exc}") from exc
+
+
+# Backward-compatible export alias
+load_momcozy_diagnostic_bundle = load_brand_diagnostic_bundle

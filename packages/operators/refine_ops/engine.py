@@ -1,4 +1,4 @@
-"""精修与数据清洗算子引擎：分面统计、双轨聚类、可逆配方与离线母婴类目对齐。"""
+"""精修与数据清洗算子引擎：分面统计、双轨聚类、可逆配方与离线跨品类类目对齐。"""
 
 from __future__ import annotations
 
@@ -14,8 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 _NON_ALNUM_RE = re.compile(r"[^0-9a-zA-Z]+")
 _UNIT_VALUE_RE = re.compile(
@@ -520,7 +522,7 @@ def revert_recipe(bundle: RecipeExecutionBundle | dict[str, Any] | str) -> list[
 
 
 # ---------------------------------------------------------------------------
-# 4) Offline Mom/Baby Taxonomy Reconciliation
+# 4) Offline VerticalPack Taxonomy Reconciliation
 # ---------------------------------------------------------------------------
 
 
@@ -533,202 +535,30 @@ class TaxonomyEntry(_StrictModel):
     aliases: tuple[str, ...]
 
 
-MOM_BABY_TAXONOMY: tuple[TaxonomyEntry, ...] = (
-    TaxonomyEntry(
-        taxonomy_key="wearable breast pump",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-2",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Breast Pumps",
-        google_product_category_id="560",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Breast Pumps",
-        aliases=(
-            "breast pump",
-            "hands free breast pump",
-            "hands-free breast pump",
-            "portable electric breast pump",
-            "electric breast pump",
-            "wearable pump",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="breast pump parts",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-2-1",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Breast Pump Accessories",
-        google_product_category_id="560",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Breast Pumps > Breast Pump Accessories",
-        aliases=(
-            "breast pump flanges",
-            "flange kit",
-            "flange",
-            "duckbill valve",
-            "silicone flange insert",
-            "pump replacement parts",
-            "breast pump accessories",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="nursing bra",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/aa-1-20-6",
-        shopify_taxonomy_path="Apparel & Accessories > Clothing > Underwear & Socks > Nursing Bras",
-        google_product_category_id="214",
-        google_product_category_path="Apparel & Accessories > Clothing > Underwear & Socks > Bras > Maternity & Nursing Bras",
-        aliases=(
-            "maternity bra",
-            "pumping bra",
-            "hands-free pumping bra",
-            "breastfeeding bra",
-            "sleep nursing bra",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="pregnancy pillow",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/hg-11-5-1",
-        shopify_taxonomy_path="Home & Garden > Linens & Bedding > Bedding > Pillows > Pregnancy & Maternity Pillows",
-        google_product_category_id="505355",
-        google_product_category_path="Home & Garden > Linens & Bedding > Bedding > Pillows > Body Pillows",
-        aliases=(
-            "maternity pillow",
-            "u-shaped pregnancy pillow",
-            "j-shaped maternity pillow",
-            "pregnancy support pillow",
-            "maternity body pillow",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="bottle warmer",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-4",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
-        google_product_category_id="558",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
-        aliases=(
-            "baby bottle warmer",
-            "portable bottle warmer",
-            "milk warmer",
-            "breast milk warmer",
-            "travel bottle warmer",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="bottle sterilizer",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-4-2",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers > Bottle Sterilizers",
-        google_product_category_id="558",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Baby Bottle Warmers & Sterilizers",
-        aliases=(
-            "baby bottle sterilizer",
-            "uv bottle sterilizer",
-            "steam sterilizer and dryer",
-            "bottle washer",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="baby monitor",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-3-1",
-        shopify_taxonomy_path="Baby & Toddler > Baby Safety > Baby Monitors",
-        google_product_category_id="543",
-        google_product_category_path="Baby & Toddler > Baby Safety > Baby Monitors",
-        aliases=(
-            "video baby monitor",
-            "wifi baby monitor",
-            "baby camera monitor",
-            "smart baby monitor",
-            "audio baby monitor",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="baby carrier",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-5-2",
-        shopify_taxonomy_path="Baby & Toddler > Baby Transport > Baby Carriers",
-        google_product_category_id="551",
-        google_product_category_path="Baby & Toddler > Baby Transport > Baby Carriers",
-        aliases=(
-            "infant carrier",
-            "ergonomic baby carrier",
-            "baby wrap carrier",
-            "hip seat baby carrier",
-            "newborn carrier",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="nursing pads",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-3",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Nursing Pads & Shields",
-        google_product_category_id="562",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Nursing Pads & Shields",
-        aliases=(
-            "disposable nursing pads",
-            "washable nursing pads",
-            "breast pads",
-            "nipple shields",
-            "lactation pads",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="breastmilk storage bags",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-2-2",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Breast Milk Storage Bags",
-        google_product_category_id="561",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Breast Pump Accessories > Breast Milk Storage Containers",
-        aliases=(
-            "milk storage bags",
-            "breast milk storage bags",
-            "freezer breastmilk bags",
-            "milk storage container",
-            "breastmilk freezer bags",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="baby bottle",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-8-1",
-        shopify_taxonomy_path="Baby & Toddler > Nursing & Feeding > Baby Bottles",
-        google_product_category_id="557",
-        google_product_category_path="Baby & Toddler > Nursing & Feeding > Baby Bottles",
-        aliases=(
-            "anti-colic baby bottle",
-            "silicone baby bottle",
-            "newborn feeding bottle",
-            "feeding bottle",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="baby sound machine",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-1-5",
-        shopify_taxonomy_path="Baby & Toddler > Baby Health > White Noise & Sound Machines",
-        google_product_category_id="499950",
-        google_product_category_path="Health & Beauty > Personal Care > Sleeping Aids > White Noise Machines",
-        aliases=(
-            "white noise machine",
-            "portable sound machine",
-            "baby sleep sound machine",
-            "sound machine",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="diaper bag",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/bt-6-2",
-        shopify_taxonomy_path="Baby & Toddler > Diapering > Diaper Bags",
-        google_product_category_id="548",
-        google_product_category_path="Baby & Toddler > Diapering > Diaper Bags",
-        aliases=(
-            "diaper backpack",
-            "baby diaper bag",
-            "insulated pump bag",
-            "maternity tote bag",
-        ),
-    ),
-    TaxonomyEntry(
-        taxonomy_key="postpartum belly band",
-        shopify_taxonomy_id="gid://shopify/TaxonomyCategory/aa-1-20-9",
-        shopify_taxonomy_path="Apparel & Accessories > Clothing > Maternity & Postpartum Support Bands",
-        google_product_category_id="5338",
-        google_product_category_path="Apparel & Accessories > Clothing > Maternity Clothing > Maternity Belts & Support Bands",
-        aliases=(
-            "postpartum wrap",
-            "maternity belly band",
-            "postpartum recovery belt",
-            "pregnancy support belt",
-        ),
-    ),
-)
+def _taxonomy_entries_from_vertical(vertical_pack: Any) -> tuple[TaxonomyEntry, ...]:
+    entries: list[TaxonomyEntry] = []
+    for idx, rule in enumerate(vertical_pack.taxonomy_rules, start=1):
+        entries.append(
+            TaxonomyEntry(
+                taxonomy_key=rule.keyword,
+                shopify_taxonomy_id=rule.shopify_taxonomy_id
+                or f"gid://shopify/TaxonomyCategory/{vertical_pack.vertical_id}-{idx}",
+                shopify_taxonomy_path=rule.shopify_category,
+                google_product_category_id=rule.google_product_category_id or str(idx),
+                google_product_category_path=rule.google_category,
+                aliases=tuple(rule.aliases),
+            )
+        )
+    return tuple(entries)
+
+
+def _load_default_taxonomy() -> tuple[TaxonomyEntry, ...]:
+    vp = get_default_pack_registry().get_vertical_pack("maternal-baby")
+    return _taxonomy_entries_from_vertical(vp)
+
+
+# Backward-compatible export loaded dynamically from packs/verticals/maternal-baby/vertical.json
+MOM_BABY_TAXONOMY: tuple[TaxonomyEntry, ...] = _load_default_taxonomy()
 
 
 class ReconcileTaxonomyRequest(_StrictModel):
@@ -777,7 +607,7 @@ def _similarity_score(query_norm: str, candidate_norm: str) -> float:
     jaccard = len(q_tokens & c_tokens) / len(q_tokens | c_tokens)
     max_len = max(len(query_norm), len(candidate_norm))
     lev_sim = 1.0 - (levenshtein_distance(query_norm, candidate_norm) / max_len) if max_len else 1.0
-    # 完整短语包含关系小幅加权，便于 "Momcozy S12 Wearable Breast Pump" 命中
+    # 完整短语包含关系小幅加权，便于带品牌/型号前缀的商品标题命中类目词典
     containment = 0.0
     if len(c_tokens) >= 2 and c_tokens.issubset(q_tokens):
         containment = 0.85
@@ -788,15 +618,34 @@ def _similarity_score(query_norm: str, candidate_norm: str) -> float:
 
 def reconcile_taxonomy(
     raw_request: ReconcileTaxonomyRequest | dict[str, Any],
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
 ) -> ReconcileTaxonomyOutput:
-    """将商品类目/标题词对齐到内置离线母婴 Shopify / Google 类目词典。"""
+    """将商品类目/标题词对齐到行业包 Shopify / Google 类目词典。"""
     req = validate_operator_input(ReconcileTaxonomyRequest, raw_request)
     matches: list[TaxonomyMatch] = []
+
+    if vertical_pack is not None:
+        resolved_vp = (
+            get_default_pack_registry().get_vertical_pack(vertical_pack)
+            if isinstance(vertical_pack, str)
+            else vertical_pack
+        )
+        taxonomy_entries = _taxonomy_entries_from_vertical(resolved_vp)
+    elif brand_pack is not None:
+        reg = get_default_pack_registry()
+        resolved_bp = reg.get_brand_pack(brand_pack) if isinstance(brand_pack, str) else brand_pack
+        taxonomy_entries = _taxonomy_entries_from_vertical(
+            reg.get_vertical_pack(resolved_bp.vertical_id)
+        )
+    else:
+        taxonomy_entries = MOM_BABY_TAXONOMY
 
     exact_index: dict[str, TaxonomyEntry] = {}
     fp_index: dict[str, TaxonomyEntry] = {}
     candidates: list[tuple[str, TaxonomyEntry]] = []
-    for entry in MOM_BABY_TAXONOMY:
+    for entry in taxonomy_entries:
         for phrase in (entry.taxonomy_key, *entry.aliases):
             norm = _normalize_phrase(phrase)
             exact_index.setdefault(norm, entry)

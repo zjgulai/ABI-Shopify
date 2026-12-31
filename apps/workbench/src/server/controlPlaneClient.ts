@@ -23,8 +23,12 @@ import type {
   LaunchpadRunE2EResponse,
   LaunchpadStatePayload,
   LedgerListResponse,
+  OnboardingActivationPlan,
+  OnboardingApplyResponse,
+  OnboardingProfileInput,
   OrderActionRequest,
   OrderActionResponse,
+  PacksListResponse,
   ProductDraftProposalRequest,
   ProductDraftProposalResponse,
   ProposalRecord,
@@ -85,9 +89,16 @@ import {
   normalizeStrategyMediaPayload,
 } from "./proxyNormalizers";
 import { DEFAULT_STORE_CONTEXT } from "./seedData";
-import { normalizeStoreId, toStoreContext } from "./wave4SeedData";
+import { computeOnboardingPlanLocal } from "./onboardingLocal";
+import {
+  buildPacksListResponse,
+  resolvePackForContext,
+  resolveRequestStoreContext,
+  resolveServerPageContext,
+} from "./packLoader";
 import {
   addGovernanceException,
+  applyOnboardingPlanToScope,
   completeLaunchpad,
   createStrategyMediaPackageDraft,
   dryRunRoutine,
@@ -119,21 +130,7 @@ function resolveControlPlaneBaseUrl(): string | null {
   return raw.replace(/\/+$/, "");
 }
 
-export function resolveRequestStoreContext(headers?: Headers): StoreIsolationContext {
-  if (!headers) {
-    return toStoreContext(DEFAULT_STORE_CONTEXT.store_id);
-  }
-  const tenantId = headers.get("x-tenant-id")?.trim() || DEFAULT_STORE_CONTEXT.tenant_id;
-  const rawStoreId = headers.get("x-store-id")?.trim() || DEFAULT_STORE_CONTEXT.store_id;
-  const storeId = normalizeStoreId(rawStoreId);
-  const brandId = headers.get("x-brand-id")?.trim() || DEFAULT_STORE_CONTEXT.brand_id;
-  const headerDomain = headers.get("x-myshopify-domain")?.trim();
-  return toStoreContext(storeId, {
-    tenant_id: tenantId,
-    brand_id: brandId,
-    myshopify_domain: headerDomain || undefined,
-  });
-}
+export { resolveRequestStoreContext, resolveServerPageContext };
 
 async function proxyJson<T>(
   baseUrl: string,
@@ -657,7 +654,7 @@ export async function submitFulfillmentOrderAction(
     normalizedOrderId = orderId;
   }
   normalizedOrderId = normalizedOrderId.trim();
-  if (/^MC-\d+$/i.test(normalizedOrderId)) {
+  if (/^[A-Z]{2,4}-\d+$/i.test(normalizedOrderId)) {
     normalizedOrderId = `#${normalizedOrderId.toUpperCase()}`;
   }
 
@@ -861,7 +858,7 @@ export async function submitGovernanceException(
       rule_code: body.rule_code?.trim() || "UI_SCOPED_EXCEPTION",
       target_field: targetField,
       reason_code: body.reason_code?.trim() || body.note?.trim() || "TEMPORARY_OPS_EXEMPTION",
-      approved_by: body.approved_by?.trim() || "l.chen@momcozy.ops",
+      approved_by: body.approved_by?.trim() || resolvePackForContext(ctx).brand.operator_handle,
       expires_at: expiresAt,
     };
     const rawResp = await proxyJson<{
@@ -986,7 +983,130 @@ export async function fetchGovernanceSopSearch(
       },
     };
   }
-  return searchGovernanceSop(query, group);
+  return searchGovernanceSop(query, group, ctx);
+}
+
+/* ---------- Wave 8 Packs & Smart Onboarding Dual-Mode BFF Client Methods ---------- */
+
+export async function fetchPacksList(
+  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+): Promise<PacksListResponse> {
+  const baseUrl = resolveControlPlaneBaseUrl();
+  if (baseUrl) {
+    try {
+      const raw = await proxyJson<Partial<PacksListResponse>>(baseUrl, "/api/v2/packs", ctx);
+      if (Array.isArray(raw.brands) && raw.brands.length > 0) {
+        const local = buildPacksListResponse(ctx);
+        return {
+          active_brand_id: raw.active_brand_id || local.active_brand_id,
+          active_store_id: raw.active_store_id || local.active_store_id,
+          verticals: Array.isArray(raw.verticals) && raw.verticals.length > 0 ? raw.verticals : local.verticals,
+          brands: raw.brands.map((b) => {
+            const matchLocal = local.brands.find((lb) => lb.brand_id === b.brand_id);
+            const merged = matchLocal
+              ? { ...matchLocal, ...b, stores: b.stores?.length ? b.stores : matchLocal.stores }
+              : b;
+            const floorNum = Number(merged.cm3_floor ?? matchLocal?.cm3_floor ?? 0.28);
+            const floorPctNum = Number(
+              merged.cm3_floor_pct ?? (Number.isFinite(floorNum) ? Math.round(floorNum * 1000) / 10 : 28.0),
+            );
+            return {
+              ...merged,
+              cm3_floor: Number.isFinite(floorNum) ? floorNum : 0.28,
+              cm3_floor_pct: Number.isFinite(floorPctNum) ? floorPctNum : 28.0,
+            };
+          }),
+        };
+      }
+    } catch {
+      // Fall back to shared local packs/ JSON if upstream has not enabled /api/v2/packs
+    }
+  }
+  return buildPacksListResponse(ctx);
+}
+
+export async function submitOnboardingRecommend(
+  body: OnboardingProfileInput,
+  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+): Promise<OnboardingActivationPlan> {
+  const baseUrl = resolveControlPlaneBaseUrl();
+  if (baseUrl) {
+    const raw = await proxyJson<Record<string, unknown>>(
+      baseUrl,
+      "/api/v2/onboarding/recommend",
+      ctx,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    const planObj = (raw.plan && typeof raw.plan === "object" ? raw.plan : raw) as Record<string, unknown>;
+    const resolvedPack = resolvePackForContext(ctx);
+    return {
+      ...(planObj as unknown as OnboardingActivationPlan),
+      cm3_floor: Number(planObj.cm3_floor ?? resolvedPack.brand.cm3_floor),
+      cm3_floor_pct: Number(planObj.cm3_floor_pct ?? resolvedPack.cm3FloorPct),
+    };
+  }
+  return computeOnboardingPlanLocal(body, ctx);
+}
+
+export async function submitOnboardingApply(
+  body: OnboardingProfileInput,
+  ctx: StoreIsolationContext = DEFAULT_STORE_CONTEXT,
+): Promise<OnboardingApplyResponse> {
+  const baseUrl = resolveControlPlaneBaseUrl();
+  if (baseUrl) {
+    const raw = await proxyJson<Record<string, unknown>>(
+      baseUrl,
+      "/api/v2/onboarding/apply",
+      ctx,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    const planObj = (raw.plan && typeof raw.plan === "object" ? raw.plan : {}) as Record<string, unknown>;
+    const fallbackPlan = computeOnboardingPlanLocal(body, ctx);
+    const plan: OnboardingActivationPlan =
+      typeof planObj.enabled_routine_count === "number"
+        ? {
+            ...(planObj as unknown as OnboardingActivationPlan),
+            cm3_floor: Number(planObj.cm3_floor ?? fallbackPlan.cm3_floor),
+            cm3_floor_pct: Number(planObj.cm3_floor_pct ?? fallbackPlan.cm3_floor_pct),
+          }
+        : fallbackPlan;
+    return {
+      applied: Boolean(raw.applied ?? true),
+      tenant_id: typeof raw.tenant_id === "string" ? raw.tenant_id : ctx.tenant_id,
+      store_id: typeof raw.store_id === "string" ? raw.store_id : ctx.store_id,
+      brand_id: typeof raw.brand_id === "string" ? raw.brand_id : (plan.brand_id ?? ctx.brand_id),
+      enabled_routine_count:
+        typeof raw.enabled_routine_count === "number"
+          ? raw.enabled_routine_count
+          : plan.enabled_routine_count,
+      paused_routine_count:
+        typeof raw.paused_routine_count === "number"
+          ? raw.paused_routine_count
+          : plan.paused_routine_count,
+      enabled_routine_ids: Array.isArray(raw.enabled_routine_ids)
+        ? (raw.enabled_routine_ids as string[])
+        : plan.enabled_routine_ids,
+      paused_routine_ids: Array.isArray(raw.paused_routine_ids)
+        ? (raw.paused_routine_ids as string[])
+        : plan.paused_routine_ids,
+      allowed_l3_actions: Array.isArray(raw.allowed_l3_actions)
+        ? (raw.allowed_l3_actions as string[])
+        : plan.allowed_l3_actions,
+      plan,
+      message:
+        typeof raw.message === "string" && raw.message.trim()
+          ? raw.message
+          : `已应用画像方案：开启 ${plan.enabled_routine_count} 项、暂停 ${plan.paused_routine_count} 项巡检。`,
+    };
+  }
+  const plan = computeOnboardingPlanLocal(body, ctx);
+  return applyOnboardingPlanToScope(plan, ctx);
 }
 
 /* ---------- Wave 5 Screen 14 Dual-Mode BFF Client Methods ---------- */

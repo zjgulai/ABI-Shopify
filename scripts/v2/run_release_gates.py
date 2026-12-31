@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 7 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 8 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -29,7 +30,9 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASE_COMMIT = "b27734c"
 WORKBENCH_ROOT = REPO_ROOT / "apps" / "workbench"
+WORKBENCH_COMPONENTS_ROOT = WORKBENCH_ROOT / "src" / "components"
 APPS_ROOT = REPO_ROOT / "apps"
+PACKS_ROOT = REPO_ROOT / "packs"
 PUBLIC_PORTAL_INDEX = APPS_ROOT / "public-portal" / "index.html"
 CONTROL_PLANE_ROOT = REPO_ROOT / "packages" / "control-plane"
 DEPLOY_V2_ROOT = REPO_ROOT / "deploy" / "v2"
@@ -136,6 +139,24 @@ FORBIDDEN_JARGON = (
     ("KEK+DEK", re.compile(r"KEK\+DEK")),
     ("pgvector", re.compile(r"pgvector")),
     ("Cron:", re.compile(r"Cron:")),
+)
+
+WAVE8_NORDIC_PACK_LEAK_RE = re.compile(
+    r"Momcozy|momcozy|吸奶器|S12\s*Pro|\bM9\b|\bM10\b|鸭嘴阀|母婴|哺乳|Elvie|Willow|FDA|CPC|漏奶|断奶|delta_vs_momcozy"
+)
+WAVE8_PORTAL_LEAK_RE = re.compile(
+    r"Momcozy|momcozy|S12\s*Pro|吸奶器|鸭嘴阀|母婴|哺乳|Elvie|Willow"
+)
+WAVE8_COMPONENT_BRAND_HARDCODE_PATTERNS = (
+    ("momcozy", re.compile(r"momcozy", re.IGNORECASE)),
+    ("s12-pro", re.compile(r"S12\s*Pro", re.IGNORECASE)),
+    ("m9-m10", re.compile(r"\bM(?:9|10)\b")),
+    ("pump", re.compile(r"吸奶器")),
+    ("valve", re.compile(r"鸭嘴阀")),
+    ("maternal", re.compile(r"母婴|哺乳")),
+    ("competitors", re.compile(r"\b(?:Elvie|Willow)\b", re.IGNORECASE)),
+    ("operator-email", re.compile(r"l\.chen@momcozy\.ops", re.IGNORECASE)),
+    ("hardcoded-28pct", re.compile(r"(?<![0-9.])28(?:\.0)?%")),
 )
 
 KEY_EXT = "." + "pem"
@@ -527,6 +548,191 @@ def _check_graphify_single_brain_sync() -> CheckResult:
     return CheckResult("graphify_single_brain_sync", ok, detail, (time.monotonic() - t0) * 1000)
 
 
+def _check_wave8_packs_contract_and_zero_leak() -> CheckResult:
+    t0 = time.monotonic()
+    issues: list[str] = []
+    if not PACKS_ROOT.is_dir():
+        return CheckResult("wave8_packs_contract_zero_leak", False, "missing packs/ dir", (time.monotonic() - t0) * 1000)
+
+    symlinks = [str(p.relative_to(REPO_ROOT)) for p in PACKS_ROOT.rglob("*") if p.is_symlink()]
+    if symlinks:
+        issues.append(f"symlinks={symlinks[:5]}")
+
+    leak_files = (
+        PACKS_ROOT / "verticals" / "home-appliances" / "vertical.json",
+        PACKS_ROOT / "brands" / "nordic-home-demo" / "brand.json",
+    )
+    leak_hits: list[str] = []
+    for path in leak_files:
+        if not path.is_file():
+            issues.append(f"missing:{path.relative_to(REPO_ROOT)}")
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        found = WAVE8_NORDIC_PACK_LEAK_RE.findall(text)
+        if found:
+            leak_hits.append(f"{path.name}:{len(found)}({sorted(set(found))[:4]})")
+    if leak_hits:
+        issues.append(f"leaks={leak_hits}")
+
+    code = (
+        "from decimal import Decimal\n"
+        "from pack_registry import PackRegistry\n"
+        "reg = PackRegistry()\n"
+        "vids = sorted(v.vertical_id for v in reg.list_vertical_packs())\n"
+        "bids = sorted(b.brand_id for b in reg.list_brand_packs())\n"
+        "assert 'maternal-baby' in vids and 'home-appliances' in vids, vids\n"
+        "assert 'momcozy-demo' in bids and 'nordic-home-demo' in bids, bids\n"
+        "mc = reg.get_brand_pack('momcozy-demo')\n"
+        "na = reg.get_brand_pack('nordic-home-demo')\n"
+        "assert mc.tenant_id == 'tnt_momcozy' and mc.cm3_floor_pct == Decimal('28.0') and len(mc.stores) == 4\n"
+        "assert na.tenant_id == 'tnt_nordic_home' and na.cm3_floor_pct == Decimal('32.0') and len(na.stores) == 2\n"
+        "print(f'PACKS_OK v={len(vids)} b={len(bids)} mc={len(mc.stores)} na={len(na.stores)}')\n"
+    )
+    r = _run([sys.executable, "-c", code], env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH))
+    if r.returncode != 0 or "PACKS_OK" not in r.stdout:
+        issues.append(f"contract_err={(r.stdout + r.stderr).strip()[:200]}")
+
+    ok = len(issues) == 0
+    detail = (
+        f"{r.stdout.strip().splitlines()[-1]} symlinks=0 nordic_pack_leaks=0"
+        if ok
+        else "; ".join(issues)[:320]
+    )
+    return CheckResult("wave8_packs_contract_zero_leak", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _check_wave8_cm3_and_onboarding() -> list[CheckResult]:
+    out: list[CheckResult] = []
+    t0 = time.monotonic()
+    cm3_code = (
+        "from decimal import Decimal\n"
+        "from base import ContractViolationError\n"
+        "from finance_ops.engine import compute_cm_waterfall, simulate_promo_stacking\n"
+        "from strategy_media_ops.engine import build_strategy_and_pricing_matrix\n"
+        "wf_payload = {'tenant_id': 'tnt_test', 'store_id': 'str_test', 'net_revenue': '1000.00', "
+        "'cogs': '350.00', 'fulfillment_and_packaging_cost': '120.00', 'payment_fee_cost': '30.00', 'ad_spend_total': '200.00'}\n"
+        "wf_mc = compute_cm_waterfall(wf_payload, brand_pack='momcozy-demo')\n"
+        "wf_na = compute_cm_waterfall(wf_payload, brand_pack='nordic-home-demo')\n"
+        "assert wf_mc.cm3_pct == Decimal('30.0') and wf_mc.is_above_floor is True\n"
+        "assert wf_na.cm3_pct == Decimal('30.0') and wf_na.is_above_floor is False\n"
+        "promo_payload = {'tenant_id': 'tnt_test', 'store_id': 'str_test', 'order_subtotal': '100.00', "
+        "'order_cogs': '40.00', 'order_fulfillment_cost': '10.00', 'payment_fee_rate': '0.05', "
+        "'payment_fee_fixed': '0.00', 'ad_cost_allocated': '15.00'}\n"
+        "pr_mc = simulate_promo_stacking(promo_payload, brand_pack='momcozy-demo')\n"
+        "pr_na = simulate_promo_stacking(promo_payload, brand_pack='nordic-home-demo')\n"
+        "assert pr_mc.passed is True and 'CM3_FLOOR_BREACH' not in pr_mc.block_codes\n"
+        "assert pr_na.passed is False and 'CM3_FLOOR_BREACH' in pr_na.block_codes\n"
+        "roles = [\n"
+        "  {'role': 'MAIN', 'role_label': '主品', 'sku': 'SKU-M', 'title': 'Main', 'unit_cogs': '45.00', 'fulfillment_cost': '15.00', 'payment_fee_rate': '0.05', 'ad_cost_rate': '0.05', 'target_price': '100.00', 'coupon_discount_pct': '0.0'},\n"
+        "  {'role': 'BUNDLE', 'role_label': '套装', 'sku': 'SKU-B', 'title': 'Bundle', 'unit_cogs': '45.00', 'fulfillment_cost': '15.00', 'payment_fee_rate': '0.05', 'ad_cost_rate': '0.05', 'target_price': '100.00', 'coupon_discount_pct': '0.0'},\n"
+        "  {'role': 'GIFT', 'role_label': '赠品', 'sku': 'SKU-G', 'title': 'Gift', 'unit_cogs': '3.00', 'fulfillment_cost': '1.00', 'payment_fee_rate': '0.05', 'ad_cost_rate': '0.05', 'target_price': '0.00', 'coupon_discount_pct': '0.0'},\n"
+        "  {'role': 'ACCESSORY', 'role_label': '配件', 'sku': 'SKU-A', 'title': 'Acc', 'unit_cogs': '45.00', 'fulfillment_cost': '15.00', 'payment_fee_rate': '0.05', 'ad_cost_rate': '0.05', 'target_price': '100.00', 'coupon_discount_pct': '0.0'},\n"
+        "]\n"
+        "sm_req = {'tenant_id': 'tnt_test', 'store_id': 'str_test', 'sku': 'SKU-M', 'product_name': 'Unit', 'core_selling_point': 'Quiet daily operation', 'sku_roles': roles, 'enforce_floor': True}\n"
+        "sm_mc = build_strategy_and_pricing_matrix(sm_req, brand_pack='momcozy-demo')\n"
+        "assert sm_mc.any_below_floor is False and sm_mc.cm3_floor_pct == Decimal('28.0')\n"
+        "blocked = False\n"
+        "try:\n"
+        "    build_strategy_and_pricing_matrix(sm_req, brand_pack='nordic-home-demo')\n"
+        "except ContractViolationError as exc:\n"
+        "    blocked = 'CM3_FLOOR_BREACH' in str(exc)\n"
+        "assert blocked is True\n"
+        "print('W8_CM3_30PCT_DUAL_BRAND_OK')\n"
+    )
+    r = _run([sys.executable, "-c", cm3_code], env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH))
+    out.append(
+        CheckResult(
+            "wave8_cm3_floor_30pct_dual_brand",
+            r.returncode == 0 and "W8_CM3_30PCT_DUAL_BRAND_OK" in r.stdout,
+            "30.0% CM3: momcozy(28%) PASS vs nordic(32%) CM3_FLOOR_BREACH" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:280],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    t0 = time.monotonic()
+    m00_code = (
+        "from decimal import Decimal\n"
+        "from base import ContractViolationError\n"
+        "from onboarding_ops import compute_onboarding_activation_plan\n"
+        "missing_rejected = False\n"
+        "try:\n"
+        "    compute_onboarding_activation_plan({'store_stage': 'LAUNCHING_0_TO_1', 'business_model': 'CONSUMABLE_REPEAT'})\n"
+        "except ContractViolationError:\n"
+        "    missing_rejected = True\n"
+        "assert missing_rejected is True\n"
+        "p_launch = compute_onboarding_activation_plan({'store_stage': 'LAUNCHING_0_TO_1', 'business_model': 'CONSUMABLE_REPEAT', 'autonomy_preference': 'OBSERVE_ONLY', 'brand_id': 'nordic-home-demo'})\n"
+        "assert p_launch.enabled_routine_count == 9 and p_launch.paused_routine_count == 15\n"
+        "assert {'MQ-01', 'MQ-02', 'MQ-03'}.issubset(set(p_launch.paused_routine_ids))\n"
+        "assert p_launch.allowed_l3_actions == () and p_launch.cm3_floor_pct == Decimal('32.0')\n"
+        "p_grow = compute_onboarding_activation_plan({'store_stage': 'GROWING_SINGLE_STORE', 'business_model': 'SEASONAL_CATALOG', 'autonomy_preference': 'HUMAN_APPROVAL_FIRST', 'brand_id': 'momcozy-demo'})\n"
+        "assert p_grow.enabled_routine_count == 19 and p_grow.allowed_l3_actions == () and p_grow.cm3_floor_pct == Decimal('28.0')\n"
+        "p_scale = compute_onboarding_activation_plan({'store_stage': 'MULTI_MARKET_SCALE', 'business_model': 'HIGH_TICKET_DURABLE', 'autonomy_preference': 'GUARDRAILED_L3', 'brand_id': 'nordic-home-demo'})\n"
+        "assert p_scale.enabled_routine_count == 24 and p_scale.allowed_l3_actions == ('ORDER_RISK_TAG', 'LINK_HYGIENE')\n"
+        "print('W8_M00_ONBOARDING_OK')\n"
+    )
+    r = _run([sys.executable, "-c", m00_code], env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH))
+    out.append(
+        CheckResult(
+            "wave8_m00_smart_onboarding",
+            r.returncode == 0 and "W8_M00_ONBOARDING_OK" in r.stdout,
+            "missing-field rejected + 9/19/24 routines + L3 allowlist verified" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:280],
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+    return out
+
+
+def _check_workbench_components_zero_brand_hardcode() -> CheckResult:
+    t0 = time.monotonic()
+    hits: list[str] = []
+    files_scanned = 0
+    if WORKBENCH_COMPONENTS_ROOT.is_dir():
+        for p in sorted(WORKBENCH_COMPONENTS_ROOT.rglob("*")):
+            if not p.is_file() or p.suffix.lower() not in {".ts", ".tsx"}:
+                continue
+            files_scanned += 1
+            text = p.read_text(encoding="utf-8", errors="replace")
+            rel = p.relative_to(REPO_ROOT).as_posix()
+            for label, pat in WAVE8_COMPONENT_BRAND_HARDCODE_PATTERNS:
+                m = pat.search(text)
+                if m:
+                    line_no = text.count("\n", 0, m.start()) + 1
+                    hits.append(f"{rel}:{line_no}[{label}:{m.group(0)!r}]")
+    ok = files_scanned > 0 and len(hits) == 0
+    detail = f"scanned={files_scanned} brand_hardcode_hits={len(hits)}" + ("" if ok else f" ({hits[:6]})")
+    return CheckResult("workbench_components_zero_brand", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _check_public_portal_nordic_zero_leak() -> CheckResult:
+    t0 = time.monotonic()
+    script = REPO_ROOT / "scripts" / "v2" / "build_public_portal.py"
+    issues: list[str] = []
+    leak_count = -1
+    with tempfile.TemporaryDirectory(prefix="abi_portal_w8_") as td:
+        out_html = Path(td) / "index.html"
+        r = _run([sys.executable, str(script), "--brand-pack", "nordic-home-demo", "--output", str(out_html)], timeout=60)
+        if r.returncode != 0 or not out_html.is_file():
+            issues.append(f"build_rc={r.returncode}:{(r.stdout + r.stderr).strip()[:200]}")
+        else:
+            html_text = out_html.read_text(encoding="utf-8")
+            if not re.search(r'name=["\']robots["\']\s+content=["\']noindex,\s*nofollow["\']', html_text, re.IGNORECASE):
+                issues.append("missing_noindex")
+            if re.search(r"https?://", html_text, re.IGNORECASE):
+                issues.append("external_url")
+            if "NordicAir" not in html_text:
+                issues.append("missing_NordicAir")
+            for label, pat in LITERAL_APP_SECRET_PATTERNS:
+                if pat.search(html_text):
+                    issues.append(f"secret:{label}")
+            leaks = WAVE8_PORTAL_LEAK_RE.findall(html_text)
+            leak_count = len(leaks)
+            if leak_count != 0:
+                issues.append(f"momcozy_leaks={leak_count}({sorted(set(leaks))[:5]})")
+    ok = len(issues) == 0
+    detail = f"nordic-home-demo static HTML PASS (noindex + offline + leaks={leak_count})" if ok else "; ".join(issues)[:300]
+    return CheckResult("public_portal_nordic_zero_leak", ok, detail, (time.monotonic() - t0) * 1000)
+
+
 def _run_gate1() -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
@@ -639,6 +845,9 @@ def _run_gate1() -> GateResult:
         )
     )
 
+    # 11. Wave 8 packs/ 2 verticals + 2 brands contract & zero leak
+    checks.append(_check_wave8_packs_contract_and_zero_leak())
+
     return GateResult(
         gate_id="Gate 1",
         title="Single-Brain Cleanliness & Static Contracts",
@@ -653,8 +862,8 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     checks: list[CheckResult] = []
     counts: dict[str, int] = {}
 
-    # tests/v2 grouped by wave (Wave 1-7 single-brain suite)
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7")
+    # tests/v2 grouped by wave (Wave 1-8 single-brain suite)
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -723,6 +932,9 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
             (time.monotonic() - t0) * 1000,
         )
     )
+
+    # Wave 8 dynamic CM3 floor (30.0% Momcozy PASS vs NordicAir BREACH) + m00 onboarding
+    checks.extend(_check_wave8_cm3_and_onboarding())
 
     return GateResult(
         gate_id="Gate 2",
@@ -987,6 +1199,12 @@ def _run_gate3() -> GateResult:
         )
     )
 
+    # 6. Wave 8 workbench components zero brand hardcoding
+    checks.append(_check_workbench_components_zero_brand_hardcode())
+
+    # 7. Wave 8 nordic-home-demo static public portal build & zero leak
+    checks.append(_check_public_portal_nordic_zero_leak())
+
     return GateResult(
         gate_id="Gate 3",
         title="100% Tracked-File Secret Scan, Container Hardening & Visual/Anti-Jargon",
@@ -1148,10 +1366,63 @@ def _smoke_next_mode(base_url: str, mode_name: str) -> tuple[list[CheckResult], 
             (time.monotonic() - t0) * 1000,
         )
     )
+
+    # Wave 8: nordic-home-demo Screen 14 (32.0% floor, 0 Momcozy leak) + cross-brand 403
+    t0 = time.monotonic()
+    na_hdrs = {
+        "x-tenant-id": "tnt_nordic_home",
+        "x-brand-id": "nordic-home-demo",
+        "x-store-id": "str_nordic_us",
+    }
+    code_na, body_na = _http_request(f"{base_url}/api/v2/catalog/strategy-media", headers=na_hdrs)
+    code_403_a, _ = _http_request(
+        f"{base_url}/api/v2/stores",
+        headers={"x-tenant-id": "tnt_momcozy", "x-store-id": "str_nordic_us"},
+    )
+    code_403_b, _ = _http_request(
+        f"{base_url}/api/v2/stores",
+        headers={"x-brand-id": "nordic-home-demo", "x-tenant-id": "tnt_momcozy", "x-store-id": "str_momcozy_us"},
+    )
+    na_ok = False
+    na_leak = -1
+    if code_na == 200:
+        na_sm = json.loads(body_na)
+        na_dc = na_sm.get("decision_cards") or {}
+        na_pm = na_sm.get("pricing_matrix") or []
+        na_main = next((r for r in na_pm if isinstance(r, dict) and r.get("role") == "MAIN"), {})
+        na_leak = len(WAVE8_PORTAL_LEAK_RE.findall(body_na))
+        evidence["nordic_strategy_media"] = {
+            "cm3_floor_pct": na_dc.get("cm3_floor_pct"),
+            "main_net_margin": na_main.get("net_margin_pct"),
+            "leak_hits": na_leak,
+            "cross_brand_403": [code_403_a, code_403_b],
+        }
+        na_ok = (
+            na_dc.get("cm3_floor_pct") == 32.0
+            and na_main.get("net_margin_pct") == 37.1
+            and na_leak == 0
+            and code_403_a == 403
+            and code_403_b == 403
+        )
+    checks.append(
+        CheckResult(
+            f"{mode_name}_nordic_and_403",
+            na_ok,
+            f"na_sm={code_na} floor={evidence.get('nordic_strategy_media', {}).get('cm3_floor_pct')} "
+            f"cm3={evidence.get('nordic_strategy_media', {}).get('main_net_margin')} "
+            f"leak={na_leak} cross_403={code_403_a}/{code_403_b}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
     return checks, evidence
 
 
-def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> GateResult:
+def _run_gate4(
+    engines: dict[str, str],
+    *,
+    native_browser: bool = False,
+    nordic_screenshot: Path | None = None,
+) -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
     next_bin = WORKBENCH_ROOT / "node_modules" / ".bin" / "next"
@@ -1335,15 +1606,18 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
         t0 = time.monotonic()
         nb_report_path = Path("/tmp/abi_w6_artifacts/browser_e2e_report.json")
         nb_script = REPO_ROOT / "scripts" / "v2" / "verify_browser_e2e.py"
+        nb_cmd = [
+            sys.executable,
+            str(nb_script),
+            "--artifacts-dir",
+            "/tmp/abi_w6_artifacts",
+            "--report-json",
+            str(nb_report_path),
+        ]
+        if nordic_screenshot is not None:
+            nb_cmd.extend(["--nordic-screenshot", str(nordic_screenshot)])
         r = _run(
-            [
-                sys.executable,
-                str(nb_script),
-                "--artifacts-dir",
-                "/tmp/abi_w6_artifacts",
-                "--report-json",
-                str(nb_report_path),
-            ],
+            nb_cmd,
             env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
             timeout=240,
         )
@@ -1357,6 +1631,23 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
             ck_ps = ck.get("pricing_summary") or {}
             renders_passed = sum(1 for item in renders if item.get("passed"))
             flows_passed = sum(1 for item in flows if item.get("passed"))
+            brand_flow = next(
+                (f for f in flows if f.get("name") == "brand_switch_momcozy_to_nordic_zero_leak"),
+                {},
+            )
+            brand_metrics = brand_flow.get("metrics") or {}
+            brand_flow_ok = (
+                bool(brand_flow.get("passed"))
+                and int(brand_metrics.get("cockpit_momcozy_hits", -1)) == 0
+                and int(brand_metrics.get("cockpit_pump_hits", -1)) == 0
+                and int(brand_metrics.get("catalog_momcozy_hits", -1)) == 0
+                and int(brand_metrics.get("catalog_pump_hits", -1)) == 0
+                and int(brand_metrics.get("overflow", -1)) == 0
+                and int(brand_metrics.get("asideWidth", -1)) == 232
+                and int(brand_metrics.get("navCount", -1)) == 6
+                and int(brand_metrics.get("sidebar_wrap", -1)) == 0
+                and int(brand_metrics.get("console_err", -1)) == 0
+            )
             overflow_count = sum(
                 1
                 for item in renders
@@ -1389,8 +1680,9 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
                 and console_err_count == 0
                 and page_err_count == 0
                 and sidebar_wrap_count == 0
-                and len(flows) == 4
-                and flows_passed == 4
+                and len(flows) == 5
+                and flows_passed == 5
+                and brand_flow_ok
                 and ck_ok
             )
             native_browser_ev = {
@@ -1404,6 +1696,8 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
                 "desktop_sidebar_wrap_count": sidebar_wrap_count,
                 "interactive_flows_passed": flows_passed,
                 "interactive_flows_total": len(flows),
+                "brand_switch_flow": brand_metrics,
+                "nordic_screenshot": (rep.get("summary") or {}).get("nordic_screenshot"),
                 "checkout_e2e_runner": ck.get("runner"),
                 "checkout_e2e_passed": ck.get("passed"),
                 "checkout_e2e_total_error": ck_ps.get("total_error"),
@@ -1415,6 +1709,8 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
                 f"renders={renders_passed}/{len(renders)} overflow={overflow_count} "
                 f"console_err={console_err_count} page_err={page_err_count} "
                 f"sidebar_wrap={sidebar_wrap_count} flows={flows_passed}/{len(flows)} "
+                f"nordic_leak={brand_metrics.get('cockpit_momcozy_hits')}/{brand_metrics.get('cockpit_pump_hits')}/"
+                f"{brand_metrics.get('catalog_momcozy_hits')}/{brand_metrics.get('catalog_pump_hits')} "
                 f"checkout={ck.get('runner')}(passed={ck.get('passed')},err={ck_ps.get('total_error')},js={ck_ps.get('js_error_count')})"
             )
         checks.append(CheckResult("native_browser_4mode_e2e", nb_ok, nb_detail, (time.monotonic() - t0) * 1000))
@@ -1441,9 +1737,11 @@ def _run_gate5() -> GateResult:
     pg_ctl_bin = ""
     t0 = time.monotonic()
     try:
-        for p in (str(REPO_ROOT), str(CONTROL_PLANE_ROOT)):
+        for p in SINGLE_BRAIN_PYTHONPATH.split(os.pathsep):
             if p not in sys.path:
                 sys.path.insert(0, p)
+        from fastapi.testclient import TestClient  # type: ignore[import-not-found]
+        from control_plane.app import create_app  # type: ignore[import-not-found]
         from control_plane.context import RequestTenantStoreContext  # type: ignore[import-not-found]
         from control_plane.db import canonical_state_hash, connect_pg, find_pg16_binary  # type: ignore[import-not-found]
         from control_plane.repository import PostgresControlPlaneRepository  # type: ignore[import-not-found]
@@ -1486,7 +1784,7 @@ def _run_gate5() -> GateResult:
             conn.close()
 
         repo = PostgresControlPlaneRepository(rt_dsn)
-        repo.seed_benchmark_store()
+        repo.seed_benchmark()
         ctx = RequestTenantStoreContext(
             tenant_id="tnt_momcozy",
             store_id="str_momcozy_us",
@@ -1571,6 +1869,68 @@ def _run_gate5() -> GateResult:
                 l2_ok and l3_ok and drift_rows == 0 and rls_count == len(REQUIRED_RLS_TABLES),
                 f"l2_hash_match={l2_ok} l3_hash_match={l3_ok} drift={drift_rows} force_rls={rls_count}/{len(REQUIRED_RLS_TABLES)}",
                 (time.monotonic() - t0) * 1000,
+            )
+        )
+
+        # Wave 8: PG16 dual-brand FORCE RLS isolation (tnt_momcozy vs tnt_nordic_home) + mixed-header 403
+        t_rls = time.monotonic()
+        ctx_nordic = RequestTenantStoreContext(
+            tenant_id="tnt_nordic_home",
+            store_id="str_nordic_us",
+            brand_id="nordic-home-demo",
+            myshopify_domain="nordicair-us.myshopify.com",
+        )
+        mc_stores = repo.list_stores(ctx)
+        na_stores = repo.list_stores(ctx_nordic)
+        repo.create_proposal(
+            ctx_nordic,
+            {
+                "proposal_id": "PROP-G5-NORDIC",
+                "entity_gid": "gid://shopify/Product/7731001",
+                "title": "Gate 5 NordicAir RLS isolation probe",
+                "autonomy_level": "L2",
+                "dry_run_diff_json": {"op": "replace", "field": "price", "before": "239.99", "after": "249.99"},
+                "gate_results_json": gates,
+                "evidences_json": evidences,
+                "before_snapshot_json": {"sku": "SKU-NA-H13", "price": "239.99"},
+                "after_snapshot_json": {"sku": "SKU-NA-H13", "price": "249.99"},
+            },
+        )
+        mc_prop_ids = {p.get("proposal_id") for p in repo.list_proposals(ctx)}
+        na_prop_ids = {p.get("proposal_id") for p in repo.list_proposals(ctx_nordic)}
+        rls_isolated = (
+            len(mc_stores) == 4
+            and all(s.get("tenant_id") == "tnt_momcozy" for s in mc_stores)
+            and len(na_stores) == 2
+            and all(s.get("tenant_id") == "tnt_nordic_home" for s in na_stores)
+            and "PROP-G5-NORDIC" in na_prop_ids
+            and "PROP-G5-NORDIC" not in mc_prop_ids
+            and "PROP-G5-L2" in mc_prop_ids
+            and "PROP-G5-L2" not in na_prop_ids
+        )
+        client = TestClient(create_app(repository=repo))
+        r_mc = client.get("/api/v2/stores", headers={"x-tenant-id": "tnt_momcozy", "x-store-id": "str_momcozy_us"})
+        r_na = client.get("/api/v2/stores", headers={"x-tenant-id": "tnt_nordic_home", "x-store-id": "str_nordic_us"})
+        r_mix1 = client.get("/api/v2/stores", headers={"x-tenant-id": "tnt_momcozy", "x-store-id": "str_nordic_us"})
+        r_mix2 = client.get("/api/v2/stores", headers={"x-tenant-id": "tnt_nordic_home", "x-store-id": "str_momcozy_us"})
+        r_mix3 = client.get(
+            "/api/v2/stores",
+            headers={"x-brand-id": "nordic-home-demo", "x-tenant-id": "tnt_momcozy", "x-store-id": "str_momcozy_us"},
+        )
+        http_403_ok = (
+            r_mc.status_code == 200 and r_mc.json().get("total") == 4
+            and r_na.status_code == 200 and r_na.json().get("total") == 2
+            and r_mix1.status_code == 403
+            and r_mix2.status_code == 403
+            and r_mix3.status_code == 403
+        )
+        checks.append(
+            CheckResult(
+                "pg16_dual_brand_rls_and_403",
+                rls_isolated and http_403_ok,
+                f"mc_stores={len(mc_stores)} na_stores={len(na_stores)} prop_isolated={rls_isolated} "
+                f"http_200={r_mc.status_code}/{r_na.status_code} mix_403={r_mix1.status_code}/{r_mix2.status_code}/{r_mix3.status_code}",
+                (time.monotonic() - t_rls) * 1000,
             )
         )
     except Exception as exc:
@@ -1686,7 +2046,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 7 Release Gates Summary")
+    print("ABI-Shopify OS Wave 8 Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -1705,14 +2065,20 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 7 single-brain release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 8 single-brain release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
     parser.add_argument(
         "--native-browser",
         action="store_true",
         default=False,
-        help="Run real headless Chromium 4-mode + interactive flows + checkout E2E in Gate 4.",
+        help="Run real headless Chromium 4-mode + 5 interactive flows + checkout E2E in Gate 4.",
+    )
+    parser.add_argument(
+        "--nordic-screenshot",
+        type=Path,
+        default=None,
+        help="Optional path to save the NordicAir brand-switch full-window screenshot.",
     )
     args = parser.parse_args(argv)
 
@@ -1722,7 +2088,7 @@ def main(argv: list[str] | None = None) -> int:
         _run_gate1(),
         _run_gate2(engines),
         _run_gate3(),
-        _run_gate4(engines, native_browser=args.native_browser),
+        _run_gate4(engines, native_browser=args.native_browser, nordic_screenshot=args.nordic_screenshot),
         _run_gate5(),
     ]
     total_ms = (time.monotonic() - t_all) * 1000

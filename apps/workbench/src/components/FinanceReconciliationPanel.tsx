@@ -13,7 +13,7 @@ const PERIOD_OPTIONS: Array<{ id: FinancePeriod; label: string }> = [
 ];
 
 export function FinanceReconciliationPanel() {
-  const { activeStoreId, storeHeaders } = useWorkbenchState();
+  const { activeStoreId, storeHeaders, activeBrand } = useWorkbenchState();
   const [period, setPeriod] = useState<FinancePeriod>("today");
   const [data, setData] = useState<FinanceReconciliationPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -273,7 +273,7 @@ export function FinanceReconciliationPanel() {
                   促销叠券利润体检
                 </h3>
                 <p className="text-xs text-on-cream-muted">
-                  防止自动折扣与优惠码叠加击穿 28% 利润红线
+                  {`防止自动折扣与优惠码叠加击穿 ${activeBrand.cm3_floor_pct.toFixed(1)}% 利润红线`}
                 </p>
               </div>
               <div className="space-y-3">

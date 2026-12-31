@@ -8,8 +8,10 @@ COPY apps/workbench/package.json apps/workbench/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY apps/workbench/ ./
+COPY packs /src/packs
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    NEXT_STANDALONE=1
+    NEXT_STANDALONE=1 \
+    ABI_PACKS_DIR=/src/packs
 
 RUN npm run build && \
     mkdir -p /out/.next && \
@@ -46,6 +48,7 @@ RUN addgroup -g 10001 -S abi && \
 
 WORKDIR /app
 COPY --from=builder --chown=10001:10001 /out /app
+COPY --from=builder --chown=10001:10001 /src/packs /app/packs
 
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -53,7 +56,8 @@ ENV NODE_ENV=production \
     HOME=/tmp \
     TMPDIR=/tmp \
     NEXT_CACHE_DIR=/tmp/next-cache \
-    NEXT_TELEMETRY_DISABLED=1
+    NEXT_TELEMETRY_DISABLED=1 \
+    ABI_PACKS_DIR=/app/packs
 
 USER 10001:10001
 EXPOSE 3000

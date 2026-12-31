@@ -1,4 +1,4 @@
-"""纯 ASGI 租户与店铺隔离中间件（Fail-Closed）。"""
+"""纯 ASGI 多品牌 × 多租户 × 多店铺隔离中间件（Fail-Closed）。"""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from .context import (
     reset_tenant_store_context,
     set_tenant_store_context,
 )
+from packages.operators.pack_registry import PackAffiliationError, get_default_pack_registry
 
 MISSING_CONTEXT_DETAIL = "Missing required tenant_id or store_id isolation context"
 INVALID_CONTEXT_DETAIL = "Invalid tenant_id or store_id isolation context"
@@ -48,7 +49,7 @@ async def _send_json_error(send: Send, status_code: int, detail: str) -> None:
 
 
 class TenantStoreContextMiddleware:
-    """除显式豁免健康检查路径外，所有 HTTP 请求必须携带非空隔离头。"""
+    """除显式豁免健康检查路径外，所有 HTTP 请求必须携带非空隔离头并通过归属核验。"""
 
     def __init__(
         self,
@@ -73,12 +74,28 @@ class TenantStoreContextMiddleware:
 
         brand_id = headers.get("x-brand-id") or None
         myshopify_domain = headers.get("x-myshopify-domain") or None
-        normalized_store_id = normalize_store_id(tenant_id, store_id)
+
+        try:
+            brand_pack, _vertical_pack, store_spec = get_default_pack_registry().validate_affiliation(
+                tenant_id,
+                store_id,
+                brand_id,
+                strict_brand_header=bool(brand_id),
+            )
+        except PackAffiliationError as exc:
+            await _send_json_error(send, 403, str(exc))
+            return
+
+        normalized_store_id = (
+            store_spec.store_id if store_spec is not None else normalize_store_id(tenant_id, store_id)
+        )
+        resolved_brand_id = brand_id or (brand_pack.brand_id if brand_pack is not None else None)
+
         try:
             ctx = RequestTenantStoreContext(
                 tenant_id=tenant_id,
                 store_id=normalized_store_id,
-                brand_id=brand_id,
+                brand_id=resolved_brand_id,
                 myshopify_domain=myshopify_domain,
             )
         except ValidationError:

@@ -13,6 +13,7 @@ if __package__ and "." in __package__:
         OperatorResult,
         validate_operator_input,
     )
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import (
         ContractViolationError,
@@ -22,6 +23,7 @@ else:
         OperatorResult,
         validate_operator_input,
     )
+    from pack_registry import get_default_pack_registry
 
 from .engine import (
     EvaluateAdCampaignsAction,
@@ -61,7 +63,17 @@ class GrowthInvOpsOperator(DeterministicOperator):
             )
 
         if isinstance(req, EvaluateAdCampaignsAction):
-            result_model = evaluate_ad_campaigns(req.model_dump(exclude={"action"}))
+            raw_req = payload.get("request") if isinstance(payload, dict) else None
+            has_explicit_floor = isinstance(raw_req, dict) and "margin_floor_ratio" in raw_req
+            reg = get_default_pack_registry()
+            brand_pack = reg.find_brand_pack(ctx.brand_id) if ctx.brand_id else None
+            if brand_pack is None:
+                found = reg.resolve_by_tenant_store(ctx.tenant_id, ctx.store_id)
+                brand_pack = found[0] if found is not None else None
+            result_model = evaluate_ad_campaigns(
+                req.model_dump(exclude={"action"}),
+                brand_pack=None if has_explicit_floor else brand_pack,
+            )
             status = "ACTION_REQUIRED" if (result_model.p0_count or result_model.p1_count) else "PASS"
         elif isinstance(req, LocalizeConversionDropAction):
             result_model = localize_conversion_drop(req.model_dump(exclude={"action"}))

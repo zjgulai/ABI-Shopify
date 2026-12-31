@@ -1,4 +1,4 @@
-"""Wave 4 全生命周期业务服务：串联财务、开站、24 项巡检、48h/7d 复核、履约退货、复购与 SOP 治理。"""
+"""Wave 4/8 全生命周期业务服务：财务、开站、24 项巡检、48h/7d 复核、履约、复购、SOP 治理与三问画像。"""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from schemas.contracts import (
     EvidenceRef,
     GateCode,
 )
+from schemas.contracts.packs import BrandPack, BrandStoreSpec, VerticalPack
 
 from .context import RequestTenantStoreContext
 from .repository import (
@@ -31,14 +32,8 @@ from .repository import (
     NotFoundError,
 )
 from .seed_data import (
-    MOMCOZY_CA_STORE_ID,
-    MOMCOZY_EU_STORE_ID,
-    MOMCOZY_STORE_ID,
-    MOMCOZY_TENANT_ID,
-    MOMCOZY_UK_STORE_ID,
     build_g1_g11_matrix,
     build_store_denominator,
-    get_momcozy_store_meta,
 )
 
 
@@ -58,6 +53,7 @@ def _ensure_v2_paths() -> None:
 
 _ensure_v2_paths()
 
+from base import ContractViolationError  # noqa: E402
 from finance_ops import (  # noqa: E402
     compute_cm_waterfall,
     reconcile_dual_payments,
@@ -77,6 +73,7 @@ from launchpad_ops import (  # noqa: E402
     evaluate_launchpad_state,
     run_launchpad_step5_e2e,
 )
+from onboarding_ops import compute_onboarding_activation_plan  # noqa: E402
 from orchestrator import (  # noqa: E402
     DelayReverifyEngine,
     FreshnessTracker,
@@ -85,9 +82,10 @@ from orchestrator import (  # noqa: E402
     RoutineTier,
     build_four_gate_proposal_payload,
 )
+from packages.operators.pack_registry import get_default_pack_registry  # noqa: E402
 from retention_sub_ops import (  # noqa: E402
     audit_retention_flows_and_upsell,
-    segment_maternal_cohorts,
+    segment_lifecycle_cohorts,
 )
 from sop_catalog import (  # noqa: E402
     VALID_SOP_GROUPS,
@@ -109,20 +107,29 @@ _PERIOD_SCALE: dict[str, Decimal] = {
 }
 
 
-@lru_cache(maxsize=1)
-def _cached_sop_inventory() -> Any:
+@lru_cache(maxsize=8)
+def _cached_sop_inventory(vertical_id: str | None = None) -> Any:
+    if vertical_id:
+        vpack = get_default_pack_registry().get_vertical_pack(vertical_id)
+        return load_kb_sop_inventory(vertical_pack=vpack)
     return load_kb_sop_inventory()
 
 
-def _money_str(val: Decimal) -> str:
-    return f"{val.quantize(Decimal('0.01')):.2f}"
+def _resolve_pack(
+    ctx: RequestTenantStoreContext,
+) -> tuple[BrandPack, VerticalPack, BrandStoreSpec] | None:
+    return get_default_pack_registry().resolve_by_tenant_store(ctx.tenant_id, ctx.store_id)
 
 
 def _format_currency(amount: Decimal, symbol: str) -> str:
     return f"{symbol}{amount:,.2f}"
 
 
-def _build_unique_proposal_id(repo: ControlPlaneRepository, ctx: RequestTenantStoreContext, base_id: str) -> str:
+def _build_unique_proposal_id(
+    repo: ControlPlaneRepository,
+    ctx: RequestTenantStoreContext,
+    base_id: str,
+) -> str:
     cleaned = base_id.strip() or f"PROP-AUTO-{uuid.uuid4().hex[:6].upper()}"
     existing_ids = {item["proposal_id"] for item in repo.list_proposals(ctx)}
     if cleaned not in existing_ids:
@@ -130,32 +137,68 @@ def _build_unique_proposal_id(repo: ControlPlaneRepository, ctx: RequestTenantSt
     return f"{cleaned}-{uuid.uuid4().hex[:4].upper()}"
 
 
-def _market_certs(market: str) -> list[dict[str, Any]]:
-    if market == "US":
-        return [
-            {"cert_type": "FDA", "certificate_id": "FDA-MC-LP-2026", "market": "US", "expires_at": _FUTURE_CERT_EXPIRY},
-            {"cert_type": "CPC", "certificate_id": "CPC-MC-LP-2026", "market": "US", "expires_at": _FUTURE_CERT_EXPIRY},
-        ]
-    if market == "EU":
-        return [
-            {"cert_type": "CE", "certificate_id": "CE-MC-LP-2026", "market": "EU", "expires_at": _FUTURE_CERT_EXPIRY},
-        ]
-    return []
+def _market_certs_for_vertical(
+    vertical_pack: VerticalPack,
+    brand_pack: BrandPack,
+    market: str,
+) -> list[dict[str, Any]]:
+    req_certs = vertical_pack.compliance_profile.market_required_certs.get(market, ())
+    prefix = brand_pack.short_brand_name[:2].upper()
+    return [
+        {
+            "cert_type": cert_code,
+            "certificate_id": f"{cert_code}-{prefix}-LP-2026",
+            "market": market,
+            "expires_at": _FUTURE_CERT_EXPIRY,
+        }
+        for cert_code in req_certs
+    ]
 
 
-def _build_migration_redirects(count: int = 142) -> tuple[list[dict[str, Any]], list[str]]:
+def _launchpad_fixture_for_store(brand_pack: BrandPack, store_id: str) -> dict[str, Any]:
+    by_store = (brand_pack.demo_fixtures.get("launchpad") or {}).get("by_store") or {}
+    if store_id in by_store and isinstance(by_store[store_id], dict):
+        return by_store[store_id]
+    if brand_pack.launchpad_default_store_id in by_store:
+        return by_store[brand_pack.launchpad_default_store_id]
+    first = next(iter(by_store.values()), None)
+    return first if isinstance(first, dict) else {}
+
+
+def _build_migration_redirects(
+    brand_pack: BrandPack,
+    store_id: str,
+    count: int = 142,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    lp_fix = _launchpad_fixture_for_store(brand_pack, store_id)
+    target_prefix = str(lp_fix.get("redirect_target_prefix") or f"/products/{brand_pack.brand_id}-item-")
     rules: list[dict[str, Any]] = []
     known_targets: list[str] = []
     for idx in range(1, count + 1):
         src = f"/old-store/product-{idx:03d}"
-        tgt = f"/products/momcozy-item-{idx:03d}"
+        tgt = f"{target_prefix}{idx:03d}"
         rules.append({"source_path": src, "target_path": tgt, "status_code": 301})
         known_targets.append(tgt)
     return rules, known_targets
 
 
-def _build_launchpad_products(ctx: RequestTenantStoreContext, market: str) -> list[dict[str, Any]]:
-    certs = _market_certs(market)
+def _build_launchpad_products(
+    ctx: RequestTenantStoreContext,
+    brand_pack: BrandPack,
+    vertical_pack: VerticalPack,
+    market: str,
+) -> list[dict[str, Any]]:
+    certs = _market_certs_for_vertical(vertical_pack, brand_pack, market)
+    req_specs = list(vertical_pack.compliance_profile.required_specs)
+    verified_specs: dict[str, Any] = {}
+    for spec_key in req_specs:
+        verified_specs[spec_key] = True if spec_key.endswith("_free") else "verified-certified"
+
+    lp_fix = _launchpad_fixture_for_store(brand_pack, ctx.store_id)
+    title_prefix = str(
+        lp_fix.get("sample_product_title_prefix")
+        or f"{brand_pack.short_brand_name} {market} Launch Core Item"
+    )
     items: list[dict[str, Any]] = []
     for idx in range(1, 11):
         sku = f"SKU-{market}-LP{idx:02d}"
@@ -165,16 +208,16 @@ def _build_launchpad_products(ctx: RequestTenantStoreContext, market: str) -> li
                 "store_id": ctx.store_id,
                 "sku": sku,
                 "entity_gid": f"gid://shopify/Product/9900{idx:04d}",
-                "product_type": "Breast Pump" if idx <= 5 else "Accessory",
-                "title": f"Momcozy {market} Launch Core Item {idx:02d}",
-                "description": "Food-grade silicone maternity essential with verified sizing guide.",
+                "product_type": "Core Product" if idx <= 5 else "Accessory",
+                "title": f"{title_prefix} {idx:02d}",
+                "description": f"{brand_pack.brand_name} verified {market} launch item with full compliance specifications.",
                 "price": f"{79 + idx * 10}.00",
                 "inventory_quantity": 120 + idx * 10,
                 "target_markets": [market],
                 "certifications": certs,
-                "specs": {"material": "food-grade silicone", "bpa_free": True},
-                "verified_spec_source": {"material": "food-grade silicone", "bpa_free": True},
-                "required_specs": ["material", "bpa_free"],
+                "specs": copy.deepcopy(verified_specs),
+                "verified_spec_source": copy.deepcopy(verified_specs),
+                "required_specs": list(req_specs),
                 "metafields": [{"namespace": "custom", "key": "launch_pack", "value": f"{market}-core-{idx:02d}"}],
                 "exceptions": [],
                 "reference_time": _BASE_TIME.isoformat(),
@@ -201,7 +244,7 @@ class _MutableStoreClock:
 
 
 class LifecycleService:
-    """控制面 Wave 4 全生命周期业务服务（严格按 tenant_id + store_id 隔离）。"""
+    """控制面 Wave 4/8 全生命周期业务服务（严格按 tenant_id + store_id 隔离，零品牌硬编码）。"""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -210,6 +253,7 @@ class LifecycleService:
         self._order_actions: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
         self._clocks: dict[tuple[str, str], _MutableStoreClock] = {}
         self._orchestrators: dict[tuple[str, str], RoutineOrchestrator] = {}
+        self._onboarding_plans: dict[tuple[str, str], dict[str, Any]] = {}
 
     def _store_key(self, ctx: RequestTenantStoreContext) -> tuple[str, str]:
         return (ctx.tenant_id, ctx.store_id)
@@ -229,23 +273,130 @@ class LifecycleService:
                     freshness_tracker=freshness,
                     reverify_engine=reverify,
                 )
-                # Anchor default 5-source freshness & 7 reverify waitpoints at _BASE_TIME
-                # before any subsequent clock.advance_hours(...) call.
                 orchestrator.get_freshness_status(ctx.tenant_id, ctx.store_id)
                 orchestrator.list_reverify_waitpoints(ctx.tenant_id, ctx.store_id)
                 self._clocks[key] = clock
                 self._orchestrators[key] = orchestrator
             return self._clocks[key], self._orchestrators[key]
 
-    def _store_currency(self, ctx: RequestTenantStoreContext) -> tuple[str, str, str]:
-        meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
-        if meta is None:
-            return "USD", "$", "US"
-        return (
-            str(meta["currency_code"]),
-            str(meta["currency_symbol"]),
-            str(meta["market_code"]),
+    # ------------------------------------------------------------------
+    # Packs & Smart Onboarding (Wave 8)
+    # ------------------------------------------------------------------
+
+    def list_packs(self, ctx: RequestTenantStoreContext) -> dict[str, Any]:
+        """返回已注册全部行业包与品牌包元数据及当前活跃上下文。"""
+        registry = get_default_pack_registry()
+        resolved = _resolve_pack(ctx)
+        verticals = [
+            {
+                "vertical_id": vp.vertical_id,
+                "display_name": vp.display_name,
+                "short_label": vp.short_label,
+                "compliance_gate_label": vp.compliance_profile.compliance_gate_label,
+                "market_required_certs": {
+                    k: list(v) for k, v in vp.compliance_profile.market_required_certs.items()
+                },
+                "required_specs": list(vp.compliance_profile.required_specs),
+                "default_sop_tags": list(vp.default_sop_tags),
+                "lifecycle_template_count": len(vp.lifecycle_templates),
+                "evidence_basis_card_count": len(vp.evidence_basis_cards),
+            }
+            for vp in registry.list_vertical_packs()
+        ]
+        brands = [
+            {
+                "brand_id": bp.brand_id,
+                "legacy_brand_ids": list(bp.legacy_brand_ids),
+                "brand_name": bp.brand_name,
+                "short_brand_name": bp.short_brand_name,
+                "workbench_title": bp.workbench_title,
+                "vertical_id": bp.vertical_id,
+                "tenant_id": bp.tenant_id,
+                "cm3_floor": bp.cm3_floor,
+                "cm3_floor_pct": float(bp.cm3_floor_pct),
+                "default_store_id": bp.default_store_id,
+                "launchpad_default_store_id": bp.launchpad_default_store_id,
+                "operator_handle": bp.operator_handle,
+                "operator_display_name": bp.operator_display_name,
+                "operator_initials": bp.operator_initials,
+                "stores": [s.model_dump(mode="json") for s in bp.stores],
+            }
+            for bp in registry.list_brand_packs()
+        ]
+        return {
+            "active_tenant_id": ctx.tenant_id,
+            "active_store_id": ctx.store_id,
+            "active_brand_id": resolved[0].brand_id if resolved is not None else ctx.brand_id,
+            "active_vertical_id": resolved[1].vertical_id if resolved is not None else None,
+            "vertical_count": len(verticals),
+            "brand_count": len(brands),
+            "verticals": verticals,
+            "brands": brands,
+        }
+
+    def recommend_onboarding(
+        self,
+        ctx: RequestTenantStoreContext,
+        raw_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """校验三问画像输入并返回确定性 OnboardingActivationPlan（不修改运行态）。"""
+        resolved = _resolve_pack(ctx)
+        brand_pack = resolved[0] if resolved is not None else None
+        try:
+            plan = compute_onboarding_activation_plan(
+                raw_payload,
+                brand_pack=brand_pack,
+            )
+        except ContractViolationError as exc:
+            raise ContractRejectedError(str(exc)) from exc
+        return {
+            **plan.model_dump(mode="json"),
+            "tenant_id": ctx.tenant_id,
+            "store_id": ctx.store_id,
+        }
+
+    def apply_onboarding(
+        self,
+        ctx: RequestTenantStoreContext,
+        repo: ControlPlaneRepository,
+        raw_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """应用三问画像到当前 (tenant_id, store_id) 的 24 例程启停与 L3 权限（严格单店隔离）。"""
+        resolved = _resolve_pack(ctx)
+        brand_pack = resolved[0] if resolved is not None else None
+        try:
+            plan = compute_onboarding_activation_plan(
+                raw_payload,
+                brand_pack=brand_pack,
+            )
+        except ContractViolationError as exc:
+            raise ContractRejectedError(str(exc)) from exc
+
+        _clock, orchestrator = self._get_store_clock_and_orchestrator(ctx)
+        updated_routines = orchestrator.apply_routine_enablement(
+            ctx.tenant_id,
+            ctx.store_id,
+            plan.enabled_routine_ids,
         )
+        applied_l3 = repo.set_store_allowed_l3_actions(ctx, plan.allowed_l3_actions)
+        plan_dump = plan.model_dump(mode="json")
+        with self._lock:
+            self._onboarding_plans[self._store_key(ctx)] = copy.deepcopy(plan_dump)
+
+        return {
+            "status": "APPLIED",
+            "tenant_id": ctx.tenant_id,
+            "store_id": ctx.store_id,
+            "brand_id": brand_pack.brand_id if brand_pack is not None else ctx.brand_id,
+            "plan": plan_dump,
+            "enabled_routine_ids": list(plan.enabled_routine_ids),
+            "paused_routine_ids": list(plan.paused_routine_ids),
+            "enabled_routine_count": plan.enabled_routine_count,
+            "paused_routine_count": plan.paused_routine_count,
+            "allowed_l3_actions": list(applied_l3),
+            "recommended_autonomy_ceiling": plan.recommended_autonomy_ceiling,
+            "routines": [r.model_dump(mode="json") for r in updated_routines],
+        }
 
     # ------------------------------------------------------------------
     # Stores
@@ -292,11 +443,26 @@ class LifecycleService:
             raise ContractRejectedError(
                 f"period must be one of {sorted(_VALID_PERIODS)}, got {period!r}"
             )
-        meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
-        currency_code, currency_symbol, _market = self._store_currency(ctx)
+        resolved = _resolve_pack(ctx)
         scale = _PERIOD_SCALE[normalized_period]
+        if resolved is None:
+            return {
+                "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
+                "period": normalized_period,
+                "currency_code": "USD",
+                "currency_symbol": "$",
+                "is_empty": True,
+                "waterfall": None,
+                "payment_reconciliation": None,
+                "promo_stacking": None,
+            }
 
-        if meta is None:
+        brand_pack, _vertical_pack, store_spec = resolved
+        currency_code = store_spec.currency_code
+        currency_symbol = store_spec.currency_symbol
+        fin_by_store = (brand_pack.demo_fixtures.get("finance") or {}).get("by_store") or {}
+        fin = fin_by_store.get(ctx.store_id) or fin_by_store.get(brand_pack.default_store_id)
+        if not isinstance(fin, dict):
             return {
                 "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
                 "period": normalized_period,
@@ -308,51 +474,18 @@ class LifecycleService:
                 "promo_stacking": None,
             }
 
-        if ctx.store_id == MOMCOZY_STORE_ID:
-            base_rev = Decimal("184920.00")
-            base_cogs = Decimal("66202.00")
-            base_fulfill = Decimal("28662.00")
-            base_fee = Decimal("5363.00")
-            base_ads = {"Meta": Decimal("14200.00"), "Google": Decimal("11576.00"), "TikTok": Decimal("6400.00")}
-            sp_cap, sp_set, sp_fee = Decimal("148080.00"), Decimal("142717.00"), Decimal("5363.00")
-            pp_cap, pp_set, pp_transit = Decimal("36840.00"), Decimal("36520.00"), Decimal("320.00")
-            discrepancy_orders = [
-                {"order_id": "#MC-98104", "amount": "-180.00", "reason": "在途退款（T+2 银行清算中）", "status": "IN_TRANSIT_REFUND"},
-                {"order_id": "#MC-98119", "amount": "-140.00", "reason": "在途退款（PayPal 争议完结待入账）", "status": "IN_TRANSIT_REFUND"},
-            ]
-        elif ctx.store_id == MOMCOZY_EU_STORE_ID:
-            base_rev = Decimal("96420.00")
-            base_cogs = Decimal("35868.00")
-            base_fulfill = Decimal("15427.00")
-            base_fee = Decimal("2604.00")
-            base_ads = {"Meta DE": Decimal("6800.00"), "Google FR": Decimal("3560.00"), "TikTok EU": Decimal("4008.00")}
-            sp_cap, sp_set, sp_fee = Decimal("74220.00"), Decimal("71616.00"), Decimal("2604.00")
-            pp_cap, pp_set, pp_transit = Decimal("22200.00"), Decimal("21985.00"), Decimal("215.00")
-            discrepancy_orders = [
-                {"order_id": "#EU-44210", "amount": "-139.00", "reason": "德国站在途退货退款（含 VAT）", "status": "IN_TRANSIT_REFUND"},
-                {"order_id": "#EU-44219", "amount": "-76.00", "reason": "法国站在途部分退款（IOSS 调整）", "status": "IN_TRANSIT_REFUND"},
-            ]
-        elif ctx.store_id == MOMCOZY_UK_STORE_ID:
-            base_rev = Decimal("54310.00")
-            base_cogs = Decimal("19877.00")
-            base_fulfill = Decimal("8364.00")
-            base_fee = Decimal("1521.00")
-            base_ads = {"Google UK": Decimal("4900.00"), "Meta UK": Decimal("3300.00")}
-            sp_cap, sp_set, sp_fee = Decimal("42310.00"), Decimal("40789.00"), Decimal("1521.00")
-            pp_cap, pp_set, pp_transit = Decimal("12000.00"), Decimal("11910.00"), Decimal("90.00")
-            discrepancy_orders = [
-                {"order_id": "#UK-10912", "amount": "-90.00", "reason": "英国站在途退款（GBP 清算中）", "status": "IN_TRANSIT_REFUND"},
-            ]
-        else:
-            # CA provisioning baseline (non-zero minimal preview to exercise real operator)
-            base_rev = Decimal("12000.00")
-            base_cogs = Decimal("4200.00")
-            base_fulfill = Decimal("1800.00")
-            base_fee = Decimal("348.00")
-            base_ads = {"Meta CA": Decimal("1200.00"), "Google CA": Decimal("900.00")}
-            sp_cap, sp_set, sp_fee = Decimal("9500.00"), Decimal("9152.00"), Decimal("348.00")
-            pp_cap, pp_set, pp_transit = Decimal("2500.00"), Decimal("2500.00"), Decimal("0.00")
-            discrepancy_orders = []
+        base_rev = Decimal(str(fin["base_rev"]))
+        base_cogs = Decimal(str(fin["base_cogs"]))
+        base_fulfill = Decimal(str(fin["base_fulfill"]))
+        base_fee = Decimal(str(fin["base_fee"]))
+        base_ads = {k: Decimal(str(v)) for k, v in (fin.get("base_ads") or {}).items()}
+        sp_cap = Decimal(str(fin["sp_cap"]))
+        sp_set = Decimal(str(fin["sp_set"]))
+        sp_fee = Decimal(str(fin["sp_fee"]))
+        pp_cap = Decimal(str(fin["pp_cap"]))
+        pp_set = Decimal(str(fin["pp_set"]))
+        pp_transit = Decimal(str(fin["pp_transit"]))
+        discrepancy_orders = copy.deepcopy(fin.get("discrepancy_orders") or [])
 
         def _s(v: Decimal) -> Decimal:
             return (v * scale).quantize(Decimal("0.01"))
@@ -369,11 +502,11 @@ class LifecycleService:
                 "fulfillment_and_packaging_cost": _s(base_fulfill),
                 "payment_fee_cost": _s(base_fee),
                 "ad_channel_spends": scaled_ads,
-                "cm3_floor_pct": Decimal("28.0"),
-            }
+                "cm3_floor_pct": brand_pack.cm3_floor_pct,
+            },
+            brand_pack=brand_pack,
         )
 
-        # Keep exact Screen 12 PayPal -$320.00 timing items on month (or scale for sub-periods)
         if normalized_period == "month":
             reconcil_channels = [
                 {
@@ -420,7 +553,7 @@ class LifecycleService:
                                 "status": "IN_TRANSIT_REFUND",
                             }
                         ]
-                        if s_pp_transit > Decimal("0.00")
+                        if s_pp_transit > Decimal("0.00") and discrepancy_orders
                         else []
                     ),
                 },
@@ -436,16 +569,30 @@ class LifecycleService:
             }
         )
 
+        sm_roles = (brand_pack.demo_fixtures.get("strategy_media") or {}).get("sku_roles") or []
+        main_role = next((r for r in sm_roles if str(r.get("role")).upper() == "MAIN"), None)
+        gift_role = next((r for r in sm_roles if str(r.get("role")).upper() == "GIFT"), None)
+        order_subtotal = Decimal(str(main_role["target_price"])) if main_role else Decimal("139.99")
+        order_cogs = Decimal(str(main_role["unit_cogs"])) if main_role else Decimal("46.00")
+        order_fulfill = Decimal(str(main_role["fulfillment_cost"])) if main_role else Decimal("14.50")
+        ad_alloc = (order_subtotal * Decimal("0.1286")).quantize(Decimal("0.01"))
+        gift_entry = {
+            "sku": str(gift_role["sku"]) if gift_role else "GIFT-ITEM-01",
+            "title": str(gift_role["title"]) if gift_role else "0 元随单赠品",
+            "unit_cogs": str(gift_role["unit_cogs"]) if gift_role else "5.00",
+            "unit_fulfillment_cost": str(gift_role["fulfillment_cost"]) if gift_role else "2.50",
+            "threshold_amount": "100.00",
+        }
         promo_stacking = simulate_promo_stacking(
             {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
                 "currency": currency_code,
-                "order_subtotal": Decimal("139.99"),
-                "order_cogs": Decimal("46.00"),
-                "order_fulfillment_cost": Decimal("14.50"),
-                "ad_cost_allocated": Decimal("18.00"),
-                "cm3_floor_pct": Decimal("28.0"),
+                "order_subtotal": order_subtotal,
+                "order_cogs": order_cogs,
+                "order_fulfillment_cost": order_fulfill,
+                "ad_cost_allocated": ad_alloc,
+                "cm3_floor_pct": brand_pack.cm3_floor_pct,
                 "coupon_codes": [
                     {"code": "VIP15", "discount_type": "PERCENT", "value": "15", "stackable": True},
                 ],
@@ -454,23 +601,17 @@ class LifecycleService:
                 ],
                 "member_discount_pct": Decimal("10"),
                 "bundle_discount_amount": Decimal("12.00"),
-                "free_gifts": [
-                    {
-                        "sku": "FLANGE-KIT-GIFT",
-                        "title": "0 元随单喇叭罩赠品",
-                        "unit_cogs": "6.50",
-                        "unit_fulfillment_cost": "3.20",
-                        "threshold_amount": "100.00",
-                    }
-                ],
-            }
+                "free_gifts": [gift_entry],
+            },
+            brand_pack=brand_pack,
         )
 
         return {
             "context": {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
-                "tax_regime": meta["tax_regime"],
+                "brand_id": brand_pack.brand_id,
+                "tax_regime": store_spec.tax_regime,
             },
             "period": normalized_period,
             "currency_code": currency_code,
@@ -494,22 +635,27 @@ class LifecycleService:
     def _build_launchpad_input(
         self,
         ctx: RequestTenantStoreContext,
+        brand_pack: BrandPack,
+        vertical_pack: VerticalPack,
+        store_spec: BrandStoreSpec,
         *,
         mode: Literal["new_store", "migration"],
         step5_report: LaunchpadStep5Result | None,
     ) -> dict[str, Any]:
-        _code, _sym, market = self._store_currency(ctx)
+        market = store_spec.market_code
         if market not in MARKET_TAX_REQUIREMENTS:
             market = "US"
-        redirect_rules, known_targets = _build_migration_redirects(142) if mode == "migration" else ([], None)
+        redirect_rules, known_targets = (
+            _build_migration_redirects(brand_pack, ctx.store_id, 142) if mode == "migration" else ([], None)
+        )
         return {
             "tenant_id": ctx.tenant_id,
             "store_id": ctx.store_id,
             "mode": mode,
             "step1": {
                 "target_market": market,
-                "category_positioning": "母婴穿戴吸奶与哺育配件旗舰店",
-                "cm3_floor_pct": "28.0",
+                "category_positioning": f"{vertical_pack.display_name}官方旗舰店",
+                "cm3_floor_pct": str(brand_pack.cm3_floor_pct),
                 "selected_hero_skus": (f"SKU-{market}-LP01", f"SKU-{market}-LP02"),
             },
             "step2": {
@@ -531,7 +677,7 @@ class LifecycleService:
                 "tax_profile": MARKET_TAX_REQUIREMENTS[market],
             },
             "step4": {
-                "products": _build_launchpad_products(ctx, market),
+                "products": _build_launchpad_products(ctx, brand_pack, vertical_pack, market),
                 "min_core_skus": 10,
                 "media_warnings": ("2 款辅图建议补充白底方图",),
                 "feed_warnings": (),
@@ -547,12 +693,27 @@ class LifecycleService:
         repo: ControlPlaneRepository,
     ) -> dict[str, Any]:
         store = repo.get_store(ctx)
+        resolved = _resolve_pack(ctx)
+        if resolved is None:
+            raise NotFoundError(f"Store '{ctx.store_id}' has no registered brand pack")
+        brand_pack, vertical_pack, store_spec = resolved
         key = self._store_key(ctx)
         with self._lock:
             mode = self._launchpad_mode.get(key, "new_store")
             step5_report = self._launchpad_step5.get(key)
-        raw_input = self._build_launchpad_input(ctx, mode=mode, step5_report=step5_report)
-        state = evaluate_launchpad_state(raw_input)
+        raw_input = self._build_launchpad_input(
+            ctx,
+            brand_pack,
+            vertical_pack,
+            store_spec,
+            mode=mode,
+            step5_report=step5_report,
+        )
+        state = evaluate_launchpad_state(
+            raw_input,
+            brand_pack=brand_pack,
+            vertical_pack=vertical_pack,
+        )
         return {
             **state.model_dump(mode="json"),
             "db_store_status": store["store_status"],
@@ -582,18 +743,22 @@ class LifecycleService:
         repo: ControlPlaneRepository,
     ) -> dict[str, Any]:
         repo.get_store(ctx)
-        _code, _sym, market = self._store_currency(ctx)
+        resolved = _resolve_pack(ctx)
+        if resolved is None:
+            raise NotFoundError(f"Store '{ctx.store_id}' has no registered brand pack")
+        brand_pack, _vertical_pack, store_spec = resolved
+        market = store_spec.market_code
+        lp_fix = _launchpad_fixture_for_store(brand_pack, ctx.store_id)
+        title_prefix = str(
+            lp_fix.get("sample_product_title_prefix")
+            or f"{brand_pack.short_brand_name} {market} Core Item"
+        )
         step5_result = run_launchpad_step5_e2e(
             {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
                 "sku": f"SKU-{market}-LP01",
-                "product_title": f"Momcozy {market} S12 Pro Wearable Breast Pump",
-                "unit_price": Decimal("139.99"),
-                "auto_discount_rate": Decimal("0.15"),
-                "gift_sku": "SKU-MC-G04",
-                "gift_rule_id": "#R-042",
-                "gift_threshold": Decimal("200.00"),
+                "product_title": f"{title_prefix} 01",
                 "force_runner": "local_http_verifier",
             }
         )
@@ -611,12 +776,27 @@ class LifecycleService:
         repo: ControlPlaneRepository,
     ) -> dict[str, Any]:
         repo.get_store(ctx)
+        resolved = _resolve_pack(ctx)
+        if resolved is None:
+            raise NotFoundError(f"Store '{ctx.store_id}' has no registered brand pack")
+        brand_pack, vertical_pack, store_spec = resolved
         key = self._store_key(ctx)
         with self._lock:
             mode = self._launchpad_mode.get(key, "new_store")
             step5_report = self._launchpad_step5.get(key)
-        raw_input = self._build_launchpad_input(ctx, mode=mode, step5_report=step5_report)
-        handoff = complete_launchpad_handoff(raw_input)
+        raw_input = self._build_launchpad_input(
+            ctx,
+            brand_pack,
+            vertical_pack,
+            store_spec,
+            mode=mode,
+            step5_report=step5_report,
+        )
+        handoff = complete_launchpad_handoff(
+            raw_input,
+            brand_pack=brand_pack,
+            vertical_pack=vertical_pack,
+        )
         if not handoff.unlocked:
             raise ConflictError(
                 "开站移交已锁定，请先完成第 1–5 步全部硬门禁检查："
@@ -662,11 +842,18 @@ class LifecycleService:
         freshness = orchestrator.get_freshness_status(ctx.tenant_id, ctx.store_id)
         waitpoints = orchestrator.list_reverify_waitpoints(ctx.tenant_id, ctx.store_id)
         denom = repo.get_cockpit_overview(ctx)["denominator_audit"]
+        allowed_l3 = sorted(repo.get_store_allowed_l3_actions(ctx))
+        with self._lock:
+            applied_plan = copy.deepcopy(self._onboarding_plans.get(self._store_key(ctx)))
 
         return {
             "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
             "total": len(all_routines),
+            "enabled_count": sum(1 for r in all_routines if r.enabled),
+            "paused_count": sum(1 for r in all_routines if not r.enabled),
             "counts_by_tier": counts_by_tier,
+            "allowed_l3_actions": allowed_l3,
+            "onboarding_plan": applied_plan,
             "routines": [r.model_dump(mode="json") for r in filtered],
             "freshness": freshness.model_dump(mode="json"),
             "reverify_waitpoints": [wp.model_dump(mode="json") for wp in waitpoints],
@@ -802,134 +989,42 @@ class LifecycleService:
     # Fulfillment & Returns
     # ------------------------------------------------------------------
 
-    def _fulfillment_inputs(self, ctx: RequestTenantStoreContext) -> dict[str, Any]:
-        currency_code, currency_symbol, market = self._store_currency(ctx)
+    def _fulfillment_inputs(
+        self,
+        ctx: RequestTenantStoreContext,
+        brand_pack: BrandPack,
+        store_spec: BrandStoreSpec,
+    ) -> dict[str, Any]:
+        by_store = (brand_pack.demo_fixtures.get("fulfillment_returns") or {}).get("by_store") or {}
+        raw = copy.deepcopy(by_store.get(ctx.store_id) or by_store.get(brand_pack.default_store_id) or {})
         ref_time = _BASE_TIME
-        if ctx.store_id == MOMCOZY_EU_STORE_ID:
-            fraud_orders = [
+        shipments = []
+        for sh in raw.get("shipments") or []:
+            created_at = sh.get("created_at") or (
+                ref_time - timedelta(hours=int(sh.get("age_hours", 24)))
+            ).isoformat()
+            shipments.append(
                 {
-                    "order_id": "#EU-98421",
-                    "shipping_country": "FR",
-                    "card_issuer_country": "NG",
-                    "device_attempt_count": 4,
-                    "order_amount": "620.00",
-                    "billing_avs_mismatch": True,
-                },
-                {
-                    "order_id": "#EU-98422",
-                    "shipping_country": "DE",
-                    "card_issuer_country": "DE",
-                    "device_attempt_count": 1,
-                    "order_amount": "139.00",
-                    "billing_avs_mismatch": False,
-                },
-            ]
-            shipments = [
-                {
-                    "order_id": "#EU-77101",
-                    "warehouse": "EU-DE-3PL",
-                    "created_at": (ref_time - timedelta(hours=56)).isoformat(),
-                    "carrier_picked_at": None,
-                    "sla_hours": 48,
-                },
-            ]
-            clearance_items = [
-                {
-                    "sku": "SKU-EU-W03",
-                    "title": "EU 旧款温奶器套组",
-                    "inventory_age_days": 118,
-                    "on_hand_qty": 180,
-                    "unit_cogs": "24.00",
-                    "unit_fulfillment_cost": "9.00",
-                    "current_price": "59.90",
-                    "target_discount_rate": "0.35",
-                },
-            ]
-            returns = [
-                {"return_id": "RET-EU-1", "order_id": "#EU-11", "sku": "SKU-EU-S12P", "reason_text": "EU Stecker / size 24mm misunderstood", "refund_amount": "139.00"},
-                {"return_id": "RET-EU-2", "order_id": "#EU-12", "sku": "SKU-EU-WM02", "reason_text": "motor stopped working defect", "refund_amount": "59.90"},
-                {"return_id": "RET-EU-3", "order_id": "#EU-13", "sku": "SKU-EU-B12", "reason_text": "empty box fraud claim", "refund_amount": "189.00"},
-            ]
-        else:
-            prefix = market
-            fraud_prefix = "MC" if market == "US" else market
-            fraud_orders = [
-                {
-                    "order_id": f"#{fraud_prefix}-98421",
-                    "shipping_country": market,
-                    "card_issuer_country": "NG",
-                    "device_attempt_count": 4,
-                    "order_amount": "1280.00",
-                    "billing_avs_mismatch": True,
-                },
-                {
-                    "order_id": f"#{fraud_prefix}-98422",
-                    "shipping_country": market,
-                    "card_issuer_country": market,
-                    "device_attempt_count": 1,
-                    "order_amount": "139.99",
-                    "billing_avs_mismatch": False,
-                },
-            ]
-            shipments = [
-                {
-                    "order_id": f"#{prefix}-77101",
-                    "warehouse": f"{market}-West-3PL",
-                    "created_at": (ref_time - timedelta(hours=54)).isoformat(),
-                    "carrier_picked_at": None,
-                    "sla_hours": 48,
-                },
-                {
-                    "order_id": f"#{prefix}-77102",
-                    "warehouse": f"{market}-West-3PL",
-                    "created_at": (ref_time - timedelta(hours=18)).isoformat(),
-                    "carrier_picked_at": None,
-                    "sla_hours": 48,
-                },
-            ]
-            clearance_items = [
-                {
-                    "sku": f"SKU-{market}-W03" if market != "US" else "SKU-MC-W03",
-                    "title": "旧款便携储奶保温包",
-                    "inventory_age_days": 112,
-                    "on_hand_qty": 640,
-                    "unit_cogs": "18.50",
-                    "unit_fulfillment_cost": "7.20",
-                    "current_price": "49.99",
-                    "target_discount_rate": "0.55",
-                },
-                {
-                    "sku": f"SKU-{market}-BAG02" if market != "US" else "SKU-MC-BAG02",
-                    "title": "季末双层妈咪包",
-                    "inventory_age_days": 98,
-                    "on_hand_qty": 210,
-                    "unit_cogs": "22.00",
-                    "unit_fulfillment_cost": "8.40",
-                    "current_price": "79.99",
-                    "target_discount_rate": "0.35",
-                },
-            ]
-            returns = [
-                {"return_id": f"RET-{market}-1", "order_id": f"#{prefix}-11", "sku": "SKU-MC-S12P", "reason_text": "24mm flange size mismatch, thought universal fit", "refund_amount": "139.99"},
-                {"return_id": f"RET-{market}-2", "order_id": f"#{prefix}-12", "sku": "SKU-MC-S12P", "reason_text": "买家拍错尺寸不合适，以为直接通用", "refund_amount": "139.99"},
-                {"return_id": f"RET-{market}-3", "order_id": f"#{prefix}-13", "sku": "SKU-MC-M09", "reason_text": "motor stopped working after 2 weeks", "refund_amount": "159.99"},
-                {"return_id": f"RET-{market}-4", "order_id": f"#{prefix}-14", "sku": "SKU-MC-B12", "reason_text": "empty box returned abuse", "refund_amount": "79.99"},
-                {"return_id": f"RET-{market}-5", "order_id": f"#{prefix}-15", "sku": "SKU-MC-G04", "reason_text": "changed mind unopened", "refund_amount": "24.99"},
-            ]
-
+                    "order_id": sh["order_id"],
+                    "warehouse": sh["warehouse"],
+                    "created_at": created_at,
+                    "carrier_picked_at": sh.get("carrier_picked_at"),
+                    "sla_hours": int(sh.get("sla_hours", 48)),
+                }
+            )
         return {
-            "currency_code": currency_code,
-            "currency_symbol": currency_symbol,
+            "currency_code": store_spec.currency_code,
+            "currency_symbol": store_spec.currency_symbol,
             "ref_time": ref_time,
-            "fraud_orders": fraud_orders,
+            "fraud_orders": raw.get("fraud_orders") or [],
             "shipments": shipments,
-            "clearance_items": clearance_items,
-            "returns": returns,
+            "clearance_items": raw.get("clearance_items") or [],
+            "returns": raw.get("returns") or [],
         }
 
     def get_fulfillment_overview(self, ctx: RequestTenantStoreContext) -> dict[str, Any]:
-        meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
-        if meta is None:
+        resolved = _resolve_pack(ctx)
+        if resolved is None:
             return {
                 "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
                 "is_empty": True,
@@ -940,7 +1035,8 @@ class LifecycleService:
                 "order_actions": {},
             }
 
-        data = self._fulfillment_inputs(ctx)
+        brand_pack, _vertical_pack, store_spec = resolved
+        data = self._fulfillment_inputs(ctx, brand_pack, store_spec)
         fraud = score_order_fraud_risk(
             {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id, "orders": data["fraud_orders"]}
         )
@@ -974,6 +1070,7 @@ class LifecycleService:
             "context": {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
+                "brand_id": brand_pack.brand_id,
                 "currency_code": data["currency_code"],
                 "currency_symbol": data["currency_symbol"],
             },
@@ -1001,22 +1098,25 @@ class LifecycleService:
         normalized_oid = unquote(order_id).strip() if isinstance(order_id, str) else ""
         if normalized_oid and not normalized_oid.startswith("#") and re.fullmatch(r"[A-Za-z]{2,4}-\d+", normalized_oid):
             normalized_oid = f"#{normalized_oid}"
-        if ctx.store_id == MOMCOZY_STORE_ID:
-            us_aliases = {
-                "#US-98421": "#MC-98421",
-                "#US-98422": "#MC-98422",
-            }
-            upper_oid = normalized_oid.upper()
-            if upper_oid in us_aliases:
-                normalized_oid = us_aliases[upper_oid]
-            elif upper_oid in {"#MC-98421", "#MC-98422"}:
-                normalized_oid = upper_oid
         overview = self.get_fulfillment_overview(ctx)
         if overview.get("is_empty"):
             raise NotFoundError(f"Order '{normalized_oid}' not found in active store context")
         valid_ids = {s["order_id"] for s in overview["fraud"]["scores"]} | {
             b["order_id"] for b in overview["sla_breaches"]["breaches"]
         }
+        upper_map = {vid.upper(): vid for vid in valid_ids}
+        if normalized_oid.upper() in upper_map:
+            normalized_oid = upper_map[normalized_oid.upper()]
+        else:
+            # Generic market-prefix alias fallback (e.g., #US-98421 -> unique *-98421 in current store)
+            resolved = _resolve_pack(ctx)
+            market_code = resolved[2].market_code if resolved is not None else ""
+            match = re.fullmatch(r"#([A-Za-z]{2,4})-(\d+)", normalized_oid)
+            if match and match.group(1).upper() == market_code.upper():
+                suffix = f"-{match.group(2)}"
+                candidates = [vid for vid in valid_ids if vid.endswith(suffix)]
+                if len(candidates) == 1:
+                    normalized_oid = candidates[0]
         if normalized_oid not in valid_ids:
             raise NotFoundError(f"Order '{normalized_oid}' not found in active store context")
         record = {
@@ -1113,25 +1213,31 @@ class LifecycleService:
         if bucket is None:
             raise NotFoundError(f"Return category '{cleaned}' not found")
 
+        resolved = _resolve_pack(ctx)
+        hero_sku = (
+            str((resolved[0].demo_fixtures.get("strategy_media") or {}).get("hero_sku") or "SKU-HERO")
+            if resolved is not None
+            else "SKU-HERO"
+        )
         sym = overview["context"]["currency_symbol"]
         created_proposal = None
         if cleaned == "BUYER_MISUNDERSTANDING":
-            skus = ", ".join(bucket["action_payload"]["affected_skus"]) or "SKU-MC-S12P"
+            skus = ", ".join(bucket["action_payload"]["affected_skus"]) or hero_sku
             proposal_payload = build_four_gate_proposal_payload(
                 proposal_id=_build_unique_proposal_id(repo, ctx, f"PROP-RET-{ctx.store_id.split('_')[-1].upper()}"),
                 tenant_id=ctx.tenant_id,
                 store_id=ctx.store_id,
-                entity_gid="gid://shopify/Product/8842010001",
-                title=f"退货误解分流改稿：{skus} 首屏补充尺寸与使用说明",
+                entity_gid=f"gid://shopify/Product/{int(hashlib.sha256(skus.encode()).hexdigest()[:10], 16)}",
+                title=f"退货误解分流改稿：{skus} 首屏补充规格与使用指引",
                 autonomy_level=AutonomyLevel.L2,
                 dry_run_diff={
-                    "pdp_sizing_notice": {
-                        "before": "缺少显性测量与插头/口径提示",
-                        "after": "首屏增加测量引导、规格对照卡与防漏奶提示",
+                    "pdp_guidance_notice": {
+                        "before": "缺少显性规格对照与首次使用提示",
+                        "after": "首屏增加规格引导、适配对照卡与常见误解操作提示",
                     }
                 },
                 gate_details={
-                    GateCode.INTAKE_COMPLIANCE: "仅补充尺寸与使用提醒，不涉及医疗功效宣称",
+                    GateCode.INTAKE_COMPLIANCE: "仅补充规格与使用提醒，不涉及夸大或违禁宣称",
                     GateCode.FINANCE_BOUNDARY: f"对应退款损失 {sym}{bucket['refund_total']}，改善后预计显著降低误解退货",
                     GateCode.SANDBOX_DIFF: "详情页局部改稿，保留回滚原样快照",
                     GateCode.E2E_READBACK: "上线后自动挂入 7d 退货率延迟复核",
@@ -1147,15 +1253,15 @@ class LifecycleService:
                         evidence_id=f"ev-e-ret-{cleaned.lower()}",
                         grade=EvidenceGrade.E,
                         source="return_reason_samples",
-                        summary="；".join(bucket["sample_reasons"]) or "尺寸或使用说明误解",
+                        summary="；".join(bucket["sample_reasons"]) or "规格或使用说明误解",
                     ),
                 ],
                 before_snapshot={"return_category": cleaned, "pdp_guidance": "missing"},
-                after_snapshot={"return_category": cleaned, "pdp_guidance": "added_sizing_and_faq"},
+                after_snapshot={"return_category": cleaned, "pdp_guidance": "added_guidance_and_faq"},
                 cm3_impact={"refund_total": bucket["refund_total"], "count": bucket["count"]},
                 plain_gain_label=f"关联误解退货 {bucket['count']} 笔（退款 {sym}{bucket['refund_total']}）",
-                plain_before_items=list(bucket["sample_reasons"]) or ["买家误解商品尺寸或用法"],
-                plain_after_items=["首屏补齐尺寸/插头对照卡，避免错拍退货"],
+                plain_before_items=list(bucket["sample_reasons"]) or ["买家误解商品规格或用法"],
+                plain_after_items=["首屏补齐规格与首次使用对照卡，避免误解退货"],
                 created_at=_BASE_TIME,
             )
             created_proposal = repo.create_proposal(ctx, proposal_payload)
@@ -1174,114 +1280,78 @@ class LifecycleService:
     # ------------------------------------------------------------------
 
     def get_retention_overview(self, ctx: RequestTenantStoreContext) -> dict[str, Any]:
-        meta = get_momcozy_store_meta(ctx.tenant_id, ctx.store_id)
-        if meta is None:
+        resolved = _resolve_pack(ctx)
+        if resolved is None:
             return {
                 "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
                 "is_empty": True,
                 "cohorts": None,
                 "flows_audit": None,
             }
-        currency_code, currency_symbol, _market = self._store_currency(ctx)
+        brand_pack, vertical_pack, store_spec = resolved
+        currency_code = store_spec.currency_code
+        currency_symbol = store_spec.currency_symbol
+        by_store = (brand_pack.demo_fixtures.get("retention") or {}).get("by_store") or {}
+        rtn_fix = copy.deepcopy(by_store.get(ctx.store_id) or by_store.get(brand_pack.default_store_id) or {})
         ref = _BASE_TIME
-        customers = [
-            {
-                "customer_id": f"{ctx.store_id}-C01",
-                "last_purchase_at": (ref - timedelta(days=42)).isoformat(),
-                "primary_product_category": "BREAST_PUMP",
-                "weaned_opt_out": False,
-                "lifecycle_stage": "POSTPARTUM_0_3M",
-                "is_subscriber": False,
-                "estimated_recall_value": "34.00",
-            },
-            {
-                "customer_id": f"{ctx.store_id}-C02",
-                "last_purchase_at": (ref - timedelta(days=38)).isoformat(),
-                "primary_product_category": "BREAST_PUMP",
-                "weaned_opt_out": True,
-                "lifecycle_stage": "POSTPARTUM_3_6M",
-                "is_subscriber": False,
-                "estimated_recall_value": "34.00",
-            },
-            {
-                "customer_id": f"{ctx.store_id}-C03",
-                "last_purchase_at": (ref - timedelta(days=50)).isoformat(),
-                "primary_product_category": "BREAST_PUMP",
-                "weaned_opt_out": False,
-                "lifecycle_stage": "LATE_PREGNANCY",
-                "is_subscriber": True,
-                "consecutive_skipped_deliveries": 2,
-                "estimated_recall_value": "58.00",
-            },
-            {
-                "customer_id": f"{ctx.store_id}-C04",
-                "last_purchase_at": (ref - timedelta(days=15)).isoformat(),
-                "primary_product_category": "POSTPARTUM_CARE",
-                "weaned_opt_out": False,
-                "lifecycle_stage": "POSTPARTUM_0_3M",
-                "is_subscriber": True,
-                "consecutive_skipped_deliveries": 3,
-                "estimated_recall_value": "64.00",
-            },
-        ]
-        cohorts = segment_maternal_cohorts(
+
+        customers: list[dict[str, Any]] = []
+        for idx, raw_cust in enumerate(rtn_fix.get("customers") or [], start=1):
+            days_ago = int(raw_cust.get("days_ago", 30))
+            item = {
+                "customer_id": str(raw_cust.get("customer_id") or f"{ctx.store_id}-C{idx:02d}"),
+                "last_purchase_at": (ref - timedelta(days=days_ago)).isoformat(),
+                "primary_product_category": str(raw_cust.get("primary_product_category") or "CORE_PRODUCT"),
+                "lifecycle_stage": str(raw_cust.get("lifecycle_stage") or "ACTIVE"),
+                "is_subscriber": bool(raw_cust.get("is_subscriber", False)),
+                "consecutive_skipped_deliveries": int(raw_cust.get("consecutive_skipped_deliveries", 0)),
+                "estimated_recall_value": str(raw_cust.get("estimated_recall_value", "30.00")),
+            }
+            if "opt_out" in raw_cust:
+                item["opt_out"] = bool(raw_cust["opt_out"])
+            if "weaned_opt_out" in raw_cust:
+                item["weaned_opt_out"] = bool(raw_cust["weaned_opt_out"])
+            customers.append(item)
+
+        cohorts = segment_lifecycle_cohorts(
             {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
                 "currency": currency_code,
                 "reference_time": ref,
                 "customers": customers,
-            }
+            },
+            vertical_pack=vertical_pack,
+            brand_pack=brand_pack,
         )
         flows = audit_retention_flows_and_upsell(
             {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
                 "currency": currency_code,
-                "flows": [
-                    {
-                        "flow_id": "FLOW-ABANDONED-CART",
-                        "flow_type": "ABANDONED_CART",
-                        "enabled": True,
-                        "sent_count": 1200,
-                        "converted_count": 96,
-                        "revenue_attributed": "13440.00",
-                        "benchmark_conversion_pct": "10.0",
-                    },
-                    {
-                        "flow_id": "FLOW-ANTI-LEAK-GUIDE",
-                        "flow_type": "POST_PURCHASE_ANTI_LEAK",
-                        "enabled": True,
-                        "sent_count": 860,
-                        "converted_count": 69,
-                        "revenue_attributed": "4280.00",
-                        "benchmark_conversion_pct": "5.0",
-                    },
-                    {
-                        "flow_id": "FLOW-VALVE-RECALL",
-                        "flow_type": "CONSUMABLE_RECALL",
-                        "enabled": False,
-                        "sent_count": 0,
-                        "converted_count": 0,
-                        "revenue_attributed": "0.00",
-                        "benchmark_conversion_pct": "6.0",
-                    },
-                ],
-                "cart_upsell": {
-                    "eligible_orders": 940,
-                    "upsell_attached_orders": 146,
-                    "baseline_aov": "124.00",
-                    "upsell_aov": "138.50",
-                    "target_attach_rate_pct": "18.0",
-                },
-            }
+                "flows": copy.deepcopy(rtn_fix.get("flows") or []),
+                "cart_upsell": copy.deepcopy(
+                    rtn_fix.get("cart_upsell")
+                    or {
+                        "eligible_orders": 500,
+                        "upsell_attached_orders": 90,
+                        "baseline_aov": "100.00",
+                        "upsell_aov": "115.00",
+                        "target_attach_rate_pct": "18.0",
+                    }
+                ),
+            },
+            vertical_pack=vertical_pack,
+            brand_pack=brand_pack,
         )
         return {
             "context": {
                 "tenant_id": ctx.tenant_id,
                 "store_id": ctx.store_id,
+                "brand_id": brand_pack.brand_id,
                 "currency_code": currency_code,
                 "currency_symbol": currency_symbol,
+                "opt_out_label": str(rtn_fix.get("opt_out_label") or "已退订"),
             },
             "is_empty": False,
             "cohorts": cohorts.model_dump(mode="json"),
@@ -1304,8 +1374,11 @@ class LifecycleService:
         if overview.get("is_empty"):
             raise NotFoundError(f"Retention action '{cleaned_key}' not available in active store context")
 
+        resolved = _resolve_pack(ctx)
+        floor_pct = resolved[0].cm3_floor_pct if resolved is not None else Decimal("28.0")
         sym = overview["context"]["currency_symbol"]
-        resolved_title = (title or f"复购留存动作：{cleaned_key}（自动排除断奶退订客户）").strip()
+        opt_out_label = str(overview["context"].get("opt_out_label") or "已退订")
+        resolved_title = (title or f"复购留存动作：{cleaned_key}（自动排除{opt_out_label}客户）").strip()
         proposal_payload = build_four_gate_proposal_payload(
             proposal_id=_build_unique_proposal_id(repo, ctx, f"PROP-RTN-{uuid.uuid4().hex[:6].upper()}"),
             tenant_id=ctx.tenant_id,
@@ -1315,11 +1388,11 @@ class LifecycleService:
             autonomy_level=AutonomyLevel.L2,
             dry_run_diff={
                 "retention_action": {"before": "IDLE", "after": cleaned_key},
-                "weaned_opt_out_guard": {"before": "ACTIVE", "after": "EXCLUDED_STRICT"},
+                "opt_out_guard": {"before": "ACTIVE", "after": "EXCLUDED_STRICT"},
             },
             gate_details={
-                GateCode.INTAKE_COMPLIANCE: "已强制排除 weaned_opt_out=True 客户，避免打扰已断奶退订用户",
-                GateCode.FINANCE_BOUNDARY: f"预估召回与加购收益守住 28% 真实净利底线（币种 {sym}）",
+                GateCode.INTAKE_COMPLIANCE: f"已强制排除 opt_out=True 客户，避免打扰{opt_out_label}用户",
+                GateCode.FINANCE_BOUNDARY: f"预估召回与加购收益守住 {floor_pct:.1f}% 真实净利底线（币种 {sym}）",
                 GateCode.SANDBOX_DIFF: "仅创建待审批邮件流/加购动作草案，未直接群发",
                 GateCode.E2E_READBACK: "批准后挂入 7d 复购效果与退订率监测",
             },
@@ -1327,8 +1400,8 @@ class LifecycleService:
                 EvidenceRef(
                     evidence_id=f"ev-r-rtn-{uuid.uuid4().hex[:6]}",
                     grade=EvidenceGrade.R,
-                    source="retention_sub_ops/segment_maternal_cohorts",
-                    summary=f"目标动作 {cleaned_key} 已通过断奶退订排除规则核验",
+                    source="retention_sub_ops/segment_lifecycle_cohorts",
+                    summary=f"目标动作 {cleaned_key} 已通过{opt_out_label}排除规则核验",
                 ),
                 EvidenceRef(
                     evidence_id=f"ev-e-rtn-{uuid.uuid4().hex[:6]}",
@@ -1338,11 +1411,11 @@ class LifecycleService:
                 ),
             ],
             before_snapshot={"action_key": cleaned_key, "enabled": False},
-            after_snapshot={"action_key": cleaned_key, "enabled": True, "weaned_excluded": True},
+            after_snapshot={"action_key": cleaned_key, "enabled": True, "opt_out_excluded": True},
             cm3_impact={"estimated_revenue": overview["cohorts"]["total_cohort_recall_revenue"]},
             plain_gain_label=f"预估召回收入 {sym}{overview['cohorts']['total_cohort_recall_revenue']}",
             plain_before_items=[f"复购动作 {cleaned_key} 尚未提交上线"],
-            plain_after_items=["排除已断奶退订客户后按分群触达，上线后盯盘 7 天"],
+            plain_after_items=[f"排除{opt_out_label}客户后按分群触达，上线后盯盘 7 天"],
             created_at=_BASE_TIME,
         )
         created = repo.create_proposal(ctx, proposal_payload)
@@ -1367,13 +1440,20 @@ class LifecycleService:
         freshness = orchestrator.get_freshness_status(ctx.tenant_id, ctx.store_id)
         exceptions = repo.list_field_exceptions(ctx)
         denom = repo.get_cockpit_overview(ctx)["denominator_audit"]
-        inventory = _cached_sop_inventory()
+        resolved = _resolve_pack(ctx)
+        brand_pack = resolved[0] if resolved is not None else None
+        vertical_id = resolved[1].vertical_id if resolved is not None else None
+        inventory = _cached_sop_inventory(vertical_id)
         return {
-            "context": {"tenant_id": ctx.tenant_id, "store_id": ctx.store_id},
+            "context": {
+                "tenant_id": ctx.tenant_id,
+                "store_id": ctx.store_id,
+                "brand_id": brand_pack.brand_id if brand_pack is not None else ctx.brand_id,
+            },
             "exceptions": exceptions,
             "freshness": freshness.model_dump(mode="json"),
             "denominator_audit": denom,
-            "g1_g11_matrix": build_g1_g11_matrix(),
+            "g1_g11_matrix": build_g1_g11_matrix(brand_pack=brand_pack),
             "sop_summary": {
                 "node_count": inventory.node_count,
                 "loop_count": inventory.loop_count,
@@ -1400,11 +1480,17 @@ class LifecycleService:
 
     def search_governance_sop(
         self,
+        ctx: RequestTenantStoreContext | None = None,
         *,
         q: str = "",
         group: str | None = None,
     ) -> dict[str, Any]:
-        inventory = _cached_sop_inventory()
+        vertical_id: str | None = None
+        if ctx is not None:
+            resolved = _resolve_pack(ctx)
+            if resolved is not None:
+                vertical_id = resolved[1].vertical_id
+        inventory = _cached_sop_inventory(vertical_id)
         normalized_group = group.strip() if isinstance(group, str) and group.strip() else None
         if normalized_group is not None and normalized_group not in VALID_SOP_GROUPS:
             raise ContractRejectedError(

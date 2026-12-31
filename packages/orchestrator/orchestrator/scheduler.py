@@ -93,13 +93,52 @@ class _RoutineRuntimeRecord:
     run_count: int = 0
 
 
+def _resolve_active_brand_pack(
+    tenant_id: str,
+    store_id: str,
+    brand_pack: Any | None = None,
+) -> tuple[Any | None, Any | None]:
+    try:
+        from packages.operators.pack_registry import get_default_pack_registry
+
+        reg = get_default_pack_registry()
+        if brand_pack is not None:
+            bp = reg.get_brand_pack(brand_pack) if isinstance(brand_pack, str) else brand_pack
+            return bp, reg.get_vertical_pack(bp.vertical_id)
+        found = reg.resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            return found[0], found[1]
+    except Exception:
+        pass
+    return None, None
+
+
 def _build_default_sample_payload(
     definition: RoutineDefinition,
     tenant_id: str,
     store_id: str,
     now: datetime,
+    *,
+    brand_pack: Any | None = None,
 ) -> dict[str, Any]:
-    """为各算子提供确定性默认试跑样本（无网络、纯离线）。"""
+    """为各算子提供按活跃 BrandPack 派生的确定性默认试跑样本（无网络、纯离线）。"""
+    bp, vp = _resolve_active_brand_pack(tenant_id, store_id, brand_pack)
+    floor_pct = float(bp.cm3_floor_pct) if bp is not None else 28.0
+    floor_ratio = float(bp.cm3_floor) if bp is not None else 0.28
+    brand_name = bp.short_brand_name if bp is not None else "Store"
+    sm_fix = (bp.demo_fixtures.get("strategy_media") or {}) if bp is not None else {}
+    cat_fix = (bp.demo_fixtures.get("catalog") or {}) if bp is not None else {}
+    gv_fix = (bp.demo_fixtures.get("growth_voc") or {}) if bp is not None else {}
+    ff_fix_map = ((bp.demo_fixtures.get("fulfillment_returns") or {}).get("by_store") or {}) if bp is not None else {}
+    ff_fix = ff_fix_map.get(store_id) or next(iter(ff_fix_map.values()), {})
+    skus_map = cat_fix.get("skus_by_store") or {}
+    store_skus = list(skus_map.get(store_id) or next(iter(skus_map.values()), []))
+    hero_sku_rec = store_skus[0] if store_skus else {}
+    hero_sku = str(hero_sku_rec.get("sku") or sm_fix.get("hero_sku") or "SKU-HERO-01")
+    hero_name = str(hero_sku_rec.get("product_name") or sm_fix.get("product_name") or "旗舰主推单品")
+    hero_title = str(hero_sku_rec.get("title") or f"{brand_name} Flagship Product")
+    hero_gid = str(hero_sku_rec.get("entity_gid") or "gid://shopify/Product/8842010001")
+
     op_id = definition.operator_id
     if op_id == "op.growth_inv_ops.health":
         if definition.routine_id == "DL-03":
@@ -108,8 +147,8 @@ def _build_default_sample_payload(
                     "action": "localize_conversion_drop",
                     "tenant_id": tenant_id,
                     "store_id": store_id,
-                    "sku": "SKU-MC-S12P",
-                    "product_name": "S12 Pro 双边吸奶器",
+                    "sku": hero_sku,
+                    "product_name": hero_name,
                     "period_label": "近 7 天",
                     "steps": [
                         {"step_order": 1, "label": "商品页浏览", "metric_value_label": "42,800", "delta_pct": 1.2},
@@ -120,77 +159,135 @@ def _build_default_sample_payload(
                     ],
                 }
             }
+        campaigns_map = gv_fix.get("campaigns_by_store") or {}
+        pack_campaigns = list(campaigns_map.get(store_id) or next(iter(campaigns_map.values()), []))
+        if pack_campaigns:
+            sample_campaigns = [
+                {
+                    **pack_campaigns[0],
+                    "real_net_margin_ratio": round(max(0.08, floor_ratio - 0.14), 4),
+                    "inventory_days": 0.0,
+                    "stock_units": 0,
+                },
+                *pack_campaigns[1:2],
+            ]
+        else:
+            sample_campaigns = [
+                {
+                    "campaign_id": "CMP-META-402",
+                    "channel": "Meta",
+                    "campaign_name": f"{hero_sku} 主推计划",
+                    "sku": hero_sku,
+                    "spend_7d_usd": 12880.0,
+                    "platform_roas": 3.4,
+                    "real_net_margin_ratio": 0.14,
+                    "inventory_days": 0.0,
+                    "stock_units": 0,
+                    "monthly_impact_usd": 12600.0,
+                },
+                {
+                    "campaign_id": "CMP-GOOG-118",
+                    "channel": "Google",
+                    "campaign_name": f"{brand_name} 品牌搜索词",
+                    "sku": hero_sku,
+                    "spend_7d_usd": 4200.0,
+                    "platform_roas": 5.2,
+                    "real_net_margin_ratio": round(floor_ratio + 0.06, 4),
+                    "inventory_days": 22.0,
+                    "stock_units": 640,
+                },
+            ]
         return {
             "request": {
                 "action": "evaluate_ad_campaigns",
                 "tenant_id": tenant_id,
                 "store_id": store_id,
-                "campaigns": [
-                    {
-                        "campaign_id": "CMP-META-402",
-                        "channel": "Meta",
-                        "campaign_name": "S9 Pro / SKU-MC-089 主推计划",
-                        "sku": "SKU-MC-089",
-                        "spend_7d_usd": 12880.0,
-                        "platform_roas": 3.4,
-                        "real_net_margin_ratio": 0.14,
-                        "inventory_days": 0.0,
-                        "stock_units": 0,
-                        "monthly_impact_usd": 12600.0,
-                    },
-                    {
-                        "campaign_id": "CMP-GOOG-118",
-                        "channel": "Google",
-                        "campaign_name": "S12 Pro 品牌搜索词",
-                        "sku": "SKU-MC-S12P",
-                        "spend_7d_usd": 4200.0,
-                        "platform_roas": 5.2,
-                        "real_net_margin_ratio": 0.34,
-                        "inventory_days": 22.0,
-                        "stock_units": 640,
-                    },
-                ],
+                "campaigns": sample_campaigns,
             }
         }
 
     if op_id == "op.compliance_ops.rule_gate":
         is_daily_scan = definition.routine_id == "DL-05"
-        description = (
-            "Clinically proven to cure mastitis fast."
-            if is_daily_scan
-            else "Food-grade silicone wearable breast pump with 24mm flange."
+        forbidden_term = (
+            vp.compliance_profile.forbidden_claim_terms[0]
+            if (vp is not None and vp.compliance_profile.forbidden_claim_terms)
+            else "clinically proven to cure"
         )
+        safe_desc = str(hero_sku_rec.get("description") or "Verified quality flagship product.")
+        description = f"Claimed to {forbidden_term} fast." if is_daily_scan else safe_desc
+        target_markets = list(hero_sku_rec.get("target_markets") or ["US"])
+        req_certs = (
+            list(vp.compliance_profile.market_required_certs.get(target_markets[0], ("UL", "FCC")))
+            if vp is not None
+            else ["FDA", "CPC"]
+        )
+        certs = [
+            {
+                "cert_type": cert_code,
+                "certificate_id": f"{cert_code}-2026-001",
+                "expires_at": (now + timedelta(days=180)).isoformat(),
+                "market": target_markets[0],
+            }
+            for cert_code in req_certs
+        ]
+        req_specs = (
+            list(vp.compliance_profile.required_specs)
+            if vp is not None
+            else ["material", "bpa_free"]
+        )
+        spec_vals = dict(hero_sku_rec.get("verified_spec_source") or {})
+        for k in req_specs:
+            spec_vals.setdefault(k, "verified_standard")
         return {
             "tenant_id": tenant_id,
             "store_id": store_id,
-            "sku": "SKU-MC-S12P" if is_daily_scan else "SKU-MC-B12",
-            "product_type": "Breast Pump",
-            "title": "Momcozy S12 Pro Wearable Breast Pump",
+            "sku": hero_sku,
+            "product_type": str(hero_sku_rec.get("product_type") or "Flagship Product"),
+            "title": hero_title,
             "description": description,
-            "price": "139.99",
-            "inventory_quantity": 120,
-            "target_markets": ["US"],
-            "certifications": [
-                {
-                    "cert_type": "FDA",
-                    "certificate_id": "FDA-510K-MC2026",
-                    "expires_at": (now + timedelta(days=180)).isoformat(),
-                    "market": "US",
-                },
-                {
-                    "cert_type": "CPC",
-                    "certificate_id": "CPC-US-MC2026",
-                    "expires_at": (now + timedelta(days=180)).isoformat(),
-                    "market": "US",
-                },
-            ],
-            "specs": {"material": "food_grade_silicone", "bpa_free": True},
-            "verified_spec_source": {"material": "food_grade_silicone", "bpa_free": True},
+            "price": str(hero_sku_rec.get("price") or "139.99"),
+            "inventory_quantity": int(hero_sku_rec.get("inventory_quantity") or 120),
+            "target_markets": target_markets,
+            "certifications": certs,
+            "specs": spec_vals,
+            "verified_spec_source": dict(spec_vals),
+            "required_specs": req_specs,
             "reference_time": now.isoformat(),
-            "entity_gid": "gid://shopify/Product/8842010001",
+            "entity_gid": hero_gid,
         }
 
     if op_id == "op.voc_audit_ops.evidence":
+        voc_map = gv_fix.get("voc_clusters_by_store") or {}
+        pack_clusters = list(voc_map.get(store_id) or next(iter(voc_map.values()), []))
+        if not pack_clusters:
+            pack_clusters = [
+                {
+                    "cluster_id": "VOC-CL-001",
+                    "sku": hero_sku,
+                    "product_name": hero_name,
+                    "issue_phrase": "首屏规格与开箱指引不明确",
+                    "review_count": 42,
+                    "category": "misunderstanding",
+                    "sample_quotes": ["Setup instructions were unclear before unboxing."],
+                    "root_cause_plain": "首屏缺少清晰规格与开箱指引导致买家误解",
+                    "current_pdp_copy": "Standard setup included.",
+                    "suggested_pdp_copy": "Check the quick-start guide and verified spec card before first use.",
+                    "estimated_monthly_saving_usd": 18400.0,
+                },
+                {
+                    "cluster_id": "VOC-CL-002",
+                    "sku": hero_sku,
+                    "product_name": hero_name,
+                    "issue_phrase": "充电或电源接口松动",
+                    "review_count": 21,
+                    "category": "hardware_defect",
+                    "sample_quotes": ["Power port loosened after 2 weeks."],
+                    "root_cause_plain": "属于硬件批次缺陷，需转供应链核查",
+                    "current_pdp_copy": "Standard power supply.",
+                    "suggested_pdp_copy": "N/A - isolated hardware defect",
+                    "estimated_monthly_saving_usd": 0.0,
+                },
+            ]
         return {
             "request": {
                 "action": "analyze_voc_misunderstandings",
@@ -198,42 +295,22 @@ def _build_default_sample_payload(
                 "store_id": store_id,
                 "window_days": 14,
                 "total_negative_reviews": 129,
-                "clusters": [
-                    {
-                        "cluster_id": "VOC-CL-001",
-                        "sku": "SKU-MC-S12P",
-                        "product_name": "S12 Pro 双边吸奶器",
-                        "issue_phrase": "24mm 口径选错导致漏奶",
-                        "review_count": 49,
-                        "category": "misunderstanding",
-                        "sample_quotes": ["Didn't know I needed 24mm measuring guide first."],
-                        "root_cause_plain": "首屏缺少口径测量图导致买家误买",
-                        "current_pdp_copy": "Standard flange included.",
-                        "suggested_pdp_copy": "Measure before purchase: includes 24mm sizing guide & anti-leak seal tips.",
-                        "estimated_monthly_saving_usd": 28400.0,
-                    },
-                    {
-                        "cluster_id": "VOC-CL-002",
-                        "sku": "SKU-MC-M09",
-                        "product_name": "M09 随身吸奶器",
-                        "issue_phrase": "充电口松动",
-                        "review_count": 31,
-                        "category": "hardware_defect",
-                        "sample_quotes": ["Charging port loosened after 2 weeks."],
-                        "root_cause_plain": "属于硬件批次缺陷，需转供应链核查",
-                        "current_pdp_copy": "USB-C fast charging.",
-                        "suggested_pdp_copy": "N/A - isolated hardware defect",
-                        "estimated_monthly_saving_usd": 0.0,
-                    },
-                ],
+                "clusters": pack_clusters,
             }
         }
 
     if op_id == "op.refine_ops.catalog_draft":
+        attr_rows = list(cat_fix.get("attribute_rows") or [])
+        values = [str(r["attribute_value"]) for r in attr_rows[:6]] or [
+            "Standard Spec A",
+            "standard-spec a",
+            "Standard Spec-A",
+            "Verified Refill Pack",
+        ]
         return {
             "request": {
                 "action": "cluster_values",
-                "values": ["24mm Flange", "24 mm flange", "24mm-Flange", "Silicone Duckbill Valve"],
+                "values": values,
                 "method": "fingerprint",
             }
         }
@@ -257,10 +334,10 @@ def _build_default_sample_payload(
                     "<html><head>"
                     '<script type="application/ld+json">{"@type":"Product","gtin13":"1234567890123"}</script>'
                     '<script type="application/ld+json">{"@type":"FAQPage","mainEntity":[]}</script>'
-                    "</head><body><main>S12 Pro 24mm wearable pump</main></body></html>"
+                    f"</head><body><main>{hero_title}</main></body></html>"
                 ),
                 "has_gtin": True,
-                "pdp_opening_definition": "Momcozy S12 Pro is a hands-free wearable breast pump.",
+                "pdp_opening_definition": f"{hero_title} is a verified flagship product.",
                 "webmcp_contract_declared": True,
             }
         }
@@ -270,7 +347,7 @@ def _build_default_sample_payload(
             return {
                 "action": "evaluate_guardrail",
                 "metric_id": "CM3",
-                "value": 0.284,
+                "value": round(floor_ratio + 0.004, 4),
             }
         return {
             "action": "list_metrics",
@@ -278,21 +355,32 @@ def _build_default_sample_payload(
         }
 
     if definition.routine_id == "RT-01":
-        return {"cm3_pct": 25.4, "cm3_floor_pct": 28.0, "sku": "SKU-MC-S12P", "estimated_loss_usd": 1420}
+        return {
+            "cm3_pct": round(floor_pct - 2.6, 1),
+            "cm3_floor_pct": floor_pct,
+            "sku": hero_sku,
+            "estimated_loss_usd": 1420,
+        }
     if definition.routine_id == "DL-01":
         return {"channel": "PayPal", "orders_captured": 36840, "bank_settled": 36520, "in_transit_refunds": 320}
     if definition.routine_id == "DL-08":
-        return {"promo_stack": "AUTO20+VIP10+GIFT", "final_payable": 108.0, "cm3_pct": 29.4, "cm3_floor_pct": 28.0}
+        if bp is not None and bp.vertical_id == "home-appliances":
+            return {"promo_stack": "AUTO15+GIFT", "final_payable": 203.99, "cm3_pct": 37.1, "cm3_floor_pct": floor_pct}
+        return {"promo_stack": "AUTO20+VIP10+GIFT", "final_payable": 108.0, "cm3_pct": 29.4, "cm3_floor_pct": floor_pct}
     if definition.routine_id == "RT-02":
-        return {"order_id": "#MC-98421", "fraud_score": 85, "amount_usd": 1280}
+        fraud_orders = list(ff_fix.get("fraud_orders") or [])
+        order_id = str(fraud_orders[0]["order_id"]) if fraud_orders else "#ORD-98421"
+        return {"order_id": order_id, "fraud_score": 85, "amount_usd": 1280}
     if definition.routine_id == "DL-04":
         return {"warehouse": "US-West-3PL", "overdue_count": 11, "max_age_hours": 54}
     if definition.routine_id == "WK-04":
         return {"misunderstanding_count": 49, "defect_count": 31, "abuse_count": 12}
     if definition.routine_id == "MQ-01":
-        return {"sku": "SKU-MC-W03", "inventory_age_days": 112, "on_hand_qty": 640}
+        clr_items = list(ff_fix.get("clearance_items") or [])
+        clr_sku = str(clr_items[0]["sku"]) if clr_items else hero_sku
+        return {"sku": clr_sku, "inventory_age_days": 112, "on_hand_qty": 640}
     if definition.routine_id == "WK-05":
-        return {"cohort_30_60d_count": 1480, "at_risk_skip_2_count": 215, "weaned_excluded": True}
+        return {"cohort_window_count": 1480, "at_risk_skip_2_count": 215, "opt_out_excluded": True}
     if definition.routine_id == "WK-07":
         return {"abandoned_cart_recovery_pct": 14.2, "accessory_attach_rate_pct": 24.5}
     return {"routine_id": definition.routine_id, "healthy": True}
@@ -341,7 +429,7 @@ def _evaluate_fallback_check(
     if rid == "RT-02":
         score = int(payload.get("fraud_score", 0))
         breached = score >= 70
-        order_id = str(payload.get("order_id", "#MC-98421"))
+        order_id = str(payload.get("order_id", "#ORD-98421"))
         summary = (
             f"订单 {order_id} 欺诈风险分 {score}（阈值 70），已生成挂起人工核实提案。"
             if breached
@@ -416,10 +504,12 @@ def _build_routine_proposal_payload(
         "trigger_status": {"before": "NORMAL", "after": operator_status},
         "summary": {"before": "无待办提案", "after": summary_plain},
     }
+    bp, _vp = _resolve_active_brand_pack(tenant_id, store_id)
+    floor_label = f"{bp.cm3_floor_pct:.1f}%" if bp is not None else f"{DEFAULT_CM3_FLOOR_PCT:.1f}%"
     if "cm3_pct" in operator_output:
         diff["cm3_guardrail"] = {
             "before": f"{operator_output['cm3_pct']}%",
-            "after": f">= {operator_output.get('cm3_floor_pct', '28.0')}%",
+            "after": f">= {operator_output.get('cm3_floor_pct', floor_label.rstrip('%'))}%",
         }
     return build_four_gate_proposal_payload(
         proposal_id=f"PROP-{definition.routine_id}-{now.strftime('%Y%m%d%H%M')}",
@@ -431,7 +521,7 @@ def _build_routine_proposal_payload(
         dry_run_diff=diff,
         gate_details={
             GateCode.INTAKE_COMPLIANCE: "试跑仅生成待确认草案，强制不绕过审批直写线上店铺",
-            GateCode.FINANCE_BOUNDARY: "已对照店铺 28% 真实净利底线与止损护栏完成核验",
+            GateCode.FINANCE_BOUNDARY: f"已对照店铺 {floor_label} 真实净利底线与止损护栏完成核验",
             GateCode.SANDBOX_DIFF: "已完成变更前后 Diff 预演，字段影响范围清晰可逆",
             GateCode.E2E_READBACK: "执行前强制核验回读哈希，支持上线后 48h/7d 复查与撤回",
         },
@@ -566,6 +656,26 @@ class RoutineOrchestrator:
             record = state[definition.routine_id]
             record.enabled = (not record.enabled) if enabled is None else bool(enabled)
             return self._to_state_view(key, definition, record, stale_map)
+
+    def apply_routine_enablement(
+        self,
+        tenant_id: str,
+        store_id: str,
+        enabled_routine_ids: tuple[str, ...] | list[str] | set[str],
+    ) -> tuple[RoutineStateView, ...]:
+        """按店铺原子应用 24 项例程启停编排（严格隔离，不影响其他品牌或站点）。"""
+        key = self._store_key(tenant_id, store_id)
+        enabled_set = {str(rid).strip().upper() for rid in enabled_routine_ids}
+        freshness_report = self._freshness.get_freshness_status(key[0], key[1])
+        stale_map = {item.source_id: item.is_stale for item in freshness_report.sources}
+        with self._lock:
+            state = self._ensure_store_state_locked(key)
+            for definition in ROUTINE_DEFINITIONS:
+                state[definition.routine_id].enabled = definition.routine_id in enabled_set
+            return tuple(
+                self._to_state_view(key, definition, state[definition.routine_id], stale_map)
+                for definition in ROUTINE_DEFINITIONS
+            )
 
     def dry_run_routine(
         self,

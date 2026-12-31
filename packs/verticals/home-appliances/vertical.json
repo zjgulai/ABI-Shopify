@@ -1,0 +1,235 @@
+{
+  "vertical_id": "home-appliances",
+  "display_name": "品质小家电",
+  "short_label": "家电",
+  "compliance_profile": {
+    "market_required_certs": {
+      "US": ["UL", "FCC"],
+      "EU": ["CE", "ROHS"],
+      "UK": ["UKCA", "CE"],
+      "CA": ["CSA", "ICES"]
+    },
+    "required_specs": ["hepa_grade", "cadr_m3h"],
+    "forbidden_claim_terms": [
+      "cure asthma",
+      "kill 100% coronavirus",
+      "eliminate all allergens permanently",
+      "hospital grade medical cure",
+      "zero filter replacement forever",
+      "治愈哮喘",
+      "100% 杀灭新冠病毒",
+      "永久免换滤芯",
+      "医疗级根治过敏",
+      "100% 根治鼻炎",
+      "第一品牌",
+      "绝对零分贝"
+    ],
+    "neutral_compatibility_prefixes": [
+      "compatible with",
+      "fits",
+      "works with"
+    ],
+    "compliance_gate_label": "小家电电气安全与市场资质（UL/FCC/CE/RoHS）校验"
+  },
+  "lifecycle_templates": [
+    {
+      "template_id": "TPL-HA-HEPA-60-90",
+      "cohort_code": "HEPA_FILTER_REPLACEMENT_60_90D",
+      "plain_title": "空气净化器购后 60–90 天 HEPA 滤芯换新提醒",
+      "window_min_days": 60,
+      "window_max_days": 90,
+      "primary_categories": ["AIR_PURIFIER", "HUMIDIFIER"],
+      "default_recall_value": 59.99,
+      "opt_out_label": "已停用设备退订",
+      "recommended_action": "定向推送原厂 HEPA-13 滤芯 2 件装换新提醒与拆封指引，严格过滤已停用设备退订客户"
+    },
+    {
+      "template_id": "TPL-HA-SEASONAL-CARE",
+      "cohort_code": "SEASONAL_AIR_QUALITY_VIP_CROSS_SELL",
+      "plain_title": "换季花粉与干燥季空气护理 VIP 推荐",
+      "window_min_days": 30,
+      "window_max_days": 150,
+      "primary_categories": ["AIR_PURIFIER", "AROMA_ACCESSORY"],
+      "default_recall_value": 89.0,
+      "opt_out_label": "已停用设备退订",
+      "recommended_action": "向已购空气净化器老客推荐便携加湿器与香薰棉片组合，提升换季复购客单价"
+    },
+    {
+      "template_id": "TPL-HA-SUB-SKIP",
+      "cohort_code": "FILTER_SUBSCRIBER_SKIP_RETENTION",
+      "plain_title": "滤芯定期购连续跳过 2 期流失挽留分群",
+      "window_min_days": 0,
+      "window_max_days": 180,
+      "primary_categories": ["AIR_PURIFIER", "FILTER_REFILL", "AROMA_ACCESSORY"],
+      "default_recall_value": 54.0,
+      "opt_out_label": "已停用设备退订",
+      "recommended_action": "提供延长周期至 90 天或切换单装滤芯保留方案，减少订阅取消率"
+    }
+  ],
+  "taxonomy_rules": [
+    {
+      "keyword": "air purifier",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Purifiers",
+      "google_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Purifiers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-1",
+      "google_product_category_id": "605",
+      "aliases": [
+        "hepa air purifier",
+        "quiet bedroom air purifier",
+        "home air cleaner",
+        "smart air purifier",
+        "true hepa purifier"
+      ]
+    },
+    {
+      "keyword": "hepa replacement filter",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Purifier Accessories",
+      "google_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Purifier Accessories > Air Purifier Filters",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-1-1",
+      "google_product_category_id": "2848",
+      "aliases": [
+        "hepa-13 filter",
+        "air purifier filter",
+        "hepa filter refill",
+        "replacement filter 2-pack",
+        "activated carbon filter"
+      ]
+    },
+    {
+      "keyword": "portable humidifier",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Humidifiers",
+      "google_category": "Home & Garden > Household Appliances > Climate Control Appliances > Humidifiers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-4",
+      "google_product_category_id": "609",
+      "aliases": [
+        "cool mist humidifier",
+        "ultrasonic humidifier",
+        "bedroom humidifier",
+        "evaporative humidifier",
+        "desktop humidifier"
+      ]
+    },
+    {
+      "keyword": "aroma diffuser pads",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Purifier Accessories",
+      "google_category": "Home & Garden > Decor > Home Fragrance Accessories",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-1-2",
+      "google_product_category_id": "5910",
+      "aliases": [
+        "aroma pad refill",
+        "essential oil pad",
+        "scent cotton pad",
+        "fragrance refill pad"
+      ]
+    },
+    {
+      "keyword": "air quality monitor",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Air Quality Monitors",
+      "google_category": "Hardware > Tools > Measuring Tools & Sensors > Air Quality Meters",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-9",
+      "google_product_category_id": "505832",
+      "aliases": [
+        "pm2.5 sensor",
+        "indoor air monitor",
+        "co2 air monitor",
+        "smart air detector"
+      ]
+    },
+    {
+      "keyword": "dehumidifier",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Dehumidifiers",
+      "google_category": "Home & Garden > Household Appliances > Climate Control Appliances > Dehumidifiers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-3",
+      "google_product_category_id": "608",
+      "aliases": [
+        "home dehumidifier",
+        "basement dehumidifier",
+        "quiet dehumidifier",
+        "compact dehumidifier"
+      ]
+    },
+    {
+      "keyword": "air circulator fan",
+      "shopify_category": "Home & Garden > Household Appliances > Climate Control Appliances > Fans",
+      "google_category": "Home & Garden > Household Appliances > Climate Control Appliances > Fans",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/hg-6-2-2",
+      "google_product_category_id": "607",
+      "aliases": [
+        "quiet standing fan",
+        "tabletop air circulator",
+        "dc inverter fan",
+        "bedroom circulator"
+      ]
+    },
+    {
+      "keyword": "appliance power adapter",
+      "shopify_category": "Electronics > Electronics Accessories > Power > Power Adapters & Chargers",
+      "google_category": "Electronics > Electronics Accessories > Power > Power Adapters & Chargers",
+      "shopify_taxonomy_id": "gid://shopify/TaxonomyCategory/el-4-5-1",
+      "google_product_category_id": "505295",
+      "aliases": [
+        "eu schuko power cord",
+        "us ul power adapter",
+        "replacement ac adapter",
+        "24v dc power supply"
+      ]
+    }
+  ],
+  "evidence_basis_cards": [
+    {
+      "card_id": "BASIS-UL-FCC-CE-ROHS",
+      "category": "PLATFORM_REGULATION",
+      "category_label": "平台与法规红线",
+      "title": "UL/FCC 与欧盟 CE/RoHS 电气合规及禁用词库",
+      "summary": "核验美国站 UL 电气安全与 FCC 电磁兼容证书、欧洲站 CE 与 RoHS 有害物质限值，并拦截治愈哮喘、100% 杀灭病毒等违规宣称。",
+      "rule_count_note": "72 条家电合规与禁用词规则（v2.6）",
+      "markets": ["US", "EU", "UK"],
+      "keywords": ["UL", "FCC", "CE", "RoHS", "电气安全", "禁用词", "哮喘", "病毒", "家电", "净化器"],
+      "version": "v2.6",
+      "target_operator_id": "op.compliance_ops.rule_gate"
+    },
+    {
+      "card_id": "BASIS-HEPA-UNWRAP-GUIDE",
+      "category": "STORE_EMPIRICAL",
+      "category_label": "店铺实证经验",
+      "title": "HEPA 滤芯开机前撕除塑料保护膜指引",
+      "summary": "在详情页首屏与开箱指导卡片突出“首次开机前拆下滤芯密封塑料袋”图示后，基于 1,420 笔真实订单验证误判风量不足退货率下降 3.4%。",
+      "rule_count_note": "1,420 笔订单验证，退货率降低 3.4%",
+      "markets": ["US", "EU"],
+      "keywords": ["HEPA", "滤芯", "塑料膜", "拆封", "风量", "退货率", "3.4%", "1420"],
+      "version": "v1.5",
+      "target_operator_id": "op.fulfillment_returns_ops.center"
+    },
+    {
+      "card_id": "BASIS-EU-VAT-IOSS-WEEE",
+      "category": "PLATFORM_REGULATION",
+      "category_label": "平台与法规红线",
+      "title": "欧盟含税标价、VAT/IOSS 与 WEEE 电器回收规则",
+      "summary": "欧盟站点结账前必须展示含税欧元价格与 VAT/IOSS 税务抬头，并标注 220–240V 欧标插头（CEE 7/7）与 WEEE 环保回收标识。",
+      "rule_count_note": "欧盟含税标价与 WEEE 核对",
+      "markets": ["EU"],
+      "keywords": ["EU", "VAT", "IOSS", "WEEE", "含税", "欧盟", "欧元", "CE", "ROHS", "220V", "插头"],
+      "version": "v2.3",
+      "target_operator_id": "op.launchpad_ops.wizard"
+    },
+    {
+      "card_id": "BASIS-NOISE-CADR-LAB",
+      "category": "OPERATIONAL_GUARDRAIL",
+      "category_label": "经营安全护栏",
+      "title": "CADR 洁净空气量与静音分贝第三方实测溯源",
+      "summary": "商品标题、首图与详情参数中的 CADR（m3/h）、HEPA 等级与睡眠档分贝值必须 100% 对齐实验室检测报告，禁止虚标或未经验证的绝对化数据。",
+      "rule_count_note": "核心物理参数 100% 溯源校验",
+      "markets": ["US", "EU"],
+      "keywords": ["CADR", "HEPA", "分贝", "dB", "静音", "实验室", "溯源", "参数"],
+      "version": "v1.7",
+      "target_operator_id": "op.compliance_ops.rule_gate"
+    }
+  ],
+  "default_sop_tags": [
+    "home-appliances",
+    "ul-fcc",
+    "ce-rohs-weee",
+    "hepa-60-90d",
+    "cadr-verified"
+  ]
+}

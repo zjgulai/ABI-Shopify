@@ -21,6 +21,7 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY packages ./packages
 COPY schemas ./schemas
+COPY packs ./packs
 COPY metrics_registry ./metrics_registry
 COPY kb ./kb
 COPY graphify-out/GRAPH_REPORT.md ./graphify-out/GRAPH_REPORT.md

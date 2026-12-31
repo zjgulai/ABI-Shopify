@@ -19,23 +19,23 @@ from schemas.contracts import (
     GateCode,
 )
 
-from .context import RequestTenantStoreContext
+from .context import RequestTenantStoreContext, _ensure_pack_registry_path
 from .db import canonical_state_hash, connect_pg, tenant_store_transaction
 from .seed_data import (
-    MOMCOZY_BRAND_ID,
-    MOMCOZY_DOMAIN,
-    MOMCOZY_STORE_ID,
-    MOMCOZY_STORES_BY_ID,
-    MOMCOZY_TENANT_ID,
+    build_all_brand_proposals,
+    build_all_brand_stores,
+    build_brand_proposals,
+    build_brand_stores,
     build_cockpit_overview,
-    build_momcozy_benchmark_denominator,
-    build_momcozy_proposals,
-    build_momcozy_stores,
     build_store_denominator,
     enrich_proposal_plain_fields,
-    get_momcozy_store_meta,
+    get_store_meta,
     store_badge_for_status,
 )
+
+_ensure_pack_registry_path()
+
+from packages.operators.pack_registry import get_default_pack_registry  # noqa: E402
 
 DELAY_REVERIFY_HOURS = 48
 CM3_FLOOR_PCT = 28.0
@@ -165,6 +165,17 @@ class ControlPlaneRepository(Protocol):
         reason: str = "",
     ) -> dict[str, Any]: ...
 
+    def set_store_allowed_l3_actions(
+        self,
+        ctx: RequestTenantStoreContext,
+        actions: tuple[str, ...] | list[str] | frozenset[str],
+    ) -> tuple[str, ...]: ...
+
+    def get_store_allowed_l3_actions(
+        self,
+        ctx: RequestTenantStoreContext,
+    ) -> frozenset[str]: ...
+
     def l3_auto_execute(
         self,
         ctx: RequestTenantStoreContext,
@@ -243,6 +254,13 @@ def _validate_approve_preconditions(proposal: dict[str, Any]) -> ChangeProposal:
         raise ContractRejectedError(str(exc)) from exc
 
 
+def _resolve_store_cm3_floor_pct(ctx: RequestTenantStoreContext) -> float:
+    resolved = get_default_pack_registry().resolve_by_tenant_store(ctx.tenant_id, ctx.store_id)
+    if resolved is not None:
+        return float(resolved[0].cm3_floor_pct)
+    return CM3_FLOOR_PCT
+
+
 def _validate_l3_auto_execute_payload(
     ctx: RequestTenantStoreContext,
     *,
@@ -258,6 +276,7 @@ def _validate_l3_auto_execute_payload(
     after_snapshot: dict[str, Any] | None,
     cm3_impact: dict[str, Any] | None,
     actor_id: str,
+    allowed_l3_actions: frozenset[str] | None = None,
 ) -> tuple[str, str, str, dict[str, Any]]:
     """Fail-closed L3 guardrail validation before any ledger write."""
     key = idempotency_key.strip() if isinstance(idempotency_key, str) else ""
@@ -265,11 +284,17 @@ def _validate_l3_auto_execute_payload(
         raise ContractRejectedError("idempotency_key must not be blank")
     actor = actor_id.strip() if isinstance(actor_id, str) and actor_id.strip() else "routine_l3_guard"
     normalized_action = action_type.strip().upper() if isinstance(action_type, str) else ""
-    if normalized_action in FORBIDDEN_HIGH_RISK_L3_ACTIONS or normalized_action not in ALLOWED_L3_ACTIONS:
+    effective_allowed = (
+        ALLOWED_L3_ACTIONS
+        if allowed_l3_actions is None
+        else (frozenset(allowed_l3_actions) & ALLOWED_L3_ACTIONS)
+    )
+    if normalized_action in FORBIDDEN_HIGH_RISK_L3_ACTIONS or normalized_action not in effective_allowed:
         raise ContractRejectedError(
-            f"L3 action '{normalized_action}' is prohibited; allowed actions: {sorted(ALLOWED_L3_ACTIONS)}"
+            f"L3 action '{normalized_action}' is prohibited; allowed actions: {sorted(effective_allowed)}"
         )
 
+    cm3_floor_pct = _resolve_store_cm3_floor_pct(ctx)
     cm3_obj = copy.deepcopy(cm3_impact) if cm3_impact is not None else {}
     if not isinstance(cm3_obj, dict):
         raise ContractRejectedError("cm3_impact must be a JSON object")
@@ -278,9 +303,9 @@ def _validate_l3_auto_execute_payload(
             after_cm3_pct = float(cm3_obj["after_cm3_pct"])
         except (TypeError, ValueError) as exc:
             raise ContractRejectedError("cm3_impact.after_cm3_pct must be numeric") from exc
-        if after_cm3_pct < CM3_FLOOR_PCT:
+        if after_cm3_pct < cm3_floor_pct:
             raise ContractRejectedError(
-                f"CM3 floor violated: after_cm3_pct={after_cm3_pct:.2f}% < {CM3_FLOOR_PCT:.1f}%"
+                f"CM3 floor violated (CM3_FLOOR_BREACH): after_cm3_pct={after_cm3_pct:.2f}% < {cm3_floor_pct:.1f}%"
             )
     elif "cm3_after" in cm3_obj and cm3_obj["cm3_after"] is not None:
         try:
@@ -288,9 +313,9 @@ def _validate_l3_auto_execute_payload(
         except (TypeError, ValueError) as exc:
             raise ContractRejectedError("cm3_impact.cm3_after must be numeric") from exc
         pct_val = raw_cm3_after * 100.0 if 0.0 <= raw_cm3_after <= 1.0 else raw_cm3_after
-        if pct_val < CM3_FLOOR_PCT:
+        if pct_val < cm3_floor_pct:
             raise ContractRejectedError(
-                f"CM3 floor violated: cm3_after={pct_val:.2f}% < {CM3_FLOOR_PCT:.1f}%"
+                f"CM3 floor violated (CM3_FLOOR_BREACH): cm3_after={pct_val:.2f}% < {cm3_floor_pct:.1f}%"
             )
 
     if gate_results is None:
@@ -543,12 +568,13 @@ def _format_store_record(row: dict[str, Any]) -> dict[str, Any]:
     store_id = str(row["store_id"])
     tenant_id = str(row["tenant_id"])
     store_status = str(row["store_status"])
-    meta = get_momcozy_store_meta(tenant_id, store_id) or {}
+    meta = get_store_meta(tenant_id, store_id) or {}
     currency_code = str(row.get("currency_code") or meta.get("currency_code") or "USD").strip().upper()
-    currency_symbol = str(meta.get("currency_symbol") or {"USD": "$", "EUR": "€", "GBP": "£", "CAD": "CA$"}.get(currency_code, currency_code))
+    currency_symbol = str(
+        meta.get("currency_symbol")
+        or {"USD": "$", "EUR": "€", "GBP": "£", "CAD": "CA$"}.get(currency_code, currency_code)
+    )
     display_name = str(meta.get("display_name") or row.get("display_name") or store_id)
-    if store_id == MOMCOZY_STORE_ID and tenant_id == MOMCOZY_TENANT_ID:
-        display_name = meta.get("display_name", "Momcozy 美国站")
     return {
         "store_id": store_id,
         "slug": str(meta.get("slug") or store_id),
@@ -645,7 +671,7 @@ def _pgcode(exc: Exception) -> str | None:
 class InMemoryControlPlaneRepository:
     """Deterministic offline preview repository mirroring PG16 RLS & WAL invariants."""
 
-    def __init__(self, *, seed_momcozy: bool = True) -> None:
+    def __init__(self, *, seed_momcozy: bool = True, seed_all_brands: bool | None = None) -> None:
         self._lock = threading.RLock()
         self._proposals: dict[tuple[str, str, str], dict[str, Any]] = {}
         self._ledger: list[dict[str, Any]] = []
@@ -657,16 +683,22 @@ class InMemoryControlPlaneRepository:
         self._stores: dict[tuple[str, str], dict[str, Any]] = {}
         self._field_exceptions: list[dict[str, Any]] = []
         self._denominator_history: list[dict[str, Any]] = []
+        self._allowed_l3_by_store: dict[tuple[str, str], frozenset[str]] = {}
 
-        if seed_momcozy:
-            self._seed_momcozy_benchmark()
+        should_seed = seed_momcozy if seed_all_brands is None else seed_all_brands
+        if should_seed:
+            self._seed_all_brands()
 
     def _seed_momcozy_benchmark(self) -> None:
+        """Backward-compatible alias delegating to multi-brand PackRegistry seeding."""
+        self._seed_all_brands()
+
+    def _seed_all_brands(self) -> None:
         now = _utc_now()
         now_iso = now.isoformat()
         expires = now + timedelta(hours=24)
 
-        for store in build_momcozy_stores():
+        for store in build_all_brand_stores():
             store_row = {
                 "store_id": store["store_id"],
                 "tenant_id": store["tenant_id"],
@@ -691,7 +723,7 @@ class InMemoryControlPlaneRepository:
                 }
             )
 
-        for proposal in build_momcozy_proposals():
+        for proposal in build_all_brand_proposals():
             key = (proposal["tenant_id"], proposal["store_id"], proposal["proposal_id"])
             self._proposals[key] = copy.deepcopy(proposal)
             self._waitpoints.append(
@@ -711,26 +743,47 @@ class InMemoryControlPlaneRepository:
                 }
             )
 
-        self._field_exceptions.append(
-            {
-                "exception_id": str(uuid.uuid4()),
-                "rule_ref": "#R-042",
-                "tenant_id": MOMCOZY_TENANT_ID,
-                "store_id": MOMCOZY_STORE_ID,
-                "entity_selector_json": {"sku": "FLANGE-KIT-GIFT"},
-                "rule_code": "PRICE_NON_POSITIVE",
-                "target_field": "price",
-                "reason_code": "GIFT_WITH_PURCHASE",
-                "approved_by": "ops_lead",
-                "created_at": now_iso,
-                "expires_at": (now + timedelta(days=180)).isoformat(),
-                "revoked_at": None,
-            }
+        for brand_pack in get_default_pack_registry().list_brand_packs():
+            for exc in brand_pack.default_exceptions:
+                self._field_exceptions.append(
+                    {
+                        "exception_id": str(uuid.uuid4()),
+                        "rule_ref": exc.rule_ref,
+                        "tenant_id": brand_pack.tenant_id,
+                        "store_id": exc.store_id,
+                        "entity_selector_json": copy.deepcopy(exc.entity_selector),
+                        "rule_code": exc.rule_code,
+                        "target_field": exc.target_field,
+                        "reason_code": exc.reason_code,
+                        "approved_by": exc.approved_by,
+                        "created_at": now_iso,
+                        "expires_at": (now + timedelta(days=180)).isoformat(),
+                        "revoked_at": None,
+                    }
+                )
+
+    def set_store_allowed_l3_actions(
+        self,
+        ctx: RequestTenantStoreContext,
+        actions: tuple[str, ...] | list[str] | frozenset[str],
+    ) -> tuple[str, ...]:
+        cleaned = frozenset(
+            str(a).strip().upper()
+            for a in actions
+            if str(a).strip().upper() in ALLOWED_L3_ACTIONS
         )
+        with self._lock:
+            self._allowed_l3_by_store[(ctx.tenant_id, ctx.store_id)] = cleaned
+        return tuple(sorted(cleaned))
+
+    def get_store_allowed_l3_actions(self, ctx: RequestTenantStoreContext) -> frozenset[str]:
+        with self._lock:
+            return self._allowed_l3_by_store.get((ctx.tenant_id, ctx.store_id), ALLOWED_L3_ACTIONS)
 
     def list_stores(self, ctx: RequestTenantStoreContext) -> list[dict[str, Any]]:
         with self._lock:
-            order = list(MOMCOZY_STORES_BY_ID.keys())
+            brand_pack = get_default_pack_registry().get_brand_by_tenant(ctx.tenant_id)
+            order = [s.store_id for s in brand_pack.stores] if brand_pack is not None else []
             items = [
                 _format_store_record(row)
                 for (t_id, _s_id), row in self._stores.items()
@@ -1365,6 +1418,7 @@ class InMemoryControlPlaneRepository:
             after_snapshot=after_snapshot,
             cm3_impact=cm3_impact,
             actor_id=actor_id,
+            allowed_l3_actions=self.get_store_allowed_l3_actions(ctx),
         )
 
         with self._lock:
@@ -1636,6 +1690,25 @@ class PostgresControlPlaneRepository:
         self._connection_factory = connection_factory or (lambda: connect_pg(self._database_url))
         self._plain_meta_lock = threading.RLock()
         self._plain_meta: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self._allowed_l3_by_store: dict[tuple[str, str], frozenset[str]] = {}
+
+    def set_store_allowed_l3_actions(
+        self,
+        ctx: RequestTenantStoreContext,
+        actions: tuple[str, ...] | list[str] | frozenset[str],
+    ) -> tuple[str, ...]:
+        cleaned = frozenset(
+            str(a).strip().upper()
+            for a in actions
+            if str(a).strip().upper() in ALLOWED_L3_ACTIONS
+        )
+        with self._plain_meta_lock:
+            self._allowed_l3_by_store[(ctx.tenant_id, ctx.store_id)] = cleaned
+        return tuple(sorted(cleaned))
+
+    def get_store_allowed_l3_actions(self, ctx: RequestTenantStoreContext) -> frozenset[str]:
+        with self._plain_meta_lock:
+            return self._allowed_l3_by_store.get((ctx.tenant_id, ctx.store_id), ALLOWED_L3_ACTIONS)
 
     def _enrich_pg_proposal(self, row_dict: dict[str, Any]) -> dict[str, Any]:
         key = (
@@ -1654,89 +1727,38 @@ class PostgresControlPlaneRepository:
     def _open_conn(self) -> Any:
         return self._connection_factory()
 
-    def seed_all_stores(self) -> None:
-        """Idempotently seed all 4 Momcozy stores, each in its own RLS transaction."""
-        conn = self._open_conn()
-        try:
-            stores = build_momcozy_stores()
-            for idx, store in enumerate(stores):
-                store_ctx = RequestTenantStoreContext(
-                    tenant_id=store["tenant_id"],
-                    store_id=store["store_id"],
-                    brand_id=store["brand_id"],
-                    myshopify_domain=store["myshopify_domain"],
-                )
-                with tenant_store_transaction(conn, store_ctx) as cur:
-                    if idx == 0:
-                        cur.execute(
-                            """
-                            INSERT INTO tenants (tenant_id, tenant_slug, display_name, status)
-                            VALUES (%s, %s, %s, 'ACTIVE')
-                            ON CONFLICT (tenant_id) DO NOTHING
-                            """,
-                            (MOMCOZY_TENANT_ID, "momcozy", "Momcozy Global"),
-                        )
-                        cur.execute(
-                            """
-                            INSERT INTO brands (brand_id, tenant_id, brand_code, display_name, is_flagship, status)
-                            VALUES (%s, %s, %s, %s, TRUE, 'ACTIVE')
-                            ON CONFLICT (brand_id) DO NOTHING
-                            """,
-                            (MOMCOZY_BRAND_ID, MOMCOZY_TENANT_ID, "momcozy", "Momcozy"),
-                        )
-                    cur.execute(
-                        """
-                        INSERT INTO stores (
-                            store_id, tenant_id, brand_id, myshopify_domain, display_name,
-                            encrypted_credentials_blob, dek_key_id, store_status,
-                            timezone, currency_code, is_benchmark_store
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (store_id) DO NOTHING
-                        """,
-                        (
-                            store["store_id"],
-                            store["tenant_id"],
-                            store["brand_id"],
-                            store["myshopify_domain"],
-                            store["display_name"],
-                            store["credentials_blob"],
-                            store["dek_key_id"],
-                            store["store_status"],
-                            store["timezone"],
-                            store["currency_code"],
-                            store["is_benchmark_store"],
-                        ),
-                    )
-        finally:
-            conn.close()
-
-    def seed_multistore_family(self) -> None:
-        """Seed all 4 Momcozy stores (isolated RLS txns) plus US benchmark proposals/ledger."""
-        self.seed_benchmark_store(include_regional_stores=True)
-
-    def seed_benchmark_store(self, *, include_regional_stores: bool = False) -> None:
-        """Idempotently seed Momcozy US benchmark (and optionally EU/UK/CA stores under RLS)."""
-        us_store = build_momcozy_stores()[0]
-        ctx = RequestTenantStoreContext(
-            tenant_id=MOMCOZY_TENANT_ID,
-            store_id=MOMCOZY_STORE_ID,
-            brand_id=MOMCOZY_BRAND_ID,
-            myshopify_domain=MOMCOZY_DOMAIN,
+    def _seed_brand_stores_on_conn(
+        self,
+        conn: Any,
+        brand_pack: Any,
+        *,
+        include_regional_stores: bool,
+    ) -> list[dict[str, Any]]:
+        """Seed tenant, brand, and stores for one BrandPack in isolated per-store RLS txns."""
+        all_stores = build_brand_stores(brand_pack)
+        stores_to_seed = (
+            all_stores
+            if include_regional_stores
+            else [s for s in all_stores if s["store_id"] == brand_pack.default_store_id] or all_stores[:1]
         )
-        if include_regional_stores:
-            self.seed_all_stores()
-        else:
-            conn_seed = self._open_conn()
-            try:
-                with tenant_store_transaction(conn_seed, ctx) as cur:
+        tenant_slug = brand_pack.tenant_id.removeprefix("tnt_").lower()
+        brand_code = brand_pack.brand_id.replace("-", "_").lower()
+        for idx, store in enumerate(stores_to_seed):
+            store_ctx = RequestTenantStoreContext(
+                tenant_id=store["tenant_id"],
+                store_id=store["store_id"],
+                brand_id=store["brand_id"],
+                myshopify_domain=store["myshopify_domain"],
+            )
+            with tenant_store_transaction(conn, store_ctx) as cur:
+                if idx == 0:
                     cur.execute(
                         """
                         INSERT INTO tenants (tenant_id, tenant_slug, display_name, status)
                         VALUES (%s, %s, %s, 'ACTIVE')
                         ON CONFLICT (tenant_id) DO NOTHING
                         """,
-                        (MOMCOZY_TENANT_ID, "momcozy", "Momcozy Global"),
+                        (brand_pack.tenant_id, tenant_slug, f"{brand_pack.brand_name} Global"),
                     )
                     cur.execute(
                         """
@@ -1744,132 +1766,217 @@ class PostgresControlPlaneRepository:
                         VALUES (%s, %s, %s, %s, TRUE, 'ACTIVE')
                         ON CONFLICT (brand_id) DO NOTHING
                         """,
-                        (MOMCOZY_BRAND_ID, MOMCOZY_TENANT_ID, "momcozy", "Momcozy"),
+                        (store["brand_id"], brand_pack.tenant_id, brand_code, brand_pack.brand_name),
                     )
-                    cur.execute(
-                        """
-                        INSERT INTO stores (
-                            store_id, tenant_id, brand_id, myshopify_domain, display_name,
-                            encrypted_credentials_blob, dek_key_id, store_status,
-                            timezone, currency_code, is_benchmark_store
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (store_id) DO NOTHING
-                        """,
-                        (
-                            us_store["store_id"],
-                            us_store["tenant_id"],
-                            us_store["brand_id"],
-                            us_store["myshopify_domain"],
-                            us_store["display_name"],
-                            us_store["credentials_blob"],
-                            us_store["dek_key_id"],
-                            us_store["store_status"],
-                            us_store["timezone"],
-                            us_store["currency_code"],
-                            us_store["is_benchmark_store"],
-                        ),
-                    )
-            finally:
-                conn_seed.close()
-        conn = self._open_conn()
-        try:
-            with tenant_store_transaction(conn, ctx) as cur:
-                for p in build_momcozy_proposals():
-                    cur.execute(
-                        """
-                        INSERT INTO proposals (
-                            tenant_id, store_id, proposal_id, entity_gid, title,
-                            autonomy_level, status, dry_run_diff_json, gate_results_json,
-                            evidences_json, exception_rule_ref, cm3_impact_json,
-                            affected_sku_count, waitpoint_timeout_label,
-                            before_snapshot_json, after_snapshot_json
-                        )
-                        VALUES (
-                            %s, %s, %s, %s, %s,
-                            %s, %s, %s::jsonb, %s::jsonb,
-                            %s::jsonb, %s, %s::jsonb,
-                            %s, %s,
-                            %s::jsonb, %s::jsonb
-                        )
-                        ON CONFLICT (tenant_id, store_id, proposal_id) DO NOTHING
-                        """,
-                        (
-                            p["tenant_id"],
-                            p["store_id"],
-                            p["proposal_id"],
-                            p["entity_gid"],
-                            p["title"],
-                            p["autonomy_level"],
-                            p["status"],
-                            json.dumps(p["dry_run_diff_json"], ensure_ascii=False),
-                            json.dumps(p["gate_results_json"], ensure_ascii=False),
-                            json.dumps(p["evidences_json"], ensure_ascii=False),
-                            p["exception_rule_ref"],
-                            json.dumps(p["cm3_impact_json"], ensure_ascii=False),
-                            p["affected_sku_count"],
-                            p["waitpoint_timeout_label"],
-                            json.dumps(p["before_snapshot_json"], ensure_ascii=False),
-                            json.dumps(p["after_snapshot_json"], ensure_ascii=False),
-                        ),
-                    )
-                    cur.execute(
-                        """
-                        INSERT INTO waitpoints (
-                            tenant_id, store_id, proposal_id, waitpoint_type, status, expires_at
-                        )
-                        SELECT %s, %s, %s, 'APPROVAL', 'WAITING', now() + interval '24 hours'
-                        WHERE NOT EXISTS (
-                            SELECT 1 FROM waitpoints
-                            WHERE tenant_id = %s AND store_id = %s
-                              AND proposal_id = %s AND waitpoint_type = 'APPROVAL'
-                        )
-                        """,
-                        (
-                            p["tenant_id"],
-                            p["store_id"],
-                            p["proposal_id"],
-                            p["tenant_id"],
-                            p["store_id"],
-                            p["proposal_id"],
-                        ),
-                    )
-                denom = build_momcozy_benchmark_denominator()
                 cur.execute(
                     """
-                    INSERT INTO audit_denominator_ledger (
-                        tenant_id, store_id, audit_scope,
-                        baseline_count, scope_excluded_count, true_remediated_count,
-                        newly_introduced_count, current_open_count
+                    INSERT INTO stores (
+                        store_id, tenant_id, brand_id, myshopify_domain, display_name,
+                        encrypted_credentials_blob, dek_key_id, store_status,
+                        timezone, currency_code, is_benchmark_store
                     )
-                    SELECT %s, %s, %s, %s, %s, %s, %s, %s
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (store_id) DO NOTHING
+                    """,
+                    (
+                        store["store_id"],
+                        store["tenant_id"],
+                        store["brand_id"],
+                        store["myshopify_domain"],
+                        store["display_name"],
+                        store["credentials_blob"],
+                        store["dek_key_id"],
+                        store["store_status"],
+                        store["timezone"],
+                        store["currency_code"],
+                        store["is_benchmark_store"],
+                    ),
+                )
+        return stores_to_seed
+
+    def _seed_store_artifacts_on_conn(
+        self,
+        conn: Any,
+        brand_pack: Any,
+        store: dict[str, Any],
+    ) -> None:
+        """Seed proposals, approval waitpoints, denominator audit, and exceptions for one store under RLS."""
+        store_ctx = RequestTenantStoreContext(
+            tenant_id=store["tenant_id"],
+            store_id=store["store_id"],
+            brand_id=store["brand_id"],
+            myshopify_domain=store["myshopify_domain"],
+        )
+        proposals = [
+            p
+            for p in build_brand_proposals(brand_pack)
+            if p["store_id"] == store["store_id"]
+        ]
+        denom = build_store_denominator(store["tenant_id"], store["store_id"])
+        store_exceptions = [
+            exc for exc in brand_pack.default_exceptions if exc.store_id == store["store_id"]
+        ]
+        with tenant_store_transaction(conn, store_ctx) as cur:
+            for p in proposals:
+                cur.execute(
+                    """
+                    INSERT INTO proposals (
+                        tenant_id, store_id, proposal_id, entity_gid, title,
+                        autonomy_level, status, dry_run_diff_json, gate_results_json,
+                        evidences_json, exception_rule_ref, cm3_impact_json,
+                        affected_sku_count, waitpoint_timeout_label,
+                        before_snapshot_json, after_snapshot_json
+                    )
+                    VALUES (
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s::jsonb, %s::jsonb,
+                        %s::jsonb, %s, %s::jsonb,
+                        %s, %s,
+                        %s::jsonb, %s::jsonb
+                    )
+                    ON CONFLICT (tenant_id, store_id, proposal_id) DO NOTHING
+                    """,
+                    (
+                        p["tenant_id"],
+                        p["store_id"],
+                        p["proposal_id"],
+                        p["entity_gid"],
+                        p["title"],
+                        p["autonomy_level"],
+                        p["status"],
+                        json.dumps(p["dry_run_diff_json"], ensure_ascii=False),
+                        json.dumps(p["gate_results_json"], ensure_ascii=False),
+                        json.dumps(p["evidences_json"], ensure_ascii=False),
+                        p["exception_rule_ref"],
+                        json.dumps(p["cm3_impact_json"], ensure_ascii=False),
+                        p["affected_sku_count"],
+                        p["waitpoint_timeout_label"],
+                        json.dumps(p["before_snapshot_json"], ensure_ascii=False),
+                        json.dumps(p["after_snapshot_json"], ensure_ascii=False),
+                    ),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO waitpoints (
+                        tenant_id, store_id, proposal_id, waitpoint_type, status, expires_at
+                    )
+                    SELECT %s, %s, %s, 'APPROVAL', 'WAITING', now() + interval '24 hours'
                     WHERE NOT EXISTS (
-                        SELECT 1 FROM audit_denominator_ledger
-                        WHERE tenant_id = %s AND store_id = %s AND audit_scope = %s
+                        SELECT 1 FROM waitpoints
+                        WHERE tenant_id = %s AND store_id = %s
+                          AND proposal_id = %s AND waitpoint_type = 'APPROVAL'
                     )
                     """,
                     (
-                        denom.tenant_id,
-                        denom.store_id,
-                        denom.audit_scope,
-                        denom.baseline_count,
-                        denom.scope_excluded_count,
-                        denom.true_remediated_count,
-                        denom.newly_introduced_count,
-                        denom.current_open_count,
-                        denom.tenant_id,
-                        denom.store_id,
-                        denom.audit_scope,
+                        p["tenant_id"],
+                        p["store_id"],
+                        p["proposal_id"],
+                        p["tenant_id"],
+                        p["store_id"],
+                        p["proposal_id"],
                     ),
                 )
+            cur.execute(
+                """
+                INSERT INTO audit_denominator_ledger (
+                    tenant_id, store_id, audit_scope,
+                    baseline_count, scope_excluded_count, true_remediated_count,
+                    newly_introduced_count, current_open_count
+                )
+                SELECT %s, %s, %s, %s, %s, %s, %s, %s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM audit_denominator_ledger
+                    WHERE tenant_id = %s AND store_id = %s AND audit_scope = %s
+                )
+                """,
+                (
+                    denom.tenant_id,
+                    denom.store_id,
+                    denom.audit_scope,
+                    denom.baseline_count,
+                    denom.scope_excluded_count,
+                    denom.true_remediated_count,
+                    denom.newly_introduced_count,
+                    denom.current_open_count,
+                    denom.tenant_id,
+                    denom.store_id,
+                    denom.audit_scope,
+                ),
+            )
+            for exc in store_exceptions:
+                cur.execute(
+                    """
+                    INSERT INTO policy_field_exceptions (
+                        tenant_id, store_id, entity_selector_json, rule_code,
+                        target_field, reason_code, approved_by, expires_at
+                    )
+                    SELECT %s, %s, %s::jsonb, %s, %s, %s, %s, now() + interval '180 days'
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM policy_field_exceptions
+                        WHERE tenant_id = %s AND store_id = %s
+                          AND rule_code = %s AND target_field = %s
+                          AND reason_code = %s
+                    )
+                    """,
+                    (
+                        brand_pack.tenant_id,
+                        store["store_id"],
+                        json.dumps(exc.entity_selector, ensure_ascii=False),
+                        exc.rule_code,
+                        exc.target_field,
+                        exc.reason_code,
+                        exc.approved_by,
+                        brand_pack.tenant_id,
+                        store["store_id"],
+                        exc.rule_code,
+                        exc.target_field,
+                        exc.reason_code,
+                    ),
+                )
+
+    def seed_all_stores(self) -> None:
+        """Idempotently seed all stores across every registered BrandPack in isolated RLS txns."""
+        conn = self._open_conn()
+        try:
+            for brand_pack in get_default_pack_registry().list_brand_packs():
+                self._seed_brand_stores_on_conn(conn, brand_pack, include_regional_stores=True)
+        finally:
+            conn.close()
+
+    def seed_multistore_family(self) -> None:
+        """Seed all registered brand stores and benchmark artifacts under isolated RLS txns."""
+        self.seed_benchmark_store(include_regional_stores=True)
+
+    def seed_benchmark(self, *, include_regional_stores: bool = True) -> None:
+        """Idempotently seed all registered BrandPacks (e.g., 4+2 stores) in independent RLS txns."""
+        self.seed_benchmark_store(include_regional_stores=include_regional_stores)
+
+    def seed_benchmark_store(self, *, include_regional_stores: bool = False) -> None:
+        """Idempotently seed benchmark stores across registered BrandPacks under dual-key RLS."""
+        conn = self._open_conn()
+        try:
+            for brand_pack in get_default_pack_registry().list_brand_packs():
+                include_regional = (
+                    include_regional_stores
+                    if brand_pack.vertical_id == "maternal-baby"
+                    else True
+                )
+                seeded_stores = self._seed_brand_stores_on_conn(
+                    conn,
+                    brand_pack,
+                    include_regional_stores=include_regional,
+                )
+                for store in seeded_stores:
+                    self._seed_store_artifacts_on_conn(conn, brand_pack, store)
         finally:
             conn.close()
 
     def list_stores(self, ctx: RequestTenantStoreContext) -> list[dict[str, Any]]:
         """Query stores visible for ctx.tenant_id, executing every read under dual-key RLS."""
+        brand_pack = get_default_pack_registry().get_brand_by_tenant(ctx.tenant_id)
         store_ids = (
-            list(MOMCOZY_STORES_BY_ID.keys())
-            if ctx.tenant_id == MOMCOZY_TENANT_ID
+            [s.store_id for s in brand_pack.stores]
+            if brand_pack is not None
             else [ctx.store_id]
         )
         results: list[dict[str, Any]] = []
@@ -2816,6 +2923,7 @@ class PostgresControlPlaneRepository:
             after_snapshot=after_snapshot,
             cm3_impact=cm3_impact,
             actor_id=actor_id,
+            allowed_l3_actions=self.get_store_allowed_l3_actions(ctx),
         )
         pid = proposal_doc["proposal_id"]
 

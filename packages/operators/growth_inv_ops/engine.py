@@ -9,8 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 DEFAULT_MARGIN_FLOOR_RATIO = 0.28
 DEFAULT_P0_MARGIN_CUTOFF = 0.23
@@ -268,11 +270,64 @@ def _classify_campaign(
     )
 
 
+def _resolve_brand_floor_ratio(
+    brand_pack: Any | None,
+    tenant_id: str | None,
+    store_id: str | None,
+) -> float | None:
+    if brand_pack is not None:
+        if isinstance(brand_pack, str):
+            try:
+                resolved = get_default_pack_registry().get_brand_pack(brand_pack)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+            return float(resolved.cm3_floor)
+        floor_attr = getattr(brand_pack, "cm3_floor", None)
+        if floor_attr is not None:
+            return float(floor_attr)
+        raise ContractViolationError("brand_pack must expose cm3_floor")
+    if tenant_id and store_id:
+        found = get_default_pack_registry().resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            return float(found[0].cm3_floor)
+    return None
+
+
 def evaluate_ad_campaigns(
     raw_request: EvaluateAdCampaignsRequest | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
 ) -> EvaluateAdCampaignsOutput:
     """按断货与真实净利底线对广告组执行确定性 P0/P1/P2/WATCH 分级。"""
-    req = validate_operator_input(EvaluateAdCampaignsRequest, raw_request)
+    if isinstance(raw_request, dict):
+        payload = dict(raw_request)
+        explicit_floor = "margin_floor_ratio" in payload
+        floor_ratio = _resolve_brand_floor_ratio(
+            brand_pack,
+            str(payload.get("tenant_id") or "") or None,
+            str(payload.get("store_id") or "") or None,
+        )
+        if floor_ratio is not None and (brand_pack is not None or not explicit_floor):
+            payload["margin_floor_ratio"] = floor_ratio
+            if "p0_margin_cutoff" not in payload or brand_pack is not None:
+                payload["p0_margin_cutoff"] = round(max(0.01, floor_ratio - 0.05), 4)
+            if "p2_margin_cutoff" not in payload or brand_pack is not None:
+                payload["p2_margin_cutoff"] = round(min(0.99, floor_ratio + 0.02), 4)
+        req = validate_operator_input(EvaluateAdCampaignsRequest, payload)
+    else:
+        req = validate_operator_input(EvaluateAdCampaignsRequest, raw_request)
+        if brand_pack is not None:
+            floor_ratio = _resolve_brand_floor_ratio(brand_pack, req.tenant_id, req.store_id)
+            if floor_ratio is not None:
+                req = validate_operator_input(
+                    EvaluateAdCampaignsRequest,
+                    {
+                        **req.model_dump(),
+                        "margin_floor_ratio": floor_ratio,
+                        "p0_margin_cutoff": round(max(0.01, floor_ratio - 0.05), 4),
+                        "p2_margin_cutoff": round(min(0.99, floor_ratio + 0.02), 4),
+                    },
+                )
     decisions = [_classify_campaign(item, req) for item in req.campaigns]
     tier_order = {"P0": 0, "P1": 1, "P2": 2, "WATCH": 3}
     decisions.sort(key=lambda d: (tier_order[d.tier], -d.spend_7d_usd, d.campaign_id))

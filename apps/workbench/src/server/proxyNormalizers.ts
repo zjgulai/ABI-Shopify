@@ -63,22 +63,29 @@ import type {
 } from "@/lib/types";
 import {
   LEDGER_VERSION,
-  SEED_AUTO_COMPLETED_ITEMS,
-  SEED_G1_G11_MATRIX,
-  SEED_METRICS_DICTIONARY,
   SNAPSHOT_TIMESTAMP,
+  buildAutoCompletedForPack,
+  buildG1G11MatrixForPack,
+  buildMetricsDictionaryForPack,
 } from "./seedData";
 import {
-  SEED_COMPLIANCE_RULES,
-  SEED_SOP_LIBRARY,
-  STORE_CATALOG,
-  STORE_EU_LOCALIZATION_ITEMS,
-  createSeedLaunchpadChecklist,
-  createSeedLaunchpadSafety,
+  createSeedComplianceRulesForPack,
+  createSeedLaunchpadChecklistForPack,
+  createSeedLaunchpadSafetyForPack,
+  createSeedSopLibraryForPack,
   formatMoney,
+  getEuLocalizationItemsForPack,
   toStoreContext,
 } from "./wave4SeedData";
-import { roundHalfUpNumber } from "./strategyMediaCalc";
+import {
+  findBrandByTenant,
+  resolvePackForContext,
+  toStoreSummary,
+} from "./packLoader";
+import {
+  getBrandStrategyFixture,
+  roundHalfUpNumber,
+} from "./strategyMediaCalc";
 
 type Obj = Record<string, unknown>;
 
@@ -116,7 +123,7 @@ function asBool(value: unknown, fallback = false): boolean {
 
 function toMarket(raw: unknown, fallback: Exclude<MarketCode, "ALL"> = "US"): Exclude<MarketCode, "ALL"> {
   const s = asStr(raw).trim().toUpperCase();
-  if (s === "US" || s === "EU" || s === "UK" || s === "CA" || s === "DE" || s === "FR" || s === "IT" || s === "ES") {
+  if (s === "US" || s === "EU" || s === "UK" || s === "CA" || s === "DE" || s === "FR" || s === "IT" || s === "ES" || s === "SE") {
     return s;
   }
   return fallback;
@@ -191,11 +198,19 @@ function toGateCode(raw: unknown): GateCode {
 
 export function normalizeStoresList(raw: unknown, ctx: StoreIsolationContext): StoresListResponse {
   const obj = asObj(raw);
+  const hasExplicitStores = Array.isArray(obj.stores);
   const rawStores = asArr(obj.stores);
   if (rawStores.length === 0) {
+    if (hasExplicitStores) {
+      return {
+        active_store_id: asStr(obj.active_store_id ?? obj.current_store_id, ctx.store_id),
+        stores: [],
+      };
+    }
+    const brand = findBrandByTenant(ctx.tenant_id);
     return {
       active_store_id: asStr(obj.active_store_id ?? obj.current_store_id, ctx.store_id),
-      stores: STORE_CATALOG,
+      stores: brand ? brand.stores.map((st) => toStoreSummary(brand, st)) : [],
     };
   }
   const stores: StoreSummary[] = rawStores.map((item) => {
@@ -260,8 +275,9 @@ export function normalizeCockpitOverview(
 ): CockpitOverviewPayload {
   const obj = asObj(raw);
   const ctx = toStoreContextFromRaw(obj.context, fallbackCtx);
-  const symbol = ctx.currency_symbol ?? "$";
-  const isEu = ctx.store_id === "str_momcozy_eu";
+  const { store, cm3FloorPct } = resolvePackForContext(ctx);
+  const symbol = ctx.currency_symbol ?? store.currency_symbol ?? "$";
+  const isEu = store.market_code.toUpperCase() === "EU";
 
   const rawRows = asArr(obj.scqa_rows).length > 0 ? asArr(obj.scqa_rows) : asArr(obj.scqa_overview);
   const rows: ScqaRow[] = rawRows.map((entry, idx) => {
@@ -335,7 +351,7 @@ export function normalizeCockpitOverview(
       schema_readiness: asStr(c.schema_readiness, asNum(c.schema_score, 0) >= 80 ? "完整" : "良好"),
       webmcp_status: asStr(c.webmcp_status, asBool(c.webmcp_ready, false) ? "就绪" : "未接入"),
       avg_mention_position: asNum(c.avg_mention_position, idx + 1),
-      delta_vs_momcozy_pp: asNum(c.delta_vs_momcozy_pp, 0),
+      delta_vs_self_pp: asNum(c.delta_vs_self_pp ?? c.delta_vs_momcozy_pp, 0),
     };
   });
 
@@ -378,7 +394,7 @@ export function normalizeCockpitOverview(
             status: statusRaw === "ALERT" ? "ALERT" : statusRaw === "WATCH" ? "WATCH" : "OK",
           };
         })
-      : SEED_METRICS_DICTIONARY;
+      : buildMetricsDictionaryForPack(ctx);
 
   const rawMatrix = asArr(tabsObj.g1_g11_matrix).length > 0
     ? asArr(tabsObj.g1_g11_matrix)
@@ -386,7 +402,7 @@ export function normalizeCockpitOverview(
   const matrix: GovernanceMatrixItem[] =
     rawMatrix.length > 0
       ? (rawMatrix as GovernanceMatrixItem[])
-      : SEED_G1_G11_MATRIX;
+      : buildG1G11MatrixForPack(ctx);
 
   const priorityIssues =
     asArr(obj.priority_issues).length > 0
@@ -421,7 +437,7 @@ export function normalizeCockpitOverview(
           cm1_pct: asNum(marObj.cm1_pct, 0),
           cm2_pct: asNum(marObj.cm2_pct, 0),
           cm3_pct: asNum(marObj.cm3_pct, 0),
-          cm3_guardrail_pct: asNum(marObj.cm3_floor_pct, 28),
+          cm3_guardrail_pct: asNum(marObj.cm3_floor_pct, cm3FloorPct),
           tech_cro_score: asNum(audObj.tech_cro_score, 0),
           seo_aeo_geo_score: asNum(audObj.seo_aeo_geo_score, 0),
           webmcp_ready: asBool(audObj.webmcp_ready, false),
@@ -441,7 +457,7 @@ export function normalizeCockpitOverview(
           cm1_pct: asNum(kObj.cm1_pct, 0),
           cm2_pct: asNum(kObj.cm2_pct, 0),
           cm3_pct: asNum(kObj.cm3_pct, 0),
-          cm3_guardrail_pct: asNum(kObj.cm3_guardrail_pct, 28),
+          cm3_guardrail_pct: asNum(kObj.cm3_guardrail_pct, cm3FloorPct),
           tech_cro_score: asNum(kObj.tech_cro_score, 0),
           seo_aeo_geo_score: asNum(kObj.seo_aeo_geo_score, 0),
           webmcp_ready: asBool(kObj.webmcp_ready, false),
@@ -465,7 +481,7 @@ export function normalizeCockpitOverview(
     localization_items: isEu
       ? (asArr(obj.localization_items).length > 0
           ? (obj.localization_items as CockpitOverviewPayload["localization_items"])
-          : STORE_EU_LOCALIZATION_ITEMS)
+          : getEuLocalizationItemsForPack(ctx))
       : undefined,
     eu_compliance_rate_pct: isEu ? asNum(obj.eu_compliance_rate_pct, 94.8) : undefined,
     eu_missing_count: isEu ? asNum(obj.eu_missing_count, 14) : undefined,
@@ -582,13 +598,22 @@ export function normalizeProposalRecord(
     Object.keys(asObj(p.after_snapshot)).length > 0 ? p.after_snapshot : p.after_snapshot_json,
   ) as ProposalRecord["after_snapshot"];
 
+  const { store, cm3FloorPct } = resolvePackForContext(fallbackCtx);
+  const defaultMkt = toMarket(store.market_code, "US");
+  const rawBefore = asNum(cm3Obj.before_cm3_pct ?? cm3Obj.cm3_before, cm3FloorPct);
+  const rawAfter = asNum(cm3Obj.after_cm3_pct ?? cm3Obj.cm3_after, cm3FloorPct);
+  const rawFloor = asNum(cm3Obj.guardrail_floor_pct ?? cm3Obj.floor, cm3FloorPct);
+  const beforePct = rawBefore > 0 && rawBefore <= 1 ? roundHalfUpNumber(rawBefore * 100, 1) : rawBefore;
+  const afterPct = rawAfter > 0 && rawAfter <= 1 ? roundHalfUpNumber(rawAfter * 100, 1) : rawAfter;
+  const floorPct = rawFloor > 0 && rawFloor <= 1 ? roundHalfUpNumber(rawFloor * 100, 1) : rawFloor;
+
   return {
     proposal_id: asStr(p.proposal_id, "PROP-UNKNOWN"),
     tenant_id: asStr(p.tenant_id, fallbackCtx.tenant_id),
     store_id: asStr(p.store_id, fallbackCtx.store_id),
     entity_gid: asStr(p.entity_gid, "gid://shopify/Product/0"),
     sku_code: asStr(p.sku_code, asStr(p.proposal_id, "SKU")),
-    market: toMarket(p.market, fallbackCtx.store_id === "str_momcozy_eu" ? "EU" : "US"),
+    market: toMarket(p.market, defaultMkt),
     title: titleText,
     plain_title: plainTitle,
     summary: asStr(p.summary, plainTitle),
@@ -613,10 +638,10 @@ export function normalizeProposalRecord(
     gate_results: gateResults,
     evidences,
     cm3_impact: {
-      before_cm3_pct: asNum(cm3Obj.before_cm3_pct ?? cm3Obj.cm3_before, 28.4),
-      after_cm3_pct: asNum(cm3Obj.after_cm3_pct ?? cm3Obj.cm3_after, 28.6),
-      guardrail_floor_pct: asNum(cm3Obj.guardrail_floor_pct ?? cm3Obj.floor, 28.0),
-      delta_pp: asNum(cm3Obj.delta_pp, 0.2),
+      before_cm3_pct: beforePct,
+      after_cm3_pct: afterPct,
+      guardrail_floor_pct: floorPct,
+      delta_pp: asNum(cm3Obj.delta_pp, roundHalfUpNumber(afterPct - beforePct, 1)),
       estimated_revenue_impact_usd: asNum(
         cm3Obj.estimated_revenue_impact_usd ?? cm3Obj.delta_usd,
         0,
@@ -651,7 +676,7 @@ export function normalizeProposalsList(
     auto_completed_items:
       asArr(obj.auto_completed_items).length > 0
         ? (obj.auto_completed_items as ProposalsListResponse["auto_completed_items"])
-        : SEED_AUTO_COMPLETED_ITEMS,
+        : buildAutoCompletedForPack(ctx),
     pending_count: asNum(obj.pending_count, waiting.length),
     pending_l2_count: asNum(
       obj.pending_l2_count,
@@ -756,7 +781,7 @@ export function normalizeCatalogOverview(
           return {
             sku: asStr(s.sku, "SKU"),
             title: asStr(s.product_name ?? s.title, asStr(s.sku)),
-            market: toMarket(asArr(s.market_tags)[0], ctx.store_id === "str_momcozy_eu" ? "EU" : "US"),
+            market: toMarket(asArr(s.market_tags)[0], toMarket(resolvePackForContext(ctx).store.market_code, "US")),
             product_type: asStr(s.product_type, "商品"),
             price_display: asStr(s.price_label ?? s.price_display, `${ctx.currency_symbol ?? "$"}0.00`),
             health_status: toCatalogStatus(s.catalog_status ?? s.health_status),
@@ -850,7 +875,7 @@ export function normalizeGrowthOverview(
             ad_group_id: asStr(d.campaign_id, `ADG-${idx}`),
             name: asStr(d.campaign_name ?? d.name, `广告组 ${idx + 1}`),
             channel: asStr(d.channel, "广告渠道"),
-            market: toMarket(d.market, ctx.store_id === "str_momcozy_eu" ? "EU" : "US"),
+            market: toMarket(d.market, toMarket(resolvePackForContext(ctx).store.market_code, "US")),
             spend_7d_usd: spend,
             spend_7d_display: asStr(d.spend_7d_label, formatMoney(spend, symbol)),
             real_roas: asNum(d.platform_roas ?? d.real_roas, 0),
@@ -888,7 +913,7 @@ export function normalizeGrowthOverview(
           const c = asObj(entry);
           return {
             cluster_id: asStr(c.cluster_id, `VOC-${idx}`),
-            sku: asStr(c.sku, "SKU-MC-S12P"),
+            sku: asStr(c.sku, "SKU-HERO"),
             title: asStr(c.title ?? c.topic_label, `差评主题 ${idx + 1}`),
             mention_count: asNum(c.mention_count ?? c.count, 0),
             window_label: asStr(c.window_label, `近 14 天 · ${asNum(c.mention_count ?? c.count, 0)} 条反馈`),
@@ -935,11 +960,14 @@ export function normalizeFinanceReconciliation(
     return obj as unknown as FinanceReconciliationPayload;
   }
   const ctx = toStoreContextFromRaw(obj.context, fallbackCtx);
+  const { cm3FloorPct } = resolvePackForContext(ctx);
   const symbol = asStr(obj.currency_symbol, ctx.currency_symbol ?? "$");
   const wf = asObj(obj.waterfall);
   const pr = asObj(obj.payment_reconciliation);
   const ps = asObj(obj.promo_stacking);
   const periodLabel = period === "today" ? "今日" : period === "7d" ? "近 7 天" : "本月";
+  const floorPctVal = asNum(wf.cm3_floor_pct ?? obj.cm3_floor_pct, cm3FloorPct);
+  const floorText = floorPctVal.toFixed(1);
 
   const wfRows: ProfitWaterfallRow[] = asArr(wf.rows).map((entry, idx) => {
     const r = asObj(entry);
@@ -973,7 +1001,7 @@ export function normalizeFinanceReconciliation(
     orders.forEach((o) => {
       const oo = asObj(o);
       discrepancies.push({
-        order_id: asStr(oo.order_id, "#MC-0000"),
+        order_id: asStr(oo.order_id, "#ORD-0000"),
         channel_name: name,
         refund_amount_display: `${asStr(oo.amount, "0")}`,
         reason: asStr(oo.reason, "在途退款时间差"),
@@ -993,7 +1021,7 @@ export function normalizeFinanceReconciliation(
     };
   });
 
-  const aboveFloor = asBool(wf.is_above_floor, asNum(wf.cm3_pct, 28) >= 28);
+  const aboveFloor = asBool(wf.is_above_floor, asNum(wf.cm3_pct, floorPctVal) >= floorPctVal);
   const blocked = asArr(ps.blocked_combinations);
   const promoChecks: PromoStackingCheckItem[] = blocked.slice(0, 2).map((b, idx) => {
     const bo = asObj(b);
@@ -1015,7 +1043,7 @@ export function normalizeFinanceReconciliation(
     synced_at_label: "09:30 自动核对",
     currency_symbol: symbol,
     above_floor: aboveFloor,
-    floor_badge_label: aboveFloor ? "高于 28% 红线" : "低于 28% 红线",
+    floor_badge_label: aboveFloor ? `高于 ${floorText}% 红线` : `低于 ${floorText}% 红线`,
     waterfall_rows: wfRows,
     payment_channels: channels,
     discrepancy_orders: discrepancies,
@@ -1103,7 +1131,7 @@ export function normalizeLaunchpadState(
   const checklist: LaunchpadChecklistItem[] =
     asArr(obj.step4_checklist).length > 0
       ? (obj.step4_checklist as LaunchpadChecklistItem[])
-      : createSeedLaunchpadChecklist(ctx.display_name, ctx.store_id === "str_momcozy_ca");
+      : createSeedLaunchpadChecklistForPack(ctx);
 
   const completed = asNum(
     obj.completed_steps,
@@ -1130,7 +1158,7 @@ export function normalizeLaunchpadState(
     safety_checks:
       asArr(obj.safety_checks).length > 0
         ? (obj.safety_checks as LaunchpadStatePayload["safety_checks"])
-        : createSeedLaunchpadSafety(ctx.currency_code ?? "USD"),
+        : createSeedLaunchpadSafetyForPack(ctx),
     step5_e2e_result: step5Result,
     step6_unlocked: unlocked,
   };
@@ -1453,18 +1481,22 @@ export function normalizeGovernanceOverview(
 
   const sopSum = asObj(obj.sop_summary);
   const basisSum = asObj(sopSum.basis_summary);
+  const brandForGov = findBrandByTenant(ctx.tenant_id);
+  const govStores: StoreSummary[] = brandForGov
+    ? brandForGov.stores.map((st) => toStoreSummary(brandForGov, st))
+    : [];
   return {
     context: ctx,
     security_cards: [
-      { card_id: "SEC-01", title: "已隔离店铺数", value_display: `${STORE_CATALOG.length} 个站点`, detail: "数据完全独立，互不串店" },
+      { card_id: "SEC-01", title: "已隔离店铺数", value_display: `${govStores.length} 个站点`, detail: "数据完全独立，互不串店" },
       { card_id: "SEC-02", title: "高危操作保护", value_display: "已开启", detail: "禁止 AI 直接删商品、退款或改收款" },
       { card_id: "SEC-03", title: "特殊商品白名单", value_display: `${exceptions.length} 条生效中`, detail: "全部设有限期，到期自动失效" },
     ],
-    stores: STORE_CATALOG,
+    stores: govStores,
     exceptions,
     sources,
-    sop_items: SEED_SOP_LIBRARY,
-    compliance_rules: SEED_COMPLIANCE_RULES,
+    sop_items: createSeedSopLibraryForPack(ctx),
+    compliance_rules: createSeedComplianceRulesForPack(ctx),
     basis_counts: {
       platform_count: asNum(basisSum.platform_regulation_count, 142),
       empirical_count: asNum(basisSum.store_empirical_count, 89),
@@ -1505,6 +1537,9 @@ export function normalizeStrategyMediaPayload(
   const obj = asObj(raw);
   const ctxObj = asObj(obj.context);
   const ctx = toStoreContextFromRaw(ctxObj, fallbackCtx);
+  const { brand, cm3FloorPct } = resolvePackForContext(ctx);
+  const fixture = getBrandStrategyFixture(brand);
+  const floorText = cm3FloorPct.toFixed(1);
   const symbol = asStr(ctxObj.currency_symbol, ctx.currency_symbol ?? "$");
   const currencyCode = asStr(ctxObj.currency_code, ctx.currency_code ?? "USD");
 
@@ -1536,7 +1571,7 @@ export function normalizeStrategyMediaPayload(
     const belowFloor = asBool(r.below_floor ?? r.below_cm3_floor, false);
     const roleLabelFallback =
       role === "BUNDLE"
-        ? "双边套装"
+        ? "组合套装"
         : role === "GIFT"
           ? "随单赠品"
           : role === "ACCESSORY"
@@ -1545,8 +1580,8 @@ export function normalizeStrategyMediaPayload(
     return {
       role,
       role_label: asStr(r.role_label, roleLabelFallback),
-      sku: asStr(r.sku, "SKU-MC-M10"),
-      title: asStr(r.title, "M10 静音无痛吸奶器（单机）"),
+      sku: asStr(r.sku, fixture.hero_sku),
+      title: asStr(r.title, fixture.product_name),
       cost_and_fulfillment_display: asStr(
         r.cost_and_fulfillment_display,
         `${symbol}${roundHalfUpNumber(asNum(r.cost_and_fulfillment, 0), 2).toFixed(2)}`,
@@ -1575,7 +1610,11 @@ export function normalizeStrategyMediaPayload(
       below_floor: belowFloor,
       status_label: asStr(
         r.status_label,
-        role === "GIFT" ? "赠品免检（#R-042）" : belowFloor ? "低于 28.0% 底线" : "毛利健康",
+        role === "GIFT"
+          ? `赠品免检（${fixture.gift_exception_ref}）`
+          : belowFloor
+            ? `低于 ${floorText}% 底线`
+            : "毛利健康",
       ),
     };
   });
@@ -1618,7 +1657,7 @@ export function normalizeStrategyMediaPayload(
       };
     });
     return {
-      video_id: asStr(v.video_id, `VID-M10-0${idx + 1}`),
+      video_id: asStr(v.video_id, `VID-0${idx + 1}`),
       title: asStr(v.title, `15s 竖版短视频 ${idx + 1}`),
       aspect_ratio: asStr(v.aspect_ratio, "9:16"),
       total_duration_sec: totalSec,
@@ -1630,8 +1669,12 @@ export function normalizeStrategyMediaPayload(
   });
 
   const pendingCount = asNum(obj.pending_count, 0);
-  const breakeven = roundHalfUpNumber(asNum(cardsObj.breakeven_price, 94.2), 2);
-  const targetPrice = roundHalfUpNumber(asNum(cardsObj.target_price, 139.99), 2);
+  const breakeven = roundHalfUpNumber(asNum(cardsObj.breakeven_price, Number(fixture.breakeven_est_usd)), 2);
+  const mainRole = fixture.sku_roles.find((r) => r.role === "MAIN");
+  const targetPrice = roundHalfUpNumber(
+    asNum(cardsObj.target_price, Number(mainRole?.target_price ?? "0")),
+    2,
+  );
   const summaryText = asStr(valleyObj.summary, "").trim() || asStr(valleyObj.rationale, "");
 
   return {
@@ -1643,18 +1686,15 @@ export function normalizeStrategyMediaPayload(
       display_name: asStr(ctxObj.display_name, ctx.display_name),
     },
     hero_product: {
-      sku: asStr(heroObj.sku, "SKU-MC-M10"),
-      product_name: asStr(heroObj.product_name, "M10 静音无痛吸奶器"),
-      entity_gid: asStr(heroObj.entity_gid, "gid://shopify/Product/8842091010"),
+      sku: asStr(heroObj.sku, fixture.hero_sku),
+      product_name: asStr(heroObj.product_name, fixture.product_name),
+      entity_gid: asStr(heroObj.entity_gid, fixture.entity_gid),
       target_status: "DRAFT",
-      core_selling_point: asStr(
-        heroObj.core_selling_point,
-        "42dB 图书馆级轻音 · 微震贴合零拉扯吸乳",
-      ),
+      core_selling_point: asStr(heroObj.core_selling_point, fixture.core_selling_point),
       selling_point_converged: asBool(heroObj.selling_point_converged, true),
     },
     decision_cards: {
-      opportunity_band_display: asStr(cardsObj.opportunity_band_display, `${symbol}119–${symbol}149`),
+      opportunity_band_display: asStr(cardsObj.opportunity_band_display, `${symbol}${breakeven}`),
       opportunity_band_note: asStr(cardsObj.opportunity_band_note, "竞品稀疏且高于保本价"),
       breakeven_and_target_display: asStr(
         cardsObj.breakeven_and_target_display,
@@ -1662,7 +1702,7 @@ export function normalizeStrategyMediaPayload(
       ),
       breakeven_price: breakeven,
       target_price: targetPrice,
-      cm3_floor_pct: roundHalfUpNumber(asNum(cardsObj.cm3_floor_pct, 28.0), 1),
+      cm3_floor_pct: roundHalfUpNumber(asNum(cardsObj.cm3_floor_pct, cm3FloorPct), 1),
       media_pack_display: asStr(cardsObj.media_pack_display, "9 张主图 + 3 条短视频"),
       media_pack_note: asStr(cardsObj.media_pack_note, "全部 1600×1600 白底像素实审通过 · 9:16 竖版 ≤15s"),
     },
@@ -1672,14 +1712,14 @@ export function normalizeStrategyMediaPayload(
       hhi_index: roundHalfUpNumber(asNum(valleyObj.hhi_index, 2450.0), 1),
       opportunity_band_label: asStr(
         valleyObj.opportunity_band_label ?? cardsObj.opportunity_band_display,
-        `${symbol}119–${symbol}149`,
+        `${symbol}${breakeven}`,
       ),
       opportunity_band_min: roundHalfUpNumber(
-        asNum(valleyObj.opportunity_band_min ?? valleyObj.opportunity_band_low, 119),
+        asNum(valleyObj.opportunity_band_min ?? valleyObj.opportunity_band_low, breakeven),
         2,
       ),
       opportunity_band_max: roundHalfUpNumber(
-        asNum(valleyObj.opportunity_band_max ?? valleyObj.opportunity_band_high, 149),
+        asNum(valleyObj.opportunity_band_max ?? valleyObj.opportunity_band_high, targetPrice),
         2,
       ),
       recommended_price: roundHalfUpNumber(asNum(valleyObj.recommended_price, targetPrice), 2),

@@ -18,6 +18,7 @@ import type {
   ImageComplianceItem,
   LedgerListResponse,
   LedgerMutationRecord,
+  MarketCode,
   ProductDraftProposalRequest,
   ProductDraftProposalResponse,
   ProposalRecord,
@@ -32,42 +33,25 @@ import type {
   VocRewriteProposalResponse,
   WaitpointRecord,
 } from "@/lib/types";
+import { ControlPlaneHttpError } from "./httpError";
+import { resolvePackForContext } from "./packLoader";
 import {
   DEFAULT_STORE_CONTEXT,
   LEDGER_VERSION,
-  SEED_AUTO_COMPLETED_ITEMS,
-  SEED_COMPETITOR_GEO,
-  SEED_DENOMINATOR_LEDGER,
-  SEED_G1_G11_MATRIX,
-  SEED_METRICS_DICTIONARY,
-  SEED_SCQA_ROWS,
-  SEED_TODAY_EVENTS,
   SNAPSHOT_TIMESTAMP,
-  createSeedAdGroups,
-  createSeedCatalogProducts,
-  createSeedConversionSteps,
-  createSeedDuplicateRecipes,
-  createSeedImageCompliance,
-  createSeedProposals,
-  createSeedReviewClusters,
+  buildAutoCompletedForPack,
+  buildCatalogSeedForPack,
+  buildCockpitSeedForPack,
+  buildGrowthSeedForPack,
+  buildProposalsForPack,
 } from "./seedData";
 import {
-  STORE_EU_LOCALIZATION_ITEMS,
-  findStoreSummary,
-  formatMoney,
+  getEuLocalizationItemsForPack,
   normalizeStoreId,
   toStoreContext,
 } from "./wave4SeedData";
 
-export class ControlPlaneHttpError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "ControlPlaneHttpError";
-    this.status = status;
-  }
-}
+export { ControlPlaneHttpError };
 
 interface CatalogScopeState {
   totalProductsCount: number;
@@ -99,7 +83,7 @@ interface StoreState {
   proposalSeq: number;
 }
 
-const GLOBAL_STORE_KEY = "__abiShopifyControlPlaneStoreV4";
+const GLOBAL_STORE_KEY = "__abiShopifyControlPlaneStoreV8";
 
 type GlobalWithStore = typeof globalThis & {
   [GLOBAL_STORE_KEY]?: StoreState;
@@ -133,32 +117,11 @@ function formatNowShort(date: Date): string {
 }
 
 function createInitialState(): StoreState {
-  const proposals = new Map<string, ProposalRecord>();
-  const waitpoints: WaitpointRecord[] = [];
-  for (const prop of createSeedProposals()) {
-    proposals.set(makeKey(prop.tenant_id, prop.store_id, prop.proposal_id), prop);
-    waitpoints.push({
-      waitpoint_id: randomUUID(),
-      tenant_id: prop.tenant_id,
-      store_id: prop.store_id,
-      proposal_id: prop.proposal_id,
-      mutation_id: null,
-      waitpoint_type: "APPROVAL",
-      status: "WAITING",
-      expires_at: prop.waitpoint_expires_at,
-      resolved_by: null,
-      resumed_at: null,
-      created_at: prop.created_at,
-    });
-  }
-  const seededStoreScopes = new Set<string>([
-    `${DEFAULT_STORE_CONTEXT.tenant_id}::${DEFAULT_STORE_CONTEXT.store_id}`,
-  ]);
   return {
-    proposals,
-    seededStoreScopes,
+    proposals: new Map<string, ProposalRecord>(),
+    seededStoreScopes: new Set<string>(),
     ledgerMutations: [],
-    waitpoints,
+    waitpoints: [],
     idempotencyIndex: new Map<string, ApproveProposalResponse>(),
     rollbackIndex: new Map<string, RollbackMutationResponse>(),
     rolledBackTargets: new Set<string>(),
@@ -166,77 +129,6 @@ function createInitialState(): StoreState {
     growthByScope: new Map<string, GrowthScopeState>(),
     proposalSeq: 850,
   };
-}
-
-function normalizeCtx(ctx: StoreIsolationContext): StoreIsolationContext {
-  const normalizedId = normalizeStoreId(ctx.store_id);
-  return toStoreContext(normalizedId, {
-    tenant_id: ctx.tenant_id,
-    brand_id: ctx.brand_id,
-    myshopify_domain:
-      normalizedId === normalizeStoreId(ctx.store_id) && ctx.store_id === normalizedId
-        ? ctx.myshopify_domain
-        : undefined,
-  });
-}
-
-function ensureStoreSeeded(ctx: StoreIsolationContext): void {
-  const state = getState();
-  const key = scopeKey(ctx);
-  if (state.seededStoreScopes.has(key)) {
-    return;
-  }
-  state.seededStoreScopes.add(key);
-  const summary = findStoreSummary(ctx.store_id);
-  const symbol = summary?.currency_symbol ?? "$";
-  const prefix =
-    ctx.store_id === "str_momcozy_eu"
-      ? "EU"
-      : ctx.store_id === "str_momcozy_uk"
-        ? "UK"
-        : ctx.store_id === "str_momcozy_ca"
-          ? "CA"
-          : "US";
-  const market: "US" | "EU" | "UK" | "CA" =
-    prefix === "EU" || prefix === "UK" || prefix === "CA" ? prefix : "US";
-
-  const base = createSeedProposals().slice(0, 3);
-  base.forEach((prop, idx) => {
-    const localized: ProposalRecord = {
-      ...prop,
-      proposal_id: `PROP-${prefix}-2026-0${idx + 1}`,
-      tenant_id: ctx.tenant_id,
-      store_id: ctx.store_id,
-      market,
-      title:
-        prefix === "EU" && idx === 0
-          ? "德国站 S12 Pro 补充德语常见问题与欧标插头说明"
-          : prefix === "EU" && idx === 1
-            ? "法国站便携温奶器补充 CE 资质编号与 220V 标注"
-            : prop.title.replace("V1 Pro", `${ctx.display_name} V1 Pro`),
-      plain_title:
-        prefix === "EU" && idx === 0
-          ? "德国站 S12 Pro 补充德语常见问题与欧标插头说明"
-          : prefix === "EU" && idx === 1
-            ? "法国站便携温奶器补充 CE 资质编号与 220V 标注"
-            : prop.plain_title,
-      plain_impact_label: (prop.plain_impact_label ?? "").replaceAll("$", symbol),
-    };
-    state.proposals.set(makeKey(ctx.tenant_id, ctx.store_id, localized.proposal_id), localized);
-    state.waitpoints.push({
-      waitpoint_id: randomUUID(),
-      tenant_id: ctx.tenant_id,
-      store_id: ctx.store_id,
-      proposal_id: localized.proposal_id,
-      mutation_id: null,
-      waitpoint_type: "APPROVAL",
-      status: "WAITING",
-      expires_at: localized.waitpoint_expires_at,
-      resolved_by: null,
-      resumed_at: null,
-      created_at: localized.created_at,
-    });
-  });
 }
 
 function getState(): StoreState {
@@ -247,133 +139,62 @@ function getState(): StoreState {
   return g[GLOBAL_STORE_KEY];
 }
 
+function normalizeCtx(ctx: StoreIsolationContext): StoreIsolationContext {
+  const normalizedId = normalizeStoreId(ctx.store_id, ctx.tenant_id);
+  return toStoreContext(normalizedId, {
+    tenant_id: ctx.tenant_id,
+    brand_id: ctx.brand_id,
+    myshopify_domain: ctx.store_id === normalizedId ? ctx.myshopify_domain : undefined,
+  });
+}
+
+function ensureStoreSeeded(ctx: StoreIsolationContext): void {
+  const state = getState();
+  const key = scopeKey(ctx);
+  if (state.seededStoreScopes.has(key)) {
+    return;
+  }
+  state.seededStoreScopes.add(key);
+  const seeded = buildProposalsForPack(ctx);
+  for (const prop of seeded) {
+    const scoped: ProposalRecord = {
+      ...prop,
+      tenant_id: ctx.tenant_id,
+      store_id: ctx.store_id,
+    };
+    state.proposals.set(makeKey(ctx.tenant_id, ctx.store_id, scoped.proposal_id), scoped);
+    state.waitpoints.push({
+      waitpoint_id: randomUUID(),
+      tenant_id: ctx.tenant_id,
+      store_id: ctx.store_id,
+      proposal_id: scoped.proposal_id,
+      mutation_id: null,
+      waitpoint_type: "APPROVAL",
+      status: "WAITING",
+      expires_at: scoped.waitpoint_expires_at,
+      resolved_by: null,
+      resumed_at: null,
+      created_at: scoped.created_at,
+    });
+  }
+}
+
 function getCatalogState(ctx: StoreIsolationContext): CatalogScopeState {
   const state = getState();
   const key = scopeKey(ctx);
   let catalog = state.catalogByScope.get(key);
   if (!catalog) {
-    if (ctx.store_id === "str_momcozy_eu") {
-      catalog = {
-        totalProductsCount: 846,
-        basePendingAttentionCount: 14,
-        baseDuplicateGroupCount: 11,
-        mergeApplied: false,
-        lastMergeProposalId: null,
-        products: [
-          {
-            sku: "SKU-EU-S12P",
-            title: "Momcozy S12 Pro（德国站）",
-            market: "DE",
-            product_type: "主推在售",
-            price_display: "€139.00",
-            health_status: "READY_FOR_DRAFT",
-            status_label: "需补全",
-            issue_note: "详情页缺少德语常见问题与电源欧标插头说明（含 VAT）",
-            detail_summary: "欧盟 VAT / IOSS 含税价已对齐，补充德语常见问题与欧标 220V 说明后即可送审。",
-            missing_fields: ["德语常见问题说明"],
-            linked_proposal_id: null,
-          },
-          {
-            sku: "SKU-EU-WM02",
-            title: "便携温奶器（法国站）",
-            market: "FR",
-            product_type: "新品待审",
-            price_display: "€59.90",
-            health_status: "BLOCKED_MISSING_SPEC",
-            status_label: "禁止上架",
-            issue_note: "缺少欧盟 CE 电气安全资质编号与 220V 标注",
-            detail_summary: "法国电器类母婴用品须补全 CE 安全编号与 220V 电压说明，才允许生成草稿。",
-            missing_fields: ["欧盟 CE 电气安全资质编号", "220V 欧标电压标注"],
-            linked_proposal_id: null,
-          },
-          {
-            sku: "SKU-EU-B12",
-            title: "产后哺乳礼盒（全欧洲）",
-            market: "EU",
-            product_type: "新品待审",
-            price_display: "€189.00",
-            health_status: "READY_FOR_DRAFT",
-            status_label: "可上架",
-            issue_note: "VAT 含税价、德法双语与尺码单位换算全通过",
-            detail_summary: "欧洲多市场本地化体检全部通过，可一键生成下架草稿送审。",
-            missing_fields: [],
-            linked_proposal_id: null,
-          },
-          {
-            sku: "SKU-EU-M05",
-            title: "M5 轻音吸奶器（意大利站）",
-            market: "IT",
-            product_type: "在售商品",
-            price_display: "€169.00",
-            health_status: "NORMAL",
-            status_label: "体检通过",
-            issue_note: "含税价 €169.00 与 CE 标识正常，建议核对意语洗护说明",
-            detail_summary: "意大利站主推款式，库存与 VAT 税率口径对齐。",
-            missing_fields: [],
-            linked_proposal_id: null,
-          },
-          {
-            sku: "SKU-EU-P07",
-            title: "U 型孕妇护腰枕（西班牙站）",
-            market: "ES",
-            product_type: "在售商品",
-            price_display: "€54.90",
-            health_status: "NORMAL",
-            status_label: "体检通过",
-            issue_note: "西班牙含税价、面料说明与合规标签正常",
-            detail_summary: "西班牙站常青单品，退货率低于欧洲均值。",
-            missing_fields: [],
-            linked_proposal_id: null,
-          },
-        ],
-        recipes: createSeedDuplicateRecipes().slice(0, 4),
-        images: createSeedImageCompliance().map((img) => ({
-          ...img,
-          sku: img.sku.replace("SKU-MC-", "SKU-EU-"),
-        })),
-      };
-    } else if (ctx.store_id === "str_momcozy_uk") {
-      catalog = {
-        totalProductsCount: 612,
-        basePendingAttentionCount: 9,
-        baseDuplicateGroupCount: 7,
-        mergeApplied: false,
-        lastMergeProposalId: null,
-        products: createSeedCatalogProducts().map((p) => ({
-          ...p,
-          market: "UK" as const,
-          price_display: p.price_display.replace("$", "£"),
-        })),
-        recipes: createSeedDuplicateRecipes().slice(0, 3),
-        images: createSeedImageCompliance(),
-      };
-    } else if (ctx.store_id === "str_momcozy_ca") {
-      catalog = {
-        totalProductsCount: 18,
-        basePendingAttentionCount: 2,
-        baseDuplicateGroupCount: 0,
-        mergeApplied: false,
-        lastMergeProposalId: null,
-        products: createSeedCatalogProducts().slice(0, 4).map((p) => ({
-          ...p,
-          market: "CA" as const,
-          price_display: p.price_display.replace("$", "CAD $"),
-        })),
-        recipes: [],
-        images: createSeedImageCompliance().slice(0, 3),
-      };
-    } else {
-      catalog = {
-        totalProductsCount: 1284,
-        basePendingAttentionCount: 21,
-        baseDuplicateGroupCount: 18,
-        mergeApplied: false,
-        lastMergeProposalId: null,
-        products: createSeedCatalogProducts(),
-        recipes: createSeedDuplicateRecipes(),
-        images: createSeedImageCompliance(),
-      };
-    }
+    const seed = buildCatalogSeedForPack(ctx);
+    catalog = {
+      totalProductsCount: seed.totalProductsCount,
+      basePendingAttentionCount: seed.basePendingAttentionCount,
+      baseDuplicateGroupCount: seed.baseDuplicateGroupCount,
+      mergeApplied: false,
+      lastMergeProposalId: null,
+      products: seed.products,
+      recipes: seed.recipes,
+      images: seed.images,
+    };
     state.catalogByScope.set(key, catalog);
   }
   return catalog;
@@ -384,14 +205,11 @@ function getGrowthState(ctx: StoreIsolationContext): GrowthScopeState {
   const key = scopeKey(ctx);
   let growth = state.growthByScope.get(key);
   if (!growth) {
-    const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
+    const seed = buildGrowthSeedForPack(ctx);
     growth = {
-      adGroups: createSeedAdGroups().map((g) => ({
-        ...g,
-        spend_7d_display: g.spend_7d_display.replace("$", symbol),
-      })),
-      conversionSteps: createSeedConversionSteps(),
-      reviewClusters: createSeedReviewClusters(),
+      adGroups: seed.adGroups,
+      conversionSteps: seed.conversionSteps,
+      reviewClusters: seed.reviewClusters,
     };
     state.growthByScope.set(key, growth);
   }
@@ -405,6 +223,14 @@ function validateContext(ctx: StoreIsolationContext): StoreIsolationContext {
   const normalized = normalizeCtx(ctx);
   ensureStoreSeeded(normalized);
   return normalized;
+}
+
+function storeMarketCode(ctx: StoreIsolationContext): Exclude<MarketCode, "ALL"> {
+  const m = resolvePackForContext(ctx).store.market_code.toUpperCase();
+  if (m === "EU" || m === "UK" || m === "CA" || m === "DE" || m === "FR" || m === "IT" || m === "ES" || m === "SE") {
+    return m;
+  }
+  return "US";
 }
 
 export function addProposalToStore(ctx: StoreIsolationContext, proposal: ProposalRecord): void {
@@ -492,48 +318,19 @@ function nextProposalId(prefix: string): string {
 export function getOverview(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEXT): CockpitOverviewPayload {
   const ctx = validateContext(rawCtx);
   const pending = countPending(ctx);
-  const isEu = ctx.store_id === "str_momcozy_eu";
-  const isUk = ctx.store_id === "str_momcozy_uk";
-  const isCa = ctx.store_id === "str_momcozy_ca";
-  const symbol = isEu ? "€" : isUk ? "£" : isCa ? "CAD $" : "$";
-  const scale = isEu ? 0.68 : isUk ? 0.42 : isCa ? 0.12 : 1;
-
-  const netRevenue = Math.round(184920 * scale);
-  const gmv = Math.round(201400 * scale);
-  const cm3Pct = isEu ? 29.1 : isUk ? 28.6 : isCa ? 28.2 : 28.4;
-
-  const scqaRows = SEED_SCQA_ROWS.map((row) => ({
-    ...row,
-    expected_value_usd: Math.round(row.expected_value_usd * scale),
-    expected_value_display: formatMoney(Math.round(row.expected_value_usd * scale), symbol),
-    plain_title: isEu
-      ? row.plain_title?.replace("S12 Pro 赠品套件", "德国站 S12 Pro 欧标说明").replace("德国站", "法国站")
-      : row.plain_title,
-  }));
-  const scqaTotal = scqaRows.reduce((acc, row) => acc + row.expected_value_usd, 0);
+  const seed = buildCockpitSeedForPack(ctx);
+  const euLoc = getEuLocalizationItemsForPack(ctx);
+  const isEu = euLoc.length > 0;
+  const scqaTotal = seed.scqaRows.reduce((acc, row) => acc + row.expected_value_usd, 0);
   const geoAvg =
-    SEED_COMPETITOR_GEO.reduce((acc, item) => acc + item.geo_citation_share_pct, 0) /
-    SEED_COMPETITOR_GEO.length;
-
-  const ledger = isEu
-    ? {
-        ...SEED_DENOMINATOR_LEDGER,
-        tenant_id: ctx.tenant_id,
-        store_id: ctx.store_id,
-        baseline_count: 214,
-        scope_excluded_count: 120,
-        true_remediated_count: 68,
-        newly_introduced_count: 6,
-        current_open_count: 32,
-        is_balanced: true,
-      }
-    : { ...SEED_DENOMINATOR_LEDGER, tenant_id: ctx.tenant_id, store_id: ctx.store_id };
-  const expectedOpen =
-    ledger.baseline_count -
-    ledger.scope_excluded_count -
-    ledger.true_remediated_count +
-    ledger.newly_introduced_count;
-  ledger.is_balanced = ledger.current_open_count === expectedOpen;
+    seed.competitors.length > 0
+      ? Number(
+          (
+            seed.competitors.reduce((acc, item) => acc + item.geo_citation_share_pct, 0) /
+            seed.competitors.length
+          ).toFixed(1),
+        )
+      : 0;
 
   return {
     context: ctx,
@@ -542,40 +339,44 @@ export function getOverview(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONTEX
     api_rate_remaining_pct: 86,
     egress_whitelist_ok: true,
     kpis: {
-      net_revenue_usd: netRevenue,
-      net_revenue_display: formatMoney(netRevenue, symbol),
-      net_revenue_delta_pct: isEu ? "较昨日 +11.6%" : isUk ? "较昨日 +9.4%" : isCa ? "筹备测试中" : "较昨日 +14.2%",
-      gmv_usd: gmv,
-      gmv_display: formatMoney(gmv, symbol),
-      cm1_pct: isEu ? 65.1 : 64.2,
-      cm2_pct: isEu ? 46.6 : 45.8,
-      cm3_pct: cm3Pct,
-      cm3_guardrail_pct: 28.0,
-      tech_cro_score: isEu ? 86 : 84,
-      seo_aeo_geo_score: isEu ? 79 : 76,
-      webmcp_ready: true,
-      rework_rate_pct: 0.8,
+      net_revenue_usd: seed.netRevenue,
+      net_revenue_display: seed.netRevenueDisplay,
+      net_revenue_delta_pct: seed.netRevenueDelta,
+      gmv_usd: seed.gmv,
+      gmv_display: seed.gmvDisplay,
+      cm1_pct: seed.cm1Pct,
+      cm2_pct: seed.cm2Pct,
+      cm3_pct: seed.cm3Pct,
+      cm3_guardrail_pct: seed.cm3FloorPct,
+      tech_cro_score: seed.techCroScore,
+      seo_aeo_geo_score: seed.seoAeoGeoScore,
+      webmcp_ready: seed.webmcpReady,
+      rework_rate_pct: seed.reworkRatePct,
       rework_target_label: "<1.0%",
       pending_total_count: pending.total,
       pending_l2_count: pending.l2,
       pending_l3_count: pending.l3,
       urgent_ad_stop_count: pending.urgentAdStop,
     },
-    denominator_ledger: ledger,
-    scqa_rows: clone(scqaRows),
+    denominator_ledger: {
+      ...seed.ledger,
+      tenant_id: ctx.tenant_id,
+      store_id: ctx.store_id,
+    },
+    scqa_rows: clone(seed.scqaRows),
     scqa_total_usd: scqaTotal,
-    competitor_geo: clone(SEED_COMPETITOR_GEO),
-    geo_market_avg_pct: Number(geoAvg.toFixed(1)),
-    today_events: clone(SEED_TODAY_EVENTS),
-    localization_items: isEu ? clone(STORE_EU_LOCALIZATION_ITEMS) : undefined,
+    competitor_geo: clone(seed.competitors),
+    geo_market_avg_pct: geoAvg,
+    today_events: clone(seed.todayEvents),
+    localization_items: isEu ? clone(euLoc) : undefined,
     eu_compliance_rate_pct: isEu ? 94.8 : undefined,
-    eu_missing_count: isEu ? 14 : undefined,
+    eu_missing_count: isEu ? euLoc.filter((i) => i.compliance_status !== "READY").length : undefined,
     vat_status_label: isEu ? "已对齐" : undefined,
     tabs: {
-      scqa_overview: clone(scqaRows),
-      metrics_dictionary: clone(SEED_METRICS_DICTIONARY),
-      competitor_geo: clone(SEED_COMPETITOR_GEO),
-      g1_g11_matrix: clone(SEED_G1_G11_MATRIX),
+      scqa_overview: clone(seed.scqaRows),
+      metrics_dictionary: clone(seed.metricsDictionary),
+      competitor_geo: clone(seed.competitors),
+      g1_g11_matrix: clone(seed.g1G11Matrix),
     },
   };
 }
@@ -587,7 +388,7 @@ export function listProposals(rawCtx: StoreIsolationContext = DEFAULT_STORE_CONT
   return {
     context: ctx,
     items: clone(items),
-    auto_completed_items: clone(SEED_AUTO_COMPLETED_ITEMS),
+    auto_completed_items: clone(buildAutoCompletedForPack(ctx)),
     pending_count: counts.total,
     pending_l2_count: counts.l2,
     pending_l3_count: counts.l3,
@@ -648,7 +449,8 @@ export function approveProposal(
   const now = new Date();
   const nowIso = now.toISOString();
   const reverifyAtIso = new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString();
-  const actorId = body.actor_id?.trim() || "l.chen@momcozy.ops";
+  const defaultActor = resolvePackForContext(ctx).brand.operator_handle;
+  const actorId = body.actor_id?.trim() || defaultActor;
 
   const beforeHash = canonicalHash(prop.before_snapshot);
   const afterHash = canonicalHash(prop.after_snapshot);
@@ -791,7 +593,7 @@ export function rejectProposal(
   }
 
   const nowIso = new Date().toISOString();
-  const actorId = body.actor_id?.trim() || "l.chen@momcozy.ops";
+  const actorId = body.actor_id?.trim() || resolvePackForContext(ctx).brand.operator_handle;
   const noteText = comment || "运营负责人拒绝该修改方案";
   const reviewNote = {
     note_id: randomUUID(),
@@ -866,7 +668,7 @@ export function rollbackMutation(
   }
 
   const nowIso = new Date().toISOString();
-  const actorId = body.actor_id?.trim() || "l.chen@momcozy.ops";
+  const actorId = body.actor_id?.trim() || resolvePackForContext(ctx).brand.operator_handle;
   const reversedDiff: Record<string, { before: string; after: string }> = {};
   for (const [k, v] of Object.entries(target.diff_patch_json)) {
     reversedDiff[k] = { before: v.after, after: v.before };
@@ -920,7 +722,11 @@ export function rollbackMutation(
   }
 
   for (const wp of state.waitpoints) {
-    if (wp.mutation_id === target.mutation_id && wp.waitpoint_type === "DELAY_REVERIFY" && wp.status === "WAITING") {
+    if (
+      wp.mutation_id === target.mutation_id &&
+      wp.waitpoint_type === "DELAY_REVERIFY" &&
+      wp.status === "WAITING"
+    ) {
       wp.status = "CANCELLED";
       wp.resolved_by = actorId;
       wp.resumed_at = nowIso;
@@ -999,6 +805,8 @@ export function mergeCatalogRecipes(
   const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
   const state = getState();
+  const { brand, store, cm3FloorPct } = resolvePackForContext(ctx);
+  const sym = store.currency_symbol;
 
   if (catalog.mergeApplied && catalog.lastMergeProposalId) {
     const existingProp = state.proposals.get(
@@ -1018,8 +826,9 @@ export function mergeCatalogRecipes(
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const actorId = body.actor_id?.trim() || "l.chen@momcozy.ops";
+  const actorId = body.actor_id?.trim() || brand.operator_handle;
   const proposalId = nextProposalId("PROP-CAT");
+  const groupCount = catalog.baseDuplicateGroupCount;
 
   for (const recipe of catalog.recipes) {
     recipe.status = "MERGED";
@@ -1027,36 +836,34 @@ export function mergeCatalogRecipes(
   catalog.mergeApplied = true;
   catalog.lastMergeProposalId = proposalId;
 
+  const comparisons = catalog.recipes.slice(0, 2).map((r) => ({
+    label: r.attribute_name,
+    before_text: r.raw_values.join(" / "),
+    after_text: r.merged_value,
+  }));
+
   const proposal: ProposalRecord = {
     proposal_id: proposalId,
     tenant_id: ctx.tenant_id,
     store_id: ctx.store_id,
-    entity_gid: "gid://shopify/Product/884201939900",
-    sku_code: "MULTI-SKU-18",
-    market: "US",
-    title: "合并 18 组重复属性写法（色号与尺码统一）",
-    plain_title: "统一 18 组重复的颜色与尺码写法，方便买家筛选",
-    summary: "把 Nude/Skin/Beige、24 mm/24毫米 等同义写法合并成标准名称，保留原有链接且可随时撤销。",
-    plain_summary: `由 ${actorId} 在商品管理页发起，覆盖 6 大类共 18 组重复写法，确认后自动更新筛选标签。`,
+    entity_gid: `gid://shopify/Product/merge-${brand.brand_id}`,
+    sku_code: `MULTI-SKU-${groupCount}`,
+    market: storeMarketCode(ctx),
+    title: `合并 ${groupCount} 组重复属性写法（规格与标签统一）`,
+    plain_title: `统一 ${groupCount} 组重复的商品属性写法，方便买家筛选`,
+    summary: "将同义属性写法合并为标准名称，保留原有链接且支持随时撤销。",
+    plain_summary: `由 ${actorId} 在商品管理页发起，覆盖 ${groupCount} 组重复写法，确认后自动更新筛选标签。`,
     plain_category_label: "属性合并",
-    plain_impact_label: "预估每月减少流失 $6,400",
+    plain_impact_label: `预估每月减少流失 ${sym}6,400`,
     plain_time_label: formatNowShort(now),
     is_urgent_ad_stop: false,
     plain_exception_note: null,
-    plain_comparisons: [
-      {
-        label: "裸色系命名",
-        before_text: "Nude / Skin / Beige / Soft Tan（4 种混乱写法）",
-        after_text: "Warm Nude / Soft Beige（统一规整）",
-      },
-      {
-        label: "吸嘴尺码写法",
-        before_text: "24 mm / 24MM / 24毫米 / 24 mm Flange",
-        after_text: "24mm",
-      },
-    ],
+    plain_comparisons:
+      comparisons.length > 0
+        ? comparisons
+        : [{ label: "重复属性写法", before_text: `${groupCount} 组分散命名`, after_text: "统一标准名称" }],
     checkout_check_steps: [
-      { title: "同款不同尺码分开两行", passed: true, detail: "统一后 24mm 与 27mm 仍正确拆成 2 行。" },
+      { title: "同款不同规格分开两行", passed: true, detail: "统一后不同规格加购仍正确拆成 2 行。" },
       { title: "自动折扣金额核算准确", passed: true, detail: "商品售价和优惠规则不受影响。" },
       { title: "0 元赠品安全不倒贴", passed: true, detail: "赠品随单规则正常。" },
       { title: "详情页与购物车 0 报错", passed: true, detail: "旧链接自动兼容，0 报错。" },
@@ -1064,35 +871,35 @@ export function mergeCatalogRecipes(
     operator_family: "refine_ops",
     autonomy_level: "L2",
     status: "WAITING_APPROVAL",
-    affected_sku_count: 18,
+    affected_sku_count: groupCount,
     waitpoint_timeout_label: "06:00:00",
     waitpoint_expires_at: new Date(now.getTime() + 6 * 3600 * 1000).toISOString(),
     exception_rule_ref: null,
     exception_banner_text: null,
     dry_run_diff: {
-      "options.Color": { before: "18 duplicate spelling groups", after: "Unified standard names" },
+      "options.Attributes": { before: `${groupCount} duplicate spelling groups`, after: "Unified standard names" },
     },
     diff_entries: [
-      { field: "重复属性写法", label: "重复属性写法", before: "18 组分散命名", after: "统一标准名称" },
+      { field: "重复属性写法", label: "重复属性写法", before: `${groupCount} 组分散命名`, after: "统一标准名称" },
     ],
     gate_results: [
       { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "仅规整写法，不触及价格库存" },
-      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "成本与售价零变化" },
+      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `成本与售价零变化（守住 ${cm3FloorPct.toFixed(1)}% 底线）` },
       { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "随时支持撤销上次合并" },
       { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "筛选与加购正常" },
     ],
     evidences: [
-      { evidence_id: `EV-${proposalId}`, grade: "R", source: "商品体检", summary: "核对 18 组同义写法可安全合并" },
+      { evidence_id: `EV-${proposalId}`, grade: "R", source: "商品体检", summary: `核对 ${groupCount} 组同义写法可安全合并` },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
-      after_cm3_pct: 28.4,
-      guardrail_floor_pct: 28.0,
+      before_cm3_pct: cm3FloorPct + 0.4,
+      after_cm3_pct: cm3FloorPct + 0.4,
+      guardrail_floor_pct: cm3FloorPct,
       delta_pp: 0,
       estimated_revenue_impact_usd: 6400,
       note: "提升站内筛选准确度与搜索收录。",
     },
-    before_snapshot: { duplicate_groups: 18 },
+    before_snapshot: { duplicate_groups: groupCount },
     after_snapshot: { duplicate_groups: 0 },
     committed_mutation_id: null,
     pre_commit_mutation_id: null,
@@ -1108,7 +915,7 @@ export function mergeCatalogRecipes(
   registerProposal(ctx, proposal);
   const counts = countPending(ctx);
   return {
-    merged_group_count: catalog.baseDuplicateGroupCount,
+    merged_group_count: groupCount,
     proposal: clone(proposal),
     catalog: getCatalogOverview(ctx),
     pending_count: counts.total,
@@ -1129,7 +936,7 @@ export function revertCatalogRecipes(
   }
 
   const nowIso = new Date().toISOString();
-  const actorId = body.actor_id?.trim() || "l.chen@momcozy.ops";
+  const actorId = body.actor_id?.trim() || resolvePackForContext(ctx).brand.operator_handle;
   for (const recipe of catalog.recipes) {
     recipe.status = "PENDING";
   }
@@ -1169,6 +976,8 @@ export function createProductDraftProposal(
 ): ProductDraftProposalResponse {
   const ctx = validateContext(rawCtx);
   const catalog = getCatalogState(ctx);
+  const { store, cm3FloorPct } = resolvePackForContext(ctx);
+  const sym = store.currency_symbol;
   const product = catalog.products.find((p) => p.sku.toUpperCase() === sku.trim().toUpperCase());
   if (!product) {
     throw new ControlPlaneHttpError(404, `未找到货号为 ${sku} 的商品`);
@@ -1182,7 +991,7 @@ export function createProductDraftProposal(
     if (!materialOk || !sizeOk || !certOk || !specOk) {
       throw new ControlPlaneHttpError(
         422,
-        "缺少材质证明或实测参数，系统已拦截本次上架申请。请先补全并勾选核验项。",
+        "缺少资质证明或实测参数，系统已拦截本次上架申请。请先补全并勾选核验项。",
       );
     }
   }
@@ -1193,7 +1002,7 @@ export function createProductDraftProposal(
   const specSummary =
     body.material_name?.trim() && body.size_spec?.trim()
       ? `${body.material_name.trim()} / ${body.size_spec.trim()}`
-      : "已核对完整材质与尺码参数";
+      : "已核对完整材质与实测规格参数";
 
   const proposal: ProposalRecord = {
     proposal_id: proposalId,
@@ -1205,9 +1014,9 @@ export function createProductDraftProposal(
     title: `新品草稿上架：${product.title}（${product.sku}）`,
     plain_title: `为新品「${product.title}」创建草稿待确认上架`,
     summary: `仅以草稿状态写入后台，不会直接对外售卖。参数说明：${specSummary}。`,
-    plain_summary: `已通过基础资质、主图与价格检查，确认后将保存为「下架草稿」，方便最终复核上架。`,
+    plain_summary: "已通过基础资质、主图与价格检查，确认后将保存为「下架草稿」，方便最终复核上架。",
     plain_category_label: "新品草稿",
-    plain_impact_label: "预计月增收 $9,200",
+    plain_impact_label: `预计月增收 ${sym}9,200`,
     plain_time_label: formatNowShort(now),
     is_urgent_ad_stop: false,
     plain_exception_note: null,
@@ -1218,14 +1027,14 @@ export function createProductDraftProposal(
         after_text: "生成后台草稿（暂不对外展示，等待最终确认）",
       },
       {
-        label: "材质与规格信息",
+        label: "核验参数信息",
         before_text: product.missing_fields.length > 0 ? product.missing_fields.join("；") : "待同步至店铺后台",
         after_text: specSummary,
       },
     ],
     checkout_check_steps: [
-      { title: "同款不同尺码分开两行", passed: true, detail: "新品变体规格独立，无合并冲突。" },
-      { title: "自动折扣金额核算准确", passed: true, detail: "售价与毛利底线检查通过。" },
+      { title: "同款不同规格分开两行", passed: true, detail: "新品变体规格独立，无合并冲突。" },
+      { title: "自动折扣金额核算准确", passed: true, detail: `售价与 ${cm3FloorPct.toFixed(1)}% 毛利底线检查通过。` },
       { title: "0 元赠品安全不倒贴", passed: true, detail: "不触发赠品负额风险。" },
       { title: "详情页与购物车 0 报错", passed: true, detail: "草稿态安全写入，不影响在线店铺。" },
     ],
@@ -1245,8 +1054,8 @@ export function createProductDraftProposal(
       { field: "核验参数", label: "核验参数", before: "待补齐", after: specSummary },
     ],
     gate_results: [
-      { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "材质与规格已确认" },
-      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "售价满足利润底线" },
+      { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "资质与实测规格已确认" },
+      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `售价满足 ${cm3FloorPct.toFixed(1)}% 利润底线` },
       { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "强制以草稿态写入" },
       { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "不影响在售商品" },
     ],
@@ -1254,9 +1063,9 @@ export function createProductDraftProposal(
       { evidence_id: `EV-${proposalId}`, grade: "R", source: "新品体检", summary: specSummary },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
-      after_cm3_pct: 28.6,
-      guardrail_floor_pct: 28.0,
+      before_cm3_pct: cm3FloorPct + 0.4,
+      after_cm3_pct: cm3FloorPct + 0.6,
+      guardrail_floor_pct: cm3FloorPct,
       delta_pp: 0.2,
       estimated_revenue_impact_usd: 9200,
       note: "草稿态安全创建，确认后再正式开放售卖。",
@@ -1299,14 +1108,25 @@ export function getGrowthOverview(
   const ctx = validateContext(rawCtx);
   const growth = getGrowthState(ctx);
   const counts = countPending(ctx);
-  const symbol = findStoreSummary(ctx.store_id)?.currency_symbol ?? "$";
+  const { store } = resolvePackForContext(ctx);
+  const sym = store.currency_symbol;
+
+  const roasVals = growth.adGroups.map((g) => g.real_roas).filter((v) => v > 0);
+  const avgRoas =
+    roasVals.length > 0 ? roasVals.reduce((a, b) => a + b, 0) / roasVals.length : 3.5;
+  const minRoas = roasVals.length > 0 ? Math.min(...roasVals) : 2.2;
+  const totalSavings = growth.adGroups
+    .filter((g) => g.recommended_action !== "scale")
+    .reduce((sum, g) => sum + g.monthly_impact_usd, 0);
+  const totalReviews = growth.reviewClusters.reduce((sum, c) => sum + c.mention_count, 0);
+
   return {
     context: ctx,
     kpis: {
-      blended_roas_display: ctx.store_id === "str_momcozy_eu" ? "3.68x" : "3.42x",
-      weak_group_roas_display: "2.18x",
-      monthly_savings_display: `${symbol}${ctx.store_id === "str_momcozy_eu" ? "3,240" : "4,820"}`,
-      pending_reviews_display: ctx.store_id === "str_momcozy_eu" ? "54 条" : "86 条",
+      blended_roas_display: `${avgRoas.toFixed(2)}x`,
+      weak_group_roas_display: `${minRoas.toFixed(2)}x`,
+      monthly_savings_display: `${sym}${Math.round(totalSavings).toLocaleString("en-US")}`,
+      pending_reviews_display: `${totalReviews} 条`,
     },
     ad_groups: clone(growth.adGroups),
     conversion_steps: clone(growth.conversionSteps),
@@ -1330,6 +1150,8 @@ export function createAdActionProposal(
     throw new ControlPlaneHttpError(400, "缺少有效的广告组编号或操作动作");
   }
   const growth = getGrowthState(ctx);
+  const { store, cm3FloorPct } = resolvePackForContext(ctx);
+  const sym = store.currency_symbol;
   const adGroup = growth.adGroups.find((g) => g.ad_group_id === body.ad_group_id);
   if (!adGroup) {
     throw new ControlPlaneHttpError(404, `未找到广告组 ${body.ad_group_id}`);
@@ -1360,7 +1182,7 @@ export function createAdActionProposal(
     summary: `近 7 天花费 ${adGroup.spend_7d_display}，当前判断为「${adGroup.profit_verdict}」。`,
     plain_summary: `根据扣除货值、运费与平台费后的真实净利核算，建议执行「${actionLabel}」，确认后立即生效并保留 7 天撤回能力。`,
     plain_category_label: body.action === "pause" ? "紧急广告止损" : "广告调整",
-    plain_impact_label: `预估每月${body.action === "scale" ? "增收" : "省下"} $${adGroup.monthly_impact_usd.toLocaleString("en-US")}`,
+    plain_impact_label: `预估每月${body.action === "scale" ? "增收" : "省下"} ${sym}${adGroup.monthly_impact_usd.toLocaleString("en-US")}`,
     plain_time_label: formatNowShort(now),
     is_urgent_ad_stop: body.action === "pause",
     plain_exception_note: null,
@@ -1372,7 +1194,7 @@ export function createAdActionProposal(
       },
     ],
     checkout_check_steps: [
-      { title: "同款不同尺码分开两行", passed: true, detail: "不修改商品页面与购物车逻辑。" },
+      { title: "同款不同规格分开两行", passed: true, detail: "不修改商品页面与购物车逻辑。" },
       { title: "自动折扣金额核算准确", passed: true, detail: "不改变任何折扣计算规则。" },
       { title: "0 元赠品安全不倒贴", passed: true, detail: "赠品随单规则正常。" },
       { title: "详情页与购物车 0 报错", passed: true, detail: "店铺下单体验零影响。" },
@@ -1393,7 +1215,7 @@ export function createAdActionProposal(
     ],
     gate_results: [
       { gate_code: "INTAKE_COMPLIANCE", label: "违禁词与规范", passed: true, detail: "符合广告调整审批流程" },
-      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: "按真实净利测算正向" },
+      { gate_code: "FINANCE_BOUNDARY", label: "利润底线检查", passed: true, detail: `按 ${cm3FloorPct.toFixed(1)}% 真实净利底线测算正向` },
       { gate_code: "SANDBOX_DIFF", label: "改动范围核对", passed: true, detail: "仅调整单个广告组" },
       { gate_code: "E2E_READBACK", label: "模拟下单实测", passed: true, detail: "不影响店铺结账" },
     ],
@@ -1401,9 +1223,9 @@ export function createAdActionProposal(
       { evidence_id: `EV-${proposalId}`, grade: "E", source: "真实利润核算", summary: adGroup.profit_verdict },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
-      after_cm3_pct: body.action === "pause" ? 29.1 : 28.7,
-      guardrail_floor_pct: 28.0,
+      before_cm3_pct: cm3FloorPct + 0.4,
+      after_cm3_pct: body.action === "pause" ? cm3FloorPct + 1.1 : cm3FloorPct + 0.7,
+      guardrail_floor_pct: cm3FloorPct,
       delta_pp: body.action === "pause" ? 0.7 : 0.3,
       estimated_revenue_impact_usd: adGroup.monthly_impact_usd,
       note: "调整后持续观察 7 天效果，波动异常可一键撤回。",
@@ -1442,6 +1264,8 @@ export function createVocRewriteProposal(
     throw new ControlPlaneHttpError(400, "缺少有效的差评主题编号");
   }
   const growth = getGrowthState(ctx);
+  const { store, cm3FloorPct } = resolvePackForContext(ctx);
+  const sym = store.currency_symbol;
   const cluster = growth.reviewClusters.find((c) => c.cluster_id === body.cluster_id);
   if (!cluster) {
     throw new ControlPlaneHttpError(404, `未找到差评主题 ${body.cluster_id}`);
@@ -1460,13 +1284,13 @@ export function createVocRewriteProposal(
     store_id: ctx.store_id,
     entity_gid: `gid://shopify/Product/${cluster.sku}`,
     sku_code: cluster.sku,
-    market: "US",
+    market: storeMarketCode(ctx),
     title: `差评转详情页改稿：${cluster.title}`,
     plain_title: `针对「${cluster.title}」更新详情页说明`,
     summary: `${cluster.window_label}，${cluster.rewrite_suggestion}`,
     plain_summary: cluster.rewrite_suggestion,
     plain_category_label: "详情页改稿",
-    plain_impact_label: `预估每月挽回 $${cluster.estimated_gain_usd.toLocaleString("en-US")}`,
+    plain_impact_label: `预估每月挽回 ${sym}${cluster.estimated_gain_usd.toLocaleString("en-US")}`,
     plain_time_label: formatNowShort(now),
     is_urgent_ad_stop: false,
     plain_exception_note: null,
@@ -1479,7 +1303,7 @@ export function createVocRewriteProposal(
       },
     ],
     checkout_check_steps: [
-      { title: "同款不同尺码分开两行", passed: true, detail: "不影响尺码选择与加购分两行。" },
+      { title: "同款不同规格分开两行", passed: true, detail: "不影响规格选择与加购分两行。" },
       { title: "自动折扣金额核算准确", passed: true, detail: "商品售价和活动折扣零变化。" },
       { title: "0 元赠品安全不倒贴", passed: true, detail: "不影响随单赠品。" },
       { title: "详情页与购物车 0 报错", passed: true, detail: "文字长度与手机排版正常。" },
@@ -1508,12 +1332,12 @@ export function createVocRewriteProposal(
       { evidence_id: `EV-${proposalId}`, grade: "M", source: "真实差评汇总", summary: cluster.window_label },
     ],
     cm3_impact: {
-      before_cm3_pct: 28.4,
-      after_cm3_pct: 28.5,
-      guardrail_floor_pct: 28.0,
+      before_cm3_pct: cm3FloorPct + 0.4,
+      after_cm3_pct: cm3FloorPct + 0.5,
+      guardrail_floor_pct: cm3FloorPct,
       delta_pp: 0.1,
       estimated_revenue_impact_usd: cluster.estimated_gain_usd,
-      note: "降低买错尺码或操作困惑导致的退换货。",
+      note: "降低误解操作导致的退换货。",
     },
     before_snapshot: { sku: cluster.sku, copy: cluster.before_copy },
     after_snapshot: { sku: cluster.sku, copy: cluster.after_copy },

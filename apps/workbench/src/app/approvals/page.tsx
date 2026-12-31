@@ -6,14 +6,15 @@ import type {
   FollowupCheckView,
 } from "@/lib/types";
 import { fetchLedger, fetchProposals } from "@/server/controlPlaneClient";
-import { SEED_AUTO_COMPLETED_ITEMS } from "@/server/seedData";
+import { resolveServerPageContext } from "@/server/packLoader";
 
 export const dynamic = "force-dynamic";
 
 export default async function ApprovalsPage() {
+  const ctx = await resolveServerPageContext();
   const [proposalsData, ledgerData] = await Promise.all([
-    fetchProposals(),
-    fetchLedger(),
+    fetchProposals(ctx),
+    fetchLedger(ctx),
   ]);
 
   const initialItems: ApprovalItemView[] = proposalsData.items.map((prop) => {
@@ -28,7 +29,7 @@ export default async function ApprovalsPage() {
       category_label: prop.plain_category_label ?? "店铺修改",
       impact_label:
         prop.plain_impact_label ??
-        `预估每月影响 $${prop.cm3_impact.estimated_revenue_impact_usd.toLocaleString("en-US")}`,
+        `预估每月影响 ${proposalsData.context.currency_symbol ?? "$"}${prop.cm3_impact.estimated_revenue_impact_usd.toLocaleString("en-US")}`,
       time_label: prop.plain_time_label ?? prop.updated_at.slice(11, 16),
       autonomy_level: prop.autonomy_level,
       status: prop.status,
@@ -48,9 +49,9 @@ export default async function ApprovalsPage() {
           ? prop.checkout_check_steps
           : [
               {
-                title: "同款不同尺码分开两行",
+                title: "同款不同规格分开两行",
                 passed: true,
-                detail: "模拟 24mm 与 27mm 分别加购，正确拆成 2 行。",
+                detail: "模拟不同规格分别加购，系统正确拆成 2 行。",
               },
               {
                 title: "自动折扣核算准确",
@@ -104,7 +105,7 @@ export default async function ApprovalsPage() {
     >
       <ApprovalsView
         initialItems={initialItems}
-        autoCompletedItems={proposalsData.auto_completed_items ?? SEED_AUTO_COMPLETED_ITEMS}
+        autoCompletedItems={proposalsData.auto_completed_items ?? []}
         initialRecords={initialRecords}
         initialFollowups={initialFollowups}
         storeLabel={proposalsData.context.display_name}

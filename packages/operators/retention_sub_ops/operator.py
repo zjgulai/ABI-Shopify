@@ -1,4 +1,4 @@
-"""复购、订阅与母婴生命周期运营算子封装。"""
+"""复购、订阅与跨品类生命周期运营算子封装。"""
 
 from __future__ import annotations
 
@@ -46,12 +46,12 @@ def _assert_isolation(ctx: OperatorContext, tenant_id: str, store_id: str, label
 
 
 class RetentionSubOpsOperator(DeterministicOperator):
-    """母婴人群分层召回、防流失订阅与自动化邮件流/加购诊断算子。"""
+    """跨品类人群分层召回、防流失订阅与自动化邮件流/加购诊断算子。"""
 
     _DESCRIPTOR = OperatorDescriptor(
         operator_id="op.retention_sub_ops.lifecycle",
         domain="retention_sub_ops",
-        description="吸奶器 30–60 天耗材换新分群（自动排除断奶退订）、订阅跳过预警与邮件流/加购审计。",
+        description="按行业包周期模板执行耗材换新分群（自动排除退订客户）、订阅跳过预警与邮件流/加购审计。",
         default_autonomy_level="L1",
         read_only=True,
     )

@@ -13,6 +13,7 @@ if __package__ and "." in __package__:
         OperatorResult,
         validate_operator_input,
     )
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import (
         ContractViolationError,
@@ -22,6 +23,7 @@ else:
         OperatorResult,
         validate_operator_input,
     )
+    from pack_registry import get_default_pack_registry
 
 from .engine import (
     CmWaterfallInput,
@@ -76,17 +78,28 @@ class FinanceOpsOperator(DeterministicOperator):
                 f"Invalid finance_ops operation {operation!r}; expected one of {_SUPPORTED_OPERATIONS}"
             )
         body = {k: v for k, v in payload.items() if k != "operation"}
+        reg = get_default_pack_registry()
+        brand_pack = reg.find_brand_pack(ctx.brand_id) if ctx.brand_id else None
+        if brand_pack is None:
+            found = reg.resolve_by_tenant_store(ctx.tenant_id, ctx.store_id)
+            brand_pack = found[0] if found is not None else None
 
         if operation == "cm_waterfall":
             req = validate_operator_input(CmWaterfallInput, body)
             _assert_isolation(ctx, req.tenant_id, req.store_id, "CmWaterfallInput")
-            result = compute_cm_waterfall(req)
+            result = compute_cm_waterfall(
+                req,
+                brand_pack=None if "cm3_floor_pct" in body else brand_pack,
+            )
             status = "PASS" if result.is_above_floor else "BLOCKED"
             out_payload = result.model_dump(mode="json")
         elif operation == "promo_stacking":
             req = validate_operator_input(PromoStackingInput, body)
             _assert_isolation(ctx, req.tenant_id, req.store_id, "PromoStackingInput")
-            result = simulate_promo_stacking(req)
+            result = simulate_promo_stacking(
+                req,
+                brand_pack=None if "cm3_floor_pct" in body else brand_pack,
+            )
             status = "PASS" if result.passed else "BLOCKED"
             out_payload = result.model_dump(mode="json")
         elif operation == "payment_reconciliation":
@@ -99,7 +112,9 @@ class FinanceOpsOperator(DeterministicOperator):
             req = validate_operator_input(FullFinanceReconciliationInput, body)
             _assert_isolation(ctx, req.tenant_id, req.store_id, "FullFinanceReconciliationInput")
             _assert_isolation(ctx, req.waterfall.tenant_id, req.waterfall.store_id, "waterfall")
-            wf = compute_cm_waterfall(req.waterfall)
+            raw_wf = body.get("waterfall")
+            wf_explicit = isinstance(raw_wf, dict) and "cm3_floor_pct" in raw_wf
+            wf = compute_cm_waterfall(req.waterfall, brand_pack=None if wf_explicit else brand_pack)
             promo_res = None
             recon_res = None
             ok = wf.is_above_floor
@@ -107,7 +122,12 @@ class FinanceOpsOperator(DeterministicOperator):
                 _assert_isolation(
                     ctx, req.promo_stacking.tenant_id, req.promo_stacking.store_id, "promo_stacking"
                 )
-                promo_res = simulate_promo_stacking(req.promo_stacking)
+                raw_pr = body.get("promo_stacking")
+                pr_explicit = isinstance(raw_pr, dict) and "cm3_floor_pct" in raw_pr
+                promo_res = simulate_promo_stacking(
+                    req.promo_stacking,
+                    brand_pack=None if pr_explicit else brand_pack,
+                )
                 ok = ok and promo_res.passed
             if req.reconciliation is not None:
                 _assert_isolation(

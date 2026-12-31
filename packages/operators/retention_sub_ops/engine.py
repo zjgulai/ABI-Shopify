@@ -1,4 +1,4 @@
-"""复购、订阅与母婴生命周期分群确定性算子引擎。"""
+"""复购、订阅与跨品类生命周期分群确定性算子引擎。"""
 
 from __future__ import annotations
 
@@ -6,12 +6,14 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if __package__ and "." in __package__:
-    from ..base import validate_operator_input
+    from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
-    from base import validate_operator_input
+    from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 _CENT = Decimal("0.01")
 _TENTH = Decimal("0.1")
@@ -63,33 +65,57 @@ class _StrictModel(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# 1. Maternal lifecycle cohorts
+# 1. Cross-category lifecycle cohorts (VerticalPack driven)
 # ---------------------------------------------------------------------------
 
 
+def _resolve_retention_vertical(
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+    tenant_id: str | None = None,
+    store_id: str | None = None,
+) -> Any:
+    reg = get_default_pack_registry()
+    if vertical_pack is not None:
+        if isinstance(vertical_pack, str):
+            try:
+                return reg.get_vertical_pack(vertical_pack)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown vertical_pack: {vertical_pack!r}") from exc
+        return vertical_pack
+    if brand_pack is not None:
+        resolved_brand = brand_pack
+        if isinstance(resolved_brand, str):
+            try:
+                resolved_brand = reg.get_brand_pack(resolved_brand)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+        return reg.get_vertical_pack(resolved_brand.vertical_id)
+    if tenant_id and store_id:
+        found = reg.resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            return found[1]
+    return reg.get_vertical_pack("maternal-baby")
+
+
 class CustomerLifecycleRecord(_StrictModel):
-    """单名客户生命周期与订阅状态记录。"""
+    """单名客户生命周期与订阅状态记录（支持跨类目与退订标记）。"""
 
     customer_id: str = Field(min_length=1)
     last_purchase_at: datetime
-    primary_product_category: Literal[
-        "BREAST_PUMP",
-        "PREGNANCY_GEAR",
-        "POSTPARTUM_CARE",
-        "ACCESSORY",
-        "OTHER",
-    ]
+    primary_product_category: str = Field(min_length=1)
     weaned_opt_out: bool = False
-    lifecycle_stage: Literal[
-        "LATE_PREGNANCY",
-        "POSTPARTUM_0_3M",
-        "POSTPARTUM_3_6M",
-        "POSTPARTUM_6M_PLUS",
-        "UNKNOWN",
-    ] = "UNKNOWN"
+    opt_out: bool = False
+    lifecycle_stage: str = Field(default="UNKNOWN", min_length=1)
     is_subscriber: bool = False
     consecutive_skipped_deliveries: int = Field(default=0, ge=0)
     estimated_recall_value: Decimal = Decimal("0.00")
+
+    @field_validator("primary_product_category", "lifecycle_stage")
+    @classmethod
+    def _upper_enum_str(cls, value: str) -> str:
+        return value.upper()
 
     @field_validator("last_purchase_at")
     @classmethod
@@ -109,9 +135,13 @@ class CustomerLifecycleRecord(_StrictModel):
             raise ValueError("estimated_recall_value must be >= 0")
         return _money(dec)
 
+    @property
+    def is_opted_out(self) -> bool:
+        return bool(self.weaned_opt_out or self.opt_out)
+
 
 class MaternalCohortInput(_StrictModel):
-    """母婴生命周期分群输入。"""
+    """生命周期与耗材换新分群输入。"""
 
     tenant_id: str = Field(min_length=1)
     store_id: str = Field(min_length=1)
@@ -147,13 +177,9 @@ class MaternalCohortInput(_StrictModel):
 
 
 class MaternalCohortSummary(_StrictModel):
-    """单个母婴运营人群分群汇总。"""
+    """单个生命周期运营人群分群汇总。"""
 
-    cohort_code: Literal[
-        "VALVE_MEMBRANE_REPLACEMENT_30_60D",
-        "LATE_PREG_TO_POSTPARTUM_VIP",
-        "SUBSCRIBER_CONSECUTIVE_SKIP_RISK",
-    ]
+    cohort_code: str = Field(min_length=1)
     plain_title: str
     customer_count: int
     customer_ids: tuple[str, ...]
@@ -163,7 +189,7 @@ class MaternalCohortSummary(_StrictModel):
 
 
 class MaternalCohortReport(_StrictModel):
-    """母婴人群分层召回与防流失输出。"""
+    """跨品类人群分层召回与防流失输出。"""
 
     tenant_id: str
     store_id: str
@@ -176,114 +202,127 @@ class MaternalCohortReport(_StrictModel):
     cohorts: tuple[MaternalCohortSummary, ...]
 
 
-def segment_maternal_cohorts(
+def _matches_template(
+    cust: CustomerLifecycleRecord,
+    tpl: Any,
+    idx: int,
+    age_days: float,
+) -> bool:
+    code = str(tpl.cohort_code).upper()
+    if "SKIP" in code:
+        return bool(cust.is_subscriber and cust.consecutive_skipped_deliveries >= 2)
+    if "VIP" in code or "CROSS_SELL" in code:
+        return cust.lifecycle_stage in (
+            "LATE_PREGNANCY",
+            "POSTPARTUM_0_3M",
+            "SEASONAL_CARE_VIP",
+        ) or ("VIP" in cust.lifecycle_stage)
+    # Default / index 0: consumable replacement window
+    return (
+        cust.primary_product_category in tpl.primary_categories
+        and float(tpl.window_min_days) <= age_days <= float(tpl.window_max_days)
+    )
+
+
+def _default_value_for_template(
+    data: MaternalCohortInput,
+    tpl: Any,
+    is_default_vertical: bool,
+) -> Decimal:
+    code = str(tpl.cohort_code).upper()
+    if is_default_vertical:
+        if "SKIP" in code:
+            return data.skip_save_default_value
+        if "VIP" in code or "CROSS_SELL" in code:
+            return data.vip_cross_sell_default_value
+        return data.valve_recall_default_value
+    return _money(_parse_decimal(tpl.default_recall_value, "default_recall_value"))
+
+
+def segment_lifecycle_cohorts(
     raw_input: MaternalCohortInput | dict[str, Any],
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
 ) -> MaternalCohortReport:
-    """按显式参考时间切分 3 大母婴复购/防流失人群并严格排除已断奶退订客户。"""
+    """按显式参考时间与行业包生命周期模板切分复购/防流失人群并严格排除退订客户。"""
     data = validate_operator_input(MaternalCohortInput, raw_input)
+    vp = _resolve_retention_vertical(
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+        tenant_id=data.tenant_id,
+        store_id=data.store_id,
+    )
+    templates = tuple(vp.lifecycle_templates)
+    is_default_vertical = vp.vertical_id == "maternal-baby"
 
-    valve_ids: list[str] = []
-    valve_rev = Decimal("0.00")
-    valve_weaned_excluded = 0
-
-    vip_ids: list[str] = []
-    vip_rev = Decimal("0.00")
-    vip_weaned_excluded = 0
-
-    skip_ids: list[str] = []
-    skip_rev = Decimal("0.00")
-    skip_weaned_excluded = 0
-
+    bucket_ids: list[list[str]] = [[] for _ in templates]
+    bucket_revs: list[Decimal] = [Decimal("0.00") for _ in templates]
+    bucket_excluded: list[int] = [0 for _ in templates]
     unique_targeted: set[str] = set()
-    weaned_total = 0
+    opted_out_total = 0
 
     for cust in data.customers:
         age_days = (data.reference_time - cust.last_purchase_at).total_seconds() / 86400.0
-        in_valve_window = cust.primary_product_category == "BREAST_PUMP" and 30.0 <= age_days <= 60.0
-        in_vip_stage = cust.lifecycle_stage in ("LATE_PREGNANCY", "POSTPARTUM_0_3M")
-        in_skip_risk = cust.is_subscriber and cust.consecutive_skipped_deliveries >= 2
+        matched_flags = [
+            _matches_template(cust, tpl, idx, age_days)
+            for idx, tpl in enumerate(templates)
+        ]
 
-        if cust.weaned_opt_out:
-            weaned_total += 1
-            if in_valve_window:
-                valve_weaned_excluded += 1
-            if in_vip_stage:
-                vip_weaned_excluded += 1
-            if in_skip_risk:
-                skip_weaned_excluded += 1
+        if cust.is_opted_out:
+            opted_out_total += 1
+            for idx, matched in enumerate(matched_flags):
+                if matched:
+                    bucket_excluded[idx] += 1
             continue
 
-        if in_valve_window:
-            val = (
-                cust.estimated_recall_value
-                if cust.estimated_recall_value > Decimal("0.00")
-                else data.valve_recall_default_value
-            )
-            valve_ids.append(cust.customer_id)
-            valve_rev += val
+        for idx, (tpl, matched) in enumerate(zip(templates, matched_flags)):
+            if not matched:
+                continue
+            default_val = _default_value_for_template(data, tpl, is_default_vertical)
+            val = cust.estimated_recall_value if cust.estimated_recall_value > Decimal("0.00") else default_val
+            bucket_ids[idx].append(cust.customer_id)
+            bucket_revs[idx] += val
             unique_targeted.add(cust.customer_id)
 
-        if in_vip_stage:
-            val = (
-                cust.estimated_recall_value
-                if cust.estimated_recall_value > Decimal("0.00")
-                else data.vip_cross_sell_default_value
-            )
-            vip_ids.append(cust.customer_id)
-            vip_rev += val
-            unique_targeted.add(cust.customer_id)
-
-        if in_skip_risk:
-            val = (
-                cust.estimated_recall_value
-                if cust.estimated_recall_value > Decimal("0.00")
-                else data.skip_save_default_value
-            )
-            skip_ids.append(cust.customer_id)
-            skip_rev += val
-            unique_targeted.add(cust.customer_id)
-
-    cohorts = (
+    cohorts = tuple(
         MaternalCohortSummary(
-            cohort_code="VALVE_MEMBRANE_REPLACEMENT_30_60D",
-            plain_title="吸奶器购后 30–60 天耗材换新提醒",
-            customer_count=len(valve_ids),
-            customer_ids=tuple(valve_ids),
-            excluded_weaned_count=valve_weaned_excluded,
-            recall_revenue=_money(valve_rev),
-            recommended_action="推送鸭嘴阀与隔膜换新邮件流（已自动排除断奶退订客户）",
-        ),
-        MaternalCohortSummary(
-            cohort_code="LATE_PREG_TO_POSTPARTUM_VIP",
-            plain_title="孕晚期→产后 0–3 月跨品类推荐",
-            customer_count=len(vip_ids),
-            customer_ids=tuple(vip_ids),
-            excluded_weaned_count=vip_weaned_excluded,
-            recall_revenue=_money(vip_rev),
-            recommended_action="推荐产后护理与储奶袋组合包，提供会员专属礼遇",
-        ),
-        MaternalCohortSummary(
-            cohort_code="SUBSCRIBER_CONSECUTIVE_SKIP_RISK",
-            plain_title="订阅连续跳过 2 次以上流失预警",
-            customer_count=len(skip_ids),
-            customer_ids=tuple(skip_ids),
-            excluded_weaned_count=skip_weaned_excluded,
-            recall_revenue=_money(skip_rev),
-            recommended_action="发起配送周期调整引导与灵活暂停挽留方案",
-        ),
+            cohort_code=tpl.cohort_code,
+            plain_title=tpl.plain_title,
+            customer_count=len(bucket_ids[idx]),
+            customer_ids=tuple(bucket_ids[idx]),
+            excluded_weaned_count=bucket_excluded[idx],
+            recall_revenue=_money(bucket_revs[idx]),
+            recommended_action=tpl.recommended_action,
+        )
+        for idx, tpl in enumerate(templates)
     )
 
-    total_rev = _money(valve_rev + vip_rev + skip_rev)
+    total_rev = _money(sum(bucket_revs, Decimal("0.00")))
     return MaternalCohortReport(
         tenant_id=data.tenant_id,
         store_id=data.store_id,
         currency=data.currency,
         reference_time=data.reference_time,
         total_customers=len(data.customers),
-        excluded_weaned_total=weaned_total,
+        excluded_weaned_total=opted_out_total,
         unique_targeted_customer_count=len(unique_targeted),
         total_cohort_recall_revenue=total_rev,
         cohorts=cohorts,
+    )
+
+
+def segment_maternal_cohorts(
+    raw_input: MaternalCohortInput | dict[str, Any],
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+) -> MaternalCohortReport:
+    """向后兼容别名：按活跃行业包生命周期模板执行人群分层召回与退订排除。"""
+    return segment_lifecycle_cohorts(
+        raw_input,
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
     )
 
 
@@ -299,6 +338,7 @@ class FlowMetricsInput(_StrictModel):
     flow_type: Literal[
         "ABANDONED_CART",
         "POST_PURCHASE_ANTI_LEAK",
+        "POST_PURCHASE_ONBOARDING_GUIDE",
         "CONSUMABLE_RECALL",
         "SUBSCRIPTION_WINBACK",
     ]
@@ -399,15 +439,24 @@ class RetentionFlowAuditResult(_StrictModel):
 
 def audit_retention_flows_and_upsell(
     raw_input: RetentionFlowAuditInput | dict[str, Any],
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
 ) -> RetentionFlowAuditResult:
-    """检查弃购挽回、购后防漏奶指引与购物车配件加购率/客单提升并输出优化提案。"""
+    """检查弃购挽回、购后使用指引与购物车耗材/配件加购率/客单提升并输出优化提案。"""
     data = validate_operator_input(RetentionFlowAuditInput, raw_input)
+    vp = _resolve_retention_vertical(
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+        tenant_id=data.tenant_id,
+        store_id=data.store_id,
+    )
     flow_results: list[FlowAuditItem] = []
     proposals: list[dict[str, Any]] = []
     total_rev = Decimal("0.00")
 
     abandoned_ok = False
-    anti_leak_ok = False
+    guide_ok = False
     seen_types: set[str] = set()
 
     for flow in data.flows:
@@ -442,7 +491,7 @@ def audit_retention_flows_and_upsell(
                     "benchmark_conversion_pct": str(bench),
                     "plain_summary": (
                         f"邮件流 {flow.flow_id} 转化率 {conv_pct}% 低于目标基准 {bench}%，"
-                        "建议优化首屏标题、尺寸指引或触达时间窗口。"
+                        "建议优化首屏标题、开箱使用指引或触达时间窗口。"
                     ),
                 }
             )
@@ -450,8 +499,8 @@ def audit_retention_flows_and_upsell(
             status = "HEALTHY"
             if flow.flow_type == "ABANDONED_CART":
                 abandoned_ok = True
-            if flow.flow_type == "POST_PURCHASE_ANTI_LEAK":
-                anti_leak_ok = True
+            if flow.flow_type in ("POST_PURCHASE_ANTI_LEAK", "POST_PURCHASE_ONBOARDING_GUIDE"):
+                guide_ok = True
 
         flow_results.append(
             FlowAuditItem(
@@ -473,12 +522,20 @@ def audit_retention_flows_and_upsell(
                 "plain_summary": "缺少弃购挽回邮件流，建议补充 1 小时/24 小时双段温和提醒。",
             }
         )
-    if "POST_PURCHASE_ANTI_LEAK" not in seen_types:
+    if (
+        "POST_PURCHASE_ANTI_LEAK" not in seen_types
+        and "POST_PURCHASE_ONBOARDING_GUIDE" not in seen_types
+    ):
+        guide_flow_type = (
+            "POST_PURCHASE_ONBOARDING_GUIDE"
+            if vp.vertical_id == "home-appliances"
+            else "POST_PURCHASE_ANTI_LEAK"
+        )
         proposals.append(
             {
                 "proposal_type": "RETENTION_FLOW_CREATE",
-                "flow_type": "POST_PURCHASE_ANTI_LEAK",
-                "plain_summary": "缺少购后防漏奶使用指引邮件流，建议补齐以降低尺寸误解退货。",
+                "flow_type": guide_flow_type,
+                "plain_summary": "缺少购后开箱与使用指导邮件流，建议补齐以降低预期误解退货。",
             }
         )
 
@@ -493,6 +550,11 @@ def audit_retention_flows_and_upsell(
     aov_lift_pct = _pct(aov_lift * _HUNDRED / cu.baseline_aov)
 
     if attach_rate < target_attach:
+        upsell_hint = (
+            "建议优先展示原厂 HEPA-13 滤芯与香薰棉片一键加购模块。"
+            if vp.vertical_id == "home-appliances"
+            else "建议优先展示高频替换耗材与原厂配件一键加购模块。"
+        )
         proposals.append(
             {
                 "proposal_type": "CART_UPSELL_OPTIMIZE",
@@ -500,8 +562,8 @@ def audit_retention_flows_and_upsell(
                 "target_attach_rate_pct": str(target_attach),
                 "aov_lift_amount": str(aov_lift),
                 "plain_summary": (
-                    f"购物车配件加购率 {attach_rate}% 低于目标 {target_attach}%，"
-                    "建议优先展示储奶袋与备用鸭嘴阀一键加购模块。"
+                    f"购物车耗材配件加购率 {attach_rate}% 低于目标 {target_attach}%，"
+                    f"{upsell_hint}"
                 ),
             }
         )
@@ -511,7 +573,7 @@ def audit_retention_flows_and_upsell(
         store_id=data.store_id,
         currency=data.currency,
         abandoned_cart_healthy=abandoned_ok,
-        anti_leak_guide_healthy=anti_leak_ok,
+        anti_leak_guide_healthy=guide_ok,
         total_flow_revenue=_money(total_rev),
         upsell_attach_rate_pct=attach_rate,
         upsell_target_attach_rate_pct=target_attach,

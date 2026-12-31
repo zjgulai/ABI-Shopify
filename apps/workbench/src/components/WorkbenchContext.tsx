@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -9,7 +10,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { MarketCode, StoreSummary } from "@/lib/types";
+import type {
+  BrandSummary,
+  MarketCode,
+  PacksListResponse,
+  StoreSummary,
+} from "@/lib/types";
 
 export type WorkbenchTheme = "light" | "dark";
 
@@ -18,90 +24,58 @@ export interface MarketOption {
   label: string;
 }
 
-const DEFAULT_STORES: StoreSummary[] = [
-  {
-    store_id: "str_momcozy_us",
-    slug: "momcozy-us",
-    tenant_id: "tnt_momcozy",
-    brand_id: "brd_momcozy",
-    myshopify_domain: "momcozy-us.myshopify.com",
-    display_name: "Momcozy 美国站",
-    currency_code: "USD",
-    currency_symbol: "$",
-    status_label: "运行中",
-    status_code: "ACTIVE",
-    sku_count_label: "1,284 个在售",
-    tax_note: "美国州税口径",
-    market_label: "USD $",
-    isolation_note: "权限：允许草拟修改，上线需人工确认 · 数据隔离：已开启",
-  },
-  {
-    store_id: "str_momcozy_eu",
-    slug: "momcozy-eu",
-    tenant_id: "tnt_momcozy",
-    brand_id: "brd_momcozy",
-    myshopify_domain: "momcozy-eu.myshopify.com",
-    display_name: "Momcozy 欧洲站",
-    currency_code: "EUR",
-    currency_symbol: "€",
-    status_label: "运行中",
-    status_code: "ACTIVE",
-    sku_count_label: "846 个在售",
-    tax_note: "含 VAT / IOSS 税率",
-    market_label: "EUR €",
-    isolation_note: "权限：独立欧元与 VAT 税率口径 · 德/法/意/西 4 语种隔离",
-  },
-  {
-    store_id: "str_momcozy_uk",
-    slug: "momcozy-uk",
-    tenant_id: "tnt_momcozy",
-    brand_id: "brd_momcozy",
-    myshopify_domain: "momcozy-uk.myshopify.com",
-    display_name: "Momcozy 英国站",
-    currency_code: "GBP",
-    currency_symbol: "£",
-    status_label: "准备就绪",
-    status_code: "READY",
-    sku_count_label: "612 个在售",
-    tax_note: "英标插头独立库",
-    market_label: "GBP £",
-    isolation_note: "权限：独立英镑结算口径 · 英标插头独立校验",
-  },
-  {
-    store_id: "str_momcozy_ca",
-    slug: "momcozy-ca",
-    tenant_id: "tnt_momcozy",
-    brand_id: "brd_momcozy",
-    myshopify_domain: "momcozy-ca.myshopify.com",
-    display_name: "Momcozy 加拿大站",
-    currency_code: "CAD",
-    currency_symbol: "CAD $",
-    status_label: "待接入",
-    status_code: "PROVISIONING",
-    sku_count_label: "筹备中（18 个核心品）",
-    tax_note: "英法双语预配置",
-    market_label: "CAD $",
-    isolation_note: "权限：筹备期仅允许向导测试与草稿建档",
-  },
-];
+const MARKET_LABEL_MAP: Record<Exclude<MarketCode, "ALL">, string> = {
+  US: "美",
+  EU: "欧",
+  UK: "英",
+  CA: "加",
+  DE: "德",
+  FR: "法",
+  IT: "意",
+  ES: "西",
+  SE: "瑞",
+};
 
-const DEFAULT_MARKET_OPTIONS: MarketOption[] = [
-  { code: "ALL", label: "全部" },
-  { code: "US", label: "美" },
-  { code: "EU", label: "欧" },
-  { code: "UK", label: "英" },
-];
+export const THEME_STORAGE_KEY = "abi_workbench_theme_v2";
+export const BRAND_STORAGE_KEY = "abi_workbench_brand_v2";
+export const STORE_STORAGE_KEY = "abi_workbench_store_v2";
 
-const EU_MARKET_OPTIONS: MarketOption[] = [
-  { code: "ALL", label: "全部欧洲" },
-  { code: "DE", label: "德" },
-  { code: "FR", label: "法" },
-  { code: "IT", label: "意" },
-  { code: "ES", label: "西" },
-];
+function writeCookie(name: string, value: string): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+}
 
-const THEME_STORAGE_KEY = "momcozy_workbench_theme_v1";
-const STORE_STORAGE_KEY = "momcozy_workbench_store_v1";
+function hasContextCookie(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  return /(?:^|;\s*)(?:abi_brand_id|abi_tenant_id|abi_store_id)=/.test(document.cookie);
+}
+
+function persistSelection(brand: BrandSummary, store: StoreSummary): void {
+  writeCookie("abi_brand_id", brand.brand_id);
+  writeCookie("abi_tenant_id", brand.tenant_id);
+  writeCookie("abi_store_id", store.store_id);
+  try {
+    window.localStorage.setItem(BRAND_STORAGE_KEY, brand.brand_id);
+    window.localStorage.setItem(STORE_STORAGE_KEY, store.store_id);
+  } catch {
+    // 忽略无痕模式存储限制
+  }
+  if (typeof document !== "undefined") {
+    document.title = `${brand.workbench_title} — 店铺经营与审批工作台`;
+  }
+}
+
+function toMarketCode(raw: string): Exclude<MarketCode, "ALL"> | null {
+  const up = raw.trim().toUpperCase();
+  if (up in MARKET_LABEL_MAP) {
+    return up as Exclude<MarketCode, "ALL">;
+  }
+  return null;
+}
 
 interface WorkbenchContextValue {
   marketFilter: MarketCode;
@@ -111,6 +85,9 @@ interface WorkbenchContextValue {
   pendingL2Count: number;
   urgentStopCount: number;
   setPendingCounts: (total: number, l2: number, urgentStop?: number) => void;
+  brands: BrandSummary[];
+  activeBrand: BrandSummary;
+  selectBrand: (brandId: string, storeId?: string) => void;
   activeStoreId: string;
   setActiveStoreId: (storeId: string) => void;
   stores: StoreSummary[];
@@ -124,6 +101,8 @@ interface WorkbenchContextValue {
 const WorkbenchContext = createContext<WorkbenchContextValue | null>(null);
 
 interface WorkbenchProviderProps {
+  initialBrand: BrandSummary;
+  initialStoreId: string;
   initialPendingCount: number;
   initialPendingL2Count: number;
   initialUrgentStopCount: number;
@@ -131,21 +110,58 @@ interface WorkbenchProviderProps {
 }
 
 export function WorkbenchProvider({
+  initialBrand,
+  initialStoreId,
   initialPendingCount,
   initialPendingL2Count,
   initialUrgentStopCount,
   children,
 }: WorkbenchProviderProps) {
+  const router = useRouter();
   const [marketFilter, setMarketFilter] = useState<MarketCode>("ALL");
   const [pendingCount, setPendingCount] = useState(initialPendingCount);
   const [pendingL2Count, setPendingL2Count] = useState(initialPendingL2Count);
   const [urgentStopCount, setUrgentStopCount] = useState(initialUrgentStopCount);
-  const [stores, setStores] = useState<StoreSummary[]>(DEFAULT_STORES);
-  const [activeStoreId, setActiveStoreIdState] = useState<string>("str_momcozy_us");
+  // SSR 阶段仅注入当前活跃品牌，严禁将非活跃品牌序列化进 RSC Payload
+  const [brands, setBrands] = useState<BrandSummary[]>([initialBrand]);
+  const [activeBrandId, setActiveBrandId] = useState<string>(initialBrand.brand_id);
+  const [stores, setStores] = useState<StoreSummary[]>(initialBrand.stores);
+  const [activeStoreId, setActiveStoreIdState] = useState<string>(
+    initialBrand.stores.some((s) => s.store_id === initialStoreId)
+      ? initialStoreId
+      : initialBrand.default_store_id,
+  );
   const [theme, setTheme] = useState<WorkbenchTheme>("light");
   const [hydrated, setHydrated] = useState(false);
 
-  // 客户端安全恢复偏好，避免服务端与客户端渲染不一致
+  const activeBrand = useMemo(() => {
+    return (
+      brands.find((b) => b.brand_id === activeBrandId) ??
+      brands[0] ??
+      initialBrand
+    );
+  }, [brands, activeBrandId, initialBrand]);
+
+  const activeStore = useMemo(() => {
+    return (
+      stores.find((item) => item.store_id === activeStoreId) ??
+      activeBrand.stores.find((item) => item.store_id === activeStoreId) ??
+      stores[0] ??
+      activeBrand.stores[0]
+    );
+  }, [stores, activeBrand.stores, activeStoreId]);
+
+  const storeHeaders = useMemo<Record<string, string>>(
+    () => ({
+      "x-tenant-id": activeBrand.tenant_id,
+      "x-brand-id": activeBrand.brand_id,
+      "x-store-id": activeStore.store_id,
+      "x-myshopify-domain": activeStore.myshopify_domain,
+    }),
+    [activeBrand.brand_id, activeBrand.tenant_id, activeStore.myshopify_domain, activeStore.store_id],
+  );
+
+  // 客户端安全恢复主题偏好与同品牌站点记忆
   useEffect(() => {
     try {
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -155,16 +171,44 @@ export function WorkbenchProvider({
       } else {
         document.documentElement.setAttribute("data-theme", "light");
       }
-      const savedStore = window.localStorage.getItem(STORE_STORAGE_KEY);
-      if (savedStore && DEFAULT_STORES.some((s) => s.store_id === savedStore)) {
-        setActiveStoreIdState(savedStore);
+      if (!hasContextCookie()) {
+        const savedStore = window.localStorage.getItem(STORE_STORAGE_KEY);
+        if (savedStore && initialBrand.stores.some((s) => s.store_id === savedStore)) {
+          setActiveStoreIdState(savedStore);
+        }
       }
     } catch {
       document.documentElement.setAttribute("data-theme", "light");
     } finally {
       setHydrated(true);
     }
-  }, []);
+  }, [initialBrand.stores]);
+
+  // 客户端挂载后异步拉取全部品牌包供顶栏多品牌切换弹层展示
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v2/packs", {
+      cache: "no-store",
+      headers: {
+        "x-tenant-id": initialBrand.tenant_id,
+        "x-brand-id": initialBrand.brand_id,
+        "x-store-id": initialStoreId,
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: PacksListResponse | null) => {
+        if (!active || !payload || !Array.isArray(payload.brands) || payload.brands.length === 0) {
+          return;
+        }
+        setBrands(payload.brands);
+      })
+      .catch(() => {
+        // 离线或弱网时保持当前活跃品牌
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialBrand.brand_id, initialBrand.tenant_id, initialStoreId]);
 
   useEffect(() => {
     if (!hydrated) {
@@ -178,15 +222,60 @@ export function WorkbenchProvider({
     }
   }, [theme, hydrated]);
 
-  const setActiveStoreId = useCallback((storeId: string) => {
-    setActiveStoreIdState(storeId);
-    setMarketFilter("ALL");
-    try {
-      window.localStorage.setItem(STORE_STORAGE_KEY, storeId);
-    } catch {
-      // 忽略无痕模式存储限制
+  useEffect(() => {
+    if (!hydrated) {
+      return;
     }
-  }, []);
+    document.title = `${activeBrand.workbench_title} — 店铺经营与审批工作台`;
+  }, [activeBrand.workbench_title, hydrated]);
+
+  const selectBrand = useCallback(
+    (brandId: string, storeId?: string) => {
+      const targetBrand = brands.find(
+        (b) => b.brand_id === brandId || b.legacy_brand_ids.includes(brandId),
+      );
+      if (!targetBrand) {
+        return;
+      }
+      const targetStore =
+        (storeId ? targetBrand.stores.find((s) => s.store_id === storeId) : undefined) ??
+        targetBrand.stores.find((s) => s.store_id === targetBrand.default_store_id) ??
+        targetBrand.stores[0];
+      if (!targetStore) {
+        return;
+      }
+      setActiveBrandId(targetBrand.brand_id);
+      setStores(targetBrand.stores);
+      setActiveStoreIdState(targetStore.store_id);
+      setMarketFilter("ALL");
+      persistSelection(targetBrand, targetStore);
+      router.refresh();
+    },
+    [brands, router],
+  );
+
+  const setActiveStoreId = useCallback(
+    (storeId: string) => {
+      const inCurrent =
+        stores.find((s) => s.store_id === storeId) ??
+        activeBrand.stores.find((s) => s.store_id === storeId);
+      if (inCurrent) {
+        setActiveStoreIdState(inCurrent.store_id);
+        setMarketFilter("ALL");
+        persistSelection(activeBrand, inCurrent);
+        router.refresh();
+        return;
+      }
+      for (const candidate of brands) {
+        const found = candidate.stores.find((s) => s.store_id === storeId);
+        if (found) {
+          selectBrand(candidate.brand_id, found.store_id);
+          return;
+        }
+      }
+    },
+    [activeBrand, brands, router, selectBrand, stores],
+  );
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
@@ -203,49 +292,51 @@ export function WorkbenchProvider({
     [],
   );
 
-  const activeStore = useMemo(() => {
-    return stores.find((item) => item.store_id === activeStoreId) ?? stores[0] ?? DEFAULT_STORES[0];
-  }, [stores, activeStoreId]);
-
-  const storeHeaders = useMemo<Record<string, string>>(
-    () => ({
-      "x-tenant-id": activeStore.tenant_id,
-      "x-brand-id": activeStore.brand_id,
-      "x-store-id": activeStore.store_id,
-      "x-myshopify-domain": activeStore.myshopify_domain,
-    }),
-    [activeStore],
-  );
-
   const marketOptions = useMemo<MarketOption[]>(() => {
-    if (activeStore.store_id === "str_momcozy_eu") {
-      return EU_MARKET_OPTIONS;
+    const isEu =
+      activeStore.market_code?.toUpperCase() === "EU" ||
+      activeStore.currency_code === "EUR";
+    if (isEu) {
+      const subMarkets = (activeStore.markets ?? ["DE", "FR", "IT", "ES"])
+        .map(toMarketCode)
+        .filter((c): c is Exclude<MarketCode, "ALL"> => c !== null && c !== "EU");
+      const uniqueSub = Array.from(new Set(subMarkets));
+      return [
+        { code: "ALL", label: "全部欧洲" },
+        ...uniqueSub.map((code) => ({ code, label: MARKET_LABEL_MAP[code] })),
+      ];
     }
-    return DEFAULT_MARKET_OPTIONS;
-  }, [activeStore.store_id]);
+    const brandMarkets = activeBrand.stores
+      .map((s) => toMarketCode(s.market_code ?? ""))
+      .filter((c): c is Exclude<MarketCode, "ALL"> => c !== null);
+    const uniqueMarkets = Array.from(new Set(brandMarkets)).slice(0, 4);
+    return [
+      { code: "ALL", label: "全部" },
+      ...uniqueMarkets.map((code) => ({ code, label: MARKET_LABEL_MAP[code] })),
+    ];
+  }, [activeBrand.stores, activeStore.currency_code, activeStore.market_code, activeStore.markets]);
 
   const refreshStores = useCallback(async () => {
     try {
       const res = await fetch("/api/v2/stores", {
         cache: "no-store",
-        headers: {
-          "x-tenant-id": activeStore.tenant_id,
-          "x-brand-id": activeStore.brand_id,
-          "x-store-id": activeStore.store_id,
-          "x-myshopify-domain": activeStore.myshopify_domain,
-        },
+        headers: storeHeaders,
       });
       if (!res.ok) {
         return;
       }
       const payload = (await res.json()) as { stores?: StoreSummary[] };
-      if (Array.isArray(payload.stores) && payload.stores.length > 0) {
+      if (
+        Array.isArray(payload.stores) &&
+        payload.stores.length > 0 &&
+        payload.stores.every((s) => s.tenant_id === activeBrand.tenant_id)
+      ) {
         setStores(payload.stores);
       }
     } catch {
-      // 离线模式下保留默认店铺清单
+      // 离线模式下保留当前品牌站点清单
     }
-  }, [activeStore.brand_id, activeStore.myshopify_domain, activeStore.store_id, activeStore.tenant_id]);
+  }, [activeBrand.tenant_id, storeHeaders]);
 
   useEffect(() => {
     void refreshStores();
@@ -261,6 +352,9 @@ export function WorkbenchProvider({
         pendingL2Count,
         urgentStopCount,
         setPendingCounts,
+        brands,
+        activeBrand,
+        selectBrand,
         activeStoreId,
         setActiveStoreId,
         stores,

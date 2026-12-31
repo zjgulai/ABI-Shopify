@@ -21,7 +21,7 @@ interface StrategyMediaPanelProps {
 }
 
 export function StrategyMediaPanel({ mode }: StrategyMediaPanelProps) {
-  const { activeStoreId, storeHeaders, setPendingCounts } = useWorkbenchState();
+  const { activeStoreId, storeHeaders, setPendingCounts, activeBrand } = useWorkbenchState();
   const [payload, setPayload] = useState<CatalogStrategyMediaPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -109,7 +109,7 @@ export function StrategyMediaPanel({ mode }: StrategyMediaPanelProps) {
         body: JSON.stringify({
           sku: payload.hero_product.sku,
           core_selling_point: payload.hero_product.core_selling_point,
-          actor_id: "l.chen@momcozy.ops",
+          actor_id: activeBrand.operator_handle,
         }),
       });
       const json = (await res.json()) as Partial<StrategyMediaPackageDraftResponse> & {
@@ -356,7 +356,7 @@ export function StrategyMediaPanel({ mode }: StrategyMediaPanelProps) {
 
   const strategyPricingColumn = (
     <div className="space-y-4 min-w-0">
-      {/* M10 单一主卖点深绿徽章卡 */}
+      {/* 主推单品单一主卖点深绿徽章卡 */}
       <article className="rounded-lg bg-store-green text-on-store-green border border-hairline p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
@@ -396,7 +396,7 @@ export function StrategyMediaPanel({ mode }: StrategyMediaPanelProps) {
             四角色定价与券后净利率矩阵
           </h3>
           <span className="text-xs text-on-cream-muted font-mono tabular-nums">
-            底线 ≥ {payload.decision_cards.cm3_floor_pct.toFixed(1)}%
+            {`底线 ≥ ${payload.decision_cards.cm3_floor_pct.toFixed(1)}%`}
           </span>
         </div>
 
@@ -561,7 +561,7 @@ export function StrategyMediaPanel({ mode }: StrategyMediaPanelProps) {
             {payload.decision_cards.breakeven_and_target_display}
           </div>
           <div className="text-xs text-on-cream-muted">
-            净利安全底线 {payload.decision_cards.cm3_floor_pct.toFixed(1)}% · 跌破自动拦截
+            {`净利安全底线 ${payload.decision_cards.cm3_floor_pct.toFixed(1)}% · 跌破自动拦截`}
           </div>
         </article>
 

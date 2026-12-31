@@ -13,9 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
     from ..compliance_ops.engine import ComplianceProductInput, audit_product_compliance
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError, validate_operator_input
     from compliance_ops.engine import ComplianceProductInput, audit_product_compliance
+    from pack_registry import get_default_pack_registry
 
 DEFAULT_CM3_FLOOR_PCT = Decimal("28.0")
 DEFAULT_MAX_PLUGINS = 6
@@ -426,19 +428,69 @@ class LaunchpadStep4Input(_StrictModel):
     known_target_paths: list[str] | None = None
 
 
+def _resolve_step5_defaults(tenant_id: str, store_id: str) -> dict[str, Any]:
+    """Resolve neutral or pack-driven default checkout E2E parameters without hardcoded brands."""
+    defaults: dict[str, Any] = {
+        "product_path": "/products/flagship-item",
+        "sku": "SKU-HERO-01",
+        "product_title": "Store Flagship Product",
+        "unit_price": Decimal("139.99"),
+        "auto_discount_rate": Decimal("0.15"),
+        "gift_sku": "SKU-GIFT-01",
+        "gift_rule_id": "#R-GIFT",
+        "gift_title": "Complimentary Accessory Gift Pack",
+        "gift_threshold": Decimal("200.00"),
+    }
+    found = get_default_pack_registry().resolve_by_tenant_store(tenant_id, store_id)
+    if found is None:
+        return defaults
+    brand_pack, _vp, store_spec = found
+    sm_fix = brand_pack.demo_fixtures.get("strategy_media") or {}
+    lp_fix_by_store = (brand_pack.demo_fixtures.get("launchpad") or {}).get("by_store") or {}
+    lp_fix = lp_fix_by_store.get(store_id) or next(iter(lp_fix_by_store.values()), {})
+    roles = sm_fix.get("sku_roles") or []
+    main_role = next((r for r in roles if r.get("role") == "MAIN"), {})
+    gift_role = next((r for r in roles if r.get("role") == "GIFT"), {})
+    hero_sku = str(main_role.get("sku") or sm_fix.get("hero_sku") or defaults["sku"])
+    slug_part = re.sub(r"[^a-z0-9]+", "-", hero_sku.lower()).strip("-") or "flagship-item"
+    rate = store_spec.fx_rate_decimal
+    raw_price = Decimal(str(main_role.get("target_price") or "139.99"))
+    scaled_price = (raw_price * rate).quantize(Decimal("0.01"))
+    scaled_threshold = (Decimal("200.00") * rate).quantize(Decimal("0.01"))
+    gift_ref = str(
+        sm_fix.get("gift_exception_ref")
+        or (brand_pack.default_exceptions[0].rule_ref if brand_pack.default_exceptions else "#R-GIFT")
+    )
+    return {
+        "product_path": f"/products/{slug_part}",
+        "sku": hero_sku,
+        "product_title": str(
+            sm_fix.get("product_name") or main_role.get("title") or defaults["product_title"]
+        ),
+        "unit_price": scaled_price,
+        "auto_discount_rate": Decimal("0.15"),
+        "gift_sku": str(
+            lp_fix.get("e2e_gift_sku") or gift_role.get("sku") or defaults["gift_sku"]
+        ),
+        "gift_rule_id": gift_ref,
+        "gift_title": str(gift_role.get("title") or defaults["gift_title"]),
+        "gift_threshold": scaled_threshold,
+    }
+
+
 class LaunchpadStep5Input(_StrictModel):
     """第 5 步：模拟下单压测配置（透传至 sandbox.checkout_e2e）。"""
 
     tenant_id: str = Field(min_length=1)
     store_id: str = Field(min_length=1)
-    product_path: str = "/products/s12-pro"
-    sku: str = "SKU-MC-S12P"
-    product_title: str = "Momcozy S12 Pro Wearable Breast Pump"
+    product_path: str = "/products/flagship-item"
+    sku: str = "SKU-HERO-01"
+    product_title: str = "Store Flagship Product"
     unit_price: Decimal = Decimal("139.99")
     auto_discount_rate: Decimal = Decimal("0.15")
-    gift_sku: str = "SKU-MC-G04"
-    gift_rule_id: str = "#R-042"
-    gift_title: str = "Momcozy Flange Insert Gift Pack"
+    gift_sku: str = "SKU-GIFT-01"
+    gift_rule_id: str = "#R-GIFT"
+    gift_title: str = "Complimentary Accessory Gift Pack"
     gift_threshold: Decimal = Decimal("200.00")
     simulate_merge_bug: bool = False
     simulate_discount_drift: bool = False
@@ -447,6 +499,22 @@ class LaunchpadStep5Input(_StrictModel):
     simulate_missing_jsonld: bool = False
     simulate_missing_webmcp: bool = False
     force_runner: Literal["local_http_verifier", "playwright_chromium"] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _inject_pack_defaults(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        tenant_id = str(data.get("tenant_id") or "").strip()
+        store_id = str(data.get("store_id") or "").strip()
+        if not tenant_id or not store_id:
+            return data
+        defaults = _resolve_step5_defaults(tenant_id, store_id)
+        merged = dict(data)
+        for key, val in defaults.items():
+            if key not in merged or merged[key] is None:
+                merged[key] = val
+        return merged
 
     @field_validator("unit_price", "auto_discount_rate", "gift_threshold", mode="before")
     @classmethod
@@ -563,16 +631,39 @@ def run_launchpad_step5_e2e(
 
 def evaluate_launchpad_state(
     raw_input: LaunchpadStateInput | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
 ) -> LaunchpadStateResult:
     """按 6 步硬门禁顺序评估开站/迁移准备度，未全过前第 6 步保持硬锁。"""
     data = validate_operator_input(LaunchpadStateInput, raw_input)
     all_warnings: list[str] = []
 
+    reg = get_default_pack_registry()
+    resolved_brand = brand_pack
+    resolved_vertical = vertical_pack
+    if isinstance(resolved_brand, str):
+        resolved_brand = reg.get_brand_pack(resolved_brand)
+    if isinstance(resolved_vertical, str):
+        resolved_vertical = reg.get_vertical_pack(resolved_vertical)
+    if resolved_brand is None:
+        found = reg.resolve_by_tenant_store(data.tenant_id, data.store_id)
+        if found is not None:
+            resolved_brand = found[0]
+            if resolved_vertical is None:
+                resolved_vertical = found[1]
+    if resolved_brand is not None and resolved_vertical is None:
+        resolved_vertical = reg.get_vertical_pack(resolved_brand.vertical_id)
+
+    min_cm3_floor = (
+        resolved_brand.cm3_floor_pct if resolved_brand is not None else DEFAULT_CM3_FLOOR_PCT
+    )
+
     # Step 1: 选品与定位
     s1_reasons: list[str] = []
-    if data.step1.cm3_floor_pct < DEFAULT_CM3_FLOOR_PCT:
+    if data.step1.cm3_floor_pct < min_cm3_floor:
         s1_reasons.append(
-            f"贡献毛利底线 {data.step1.cm3_floor_pct}% 低于硬门槛 {DEFAULT_CM3_FLOOR_PCT}%。"
+            f"贡献毛利底线 {data.step1.cm3_floor_pct}% 低于硬门槛 {min_cm3_floor}%。"
         )
     if not data.step1.selected_hero_skus:
         s1_reasons.append("尚未选择首批主推商品 SKU。")
@@ -670,7 +761,11 @@ def evaluate_launchpad_state(
             raise ContractViolationError(
                 f"Isolation mismatch for product SKU '{prod.sku}' in launchpad step 4"
             )
-        audit = audit_product_compliance(prod)
+        audit = audit_product_compliance(
+            prod,
+            brand_pack=resolved_brand,
+            vertical_pack=resolved_vertical,
+        )
         if audit.passed:
             passed_skus.append(prod.sku)
         else:
@@ -800,9 +895,16 @@ def evaluate_launchpad_state(
 
 def complete_launchpad_handoff(
     raw_input: LaunchpadStateInput | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
 ) -> LaunchpadHandoffResult:
     """执行第 6 步正式开站移交：前置 1–5 步任一未过即硬锁并保持 PROVISIONING。"""
-    state = evaluate_launchpad_state(raw_input)
+    state = evaluate_launchpad_state(
+        raw_input,
+        brand_pack=brand_pack,
+        vertical_pack=vertical_pack,
+    )
     if not state.step6_unlocked:
         reasons = tuple(
             f"第{step.step_number}步（{step.title}）：{'; '.join(step.blocking_reasons)}"

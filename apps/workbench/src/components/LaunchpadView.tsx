@@ -7,16 +7,22 @@ import type {
   LaunchpadMode,
   LaunchpadRunE2EResponse,
   LaunchpadStatePayload,
+  OnboardingActivationPlan,
 } from "@/lib/types";
+import { SmartOnboardingCard } from "./SmartOnboardingCard";
 import { E2EReplayDrawer } from "./StateFeedbackCards";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
 interface LaunchpadViewProps {
   initialState: LaunchpadStatePayload;
+  initialOnboardingPlan?: OnboardingActivationPlan | null;
 }
 
-export function LaunchpadView({ initialState }: LaunchpadViewProps) {
+export function LaunchpadView({
+  initialState,
+  initialOnboardingPlan,
+}: LaunchpadViewProps) {
   const { activeStoreId, storeHeaders, refreshStores } = useWorkbenchState();
   const [state, setState] = useState<LaunchpadStatePayload>(initialState);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -246,6 +252,14 @@ export function LaunchpadView({ initialState }: LaunchpadViewProps) {
             ) : null}
           </div>
         ) : null}
+
+        {/* 第 1 步：3 问智能画像启用器 */}
+        <SmartOnboardingCard
+          initialPlan={initialOnboardingPlan}
+          onApplied={(result) =>
+            setNotice({ tone: "success", text: result.message })
+          }
+        />
 
         {/* 左 8 / 右 4 向导主布局 */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

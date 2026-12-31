@@ -58,6 +58,7 @@ RUN apt-get update && \
 WORKDIR /app
 COPY packages ./packages
 COPY schemas ./schemas
+COPY packs ./packs
 RUN chmod -R a+rX /app
 
 USER 10001:10001

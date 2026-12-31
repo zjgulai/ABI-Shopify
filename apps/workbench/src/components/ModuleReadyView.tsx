@@ -36,7 +36,7 @@ export function ModuleReadyView({
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-forest-elevated border border-hairline text-xs text-primary-80 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-primary-80" aria-hidden="true" />
-                Momcozy 美国站运行正常
+                当前站点运行正常
               </span>
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight flex items-center gap-3">

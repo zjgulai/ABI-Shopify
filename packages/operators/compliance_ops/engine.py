@@ -12,34 +12,42 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 METAFIELD_MAX_BYTES = 131_072  # 128 KiB UTF-8 byte ceiling
 
-MARKET_REQUIRED_CERTS: dict[str, tuple[str, ...]] = {
-    "US": ("FDA", "CPC"),
-    "EU": ("CE",),
-}
 
-DEFAULT_REQUIRED_SPECS: tuple[str, ...] = ("material", "bpa_free")
+def _load_default_profile() -> tuple[
+    dict[str, tuple[str, ...]],
+    tuple[str, ...],
+    tuple[str, ...],
+]:
+    reg = get_default_pack_registry()
+    vp = reg.get_vertical_pack("maternal-baby")
+    trademarks: list[str] = []
+    for bp in reg.list_brand_packs():
+        if bp.vertical_id == vp.vertical_id:
+            for brand in bp.competitor_trademarks:
+                if brand not in trademarks:
+                    trademarks.append(brand)
+                parts = brand.split()
+                if len(parts) == 2 and parts[1].lower() == "baby" and parts[0] not in trademarks:
+                    trademarks.append(parts[0])
+    return (
+        dict(vp.compliance_profile.market_required_certs),
+        tuple(vp.compliance_profile.required_specs),
+        tuple(trademarks),
+    )
 
-DEFAULT_COMPETITOR_TRADEMARKS: tuple[str, ...] = (
-    "Medela",
-    "Spectra",
-    "Elvie",
-    "Willow",
-    "BabyBjörn",
-    "BabyBjorn",
-    "Hatch",
-    "Nanit",
-    "Owlet",
-    "Lansinoh",
+
+MARKET_REQUIRED_CERTS, DEFAULT_REQUIRED_SPECS, DEFAULT_COMPETITOR_TRADEMARKS = (
+    _load_default_profile()
 )
 
-_MEDICAL_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cure_mastitis", re.compile(r"\bcure(?:s|d|ing)?\s+mastitis\b", re.IGNORECASE)),
-    ("prevent_sids", re.compile(r"\bprevent(?:s|ed|ing)?\s+sids\b", re.IGNORECASE)),
+_GENERIC_MEDICAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "clinically_proven_to_cure",
         re.compile(r"\bclinically\s+proven\s+to\s+cure\b", re.IGNORECASE),
@@ -49,28 +57,63 @@ _MEDICAL_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"\bfda[-\s]+approved\s+(?:treatment|cure|drug|therapy)\b", re.IGNORECASE),
     ),
     (
-        "treat_medical_condition",
-        re.compile(
-            r"\btreat(?:s|ed|ing)?\s+(?:mastitis|engorgement|postpartum\s+depression|infant\s+reflux|jaundice)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
         "cure_medical_condition",
         re.compile(
-            r"\bcure(?:s|d|ing)?\s+(?:postpartum\s+depression|infection|allergy|colic|eczema)\b",
+            r"\bcure(?:s|d|ing)?\s+(?:infection|allergy|eczema|asthma|disease)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "diagnose_medical_condition",
-        re.compile(r"\bdiagnos(?:e|es|ed|ing)\s+(?:disease|condition|mastitis|infection)\b", re.IGNORECASE),
+        re.compile(r"\bdiagnos(?:e|es|ed|ing)\s+(?:disease|condition|infection)\b", re.IGNORECASE),
     ),
 )
 
-_ALLOWED_COMPATIBILITY_PREFIX_RE = re.compile(
-    r"(?:compatible\s+with|fits|works\s+with)\s+(?:the\s+)?$",
-    re.IGNORECASE,
+
+def _compile_forbidden_term(term: str) -> re.Pattern[str]:
+    cleaned = term.strip()
+    if re.search(r"[\u4e00-\u9fff]", cleaned):
+        return re.compile(r"\s*".join(re.escape(p) for p in cleaned.split()))
+    parts: list[str] = []
+    for tok in cleaned.split():
+        low = tok.lower()
+        if low == "cure":
+            parts.append(r"cure(?:s|d|ing)?")
+        elif low == "prevent":
+            parts.append(r"prevent(?:s|ed|ing)?")
+        elif low == "treat":
+            parts.append(r"treat(?:s|ed|ing)?")
+        elif low == "kill":
+            parts.append(r"kill(?:s|ed|ing)?")
+        elif low == "treatment":
+            parts.append(r"(?:treatment|cure|drug|therapy)")
+        else:
+            parts.append(re.escape(tok))
+    expr = r"[-\s]+".join(parts)
+    prefix = r"\b" if cleaned and cleaned[0].isalnum() else ""
+    suffix = r"\b" if cleaned and cleaned[-1].isalnum() else ""
+    return re.compile(f"{prefix}{expr}{suffix}", re.IGNORECASE)
+
+
+def _build_claim_patterns(forbidden_terms: tuple[str, ...]) -> tuple[tuple[str, re.Pattern[str]], ...]:
+    compiled: list[tuple[str, re.Pattern[str]]] = [
+        (term, _compile_forbidden_term(term))
+        for term in forbidden_terms
+        if term.strip()
+    ]
+    compiled.extend(_GENERIC_MEDICAL_PATTERNS)
+    return tuple(compiled)
+
+
+def _build_compat_prefix_re(prefixes: tuple[str, ...]) -> re.Pattern[str]:
+    cleaned = [r"\s+".join(re.escape(w) for w in p.strip().split()) for p in prefixes if p.strip()]
+    if not cleaned:
+        cleaned = [r"compatible\s+with", r"fits", r"works\s+with"]
+    return re.compile(rf"(?:{'|'.join(cleaned)})\s+(?:the\s+)?$", re.IGNORECASE)
+
+
+_ALLOWED_COMPATIBILITY_PREFIX_RE = _build_compat_prefix_re(
+    ("compatible with", "fits", "works with")
 )
 
 _EXPLICIT_TRADEMARK_CLAIM_BEFORE_RE = re.compile(
@@ -161,7 +204,7 @@ class _StrictModel(BaseModel):
 
 
 class CertificationRecord(_StrictModel):
-    """母婴商品市场合规资质记录。"""
+    """商品目标市场合规资质记录。"""
 
     cert_type: str = Field(min_length=1)
     certificate_id: str = Field(min_length=1)
@@ -430,6 +473,7 @@ def resolve_field_exception(
 def _scan_trademark_infringement(
     text: str,
     competitor_trademarks: tuple[str, ...],
+    compat_prefix_re: re.Pattern[str] = _ALLOWED_COMPATIBILITY_PREFIX_RE,
 ) -> list[str]:
     """检测竞品商标作为宣称/来源/对比误用的片段（允许纯兼容性表述）。"""
     hits: list[str] = []
@@ -442,7 +486,7 @@ def _scan_trademark_infringement(
                 _EXPLICIT_TRADEMARK_CLAIM_BEFORE_RE.search(prefix)
                 or _EXPLICIT_TRADEMARK_CLAIM_AFTER_RE.search(suffix)
             )
-            neutral_compat = bool(_ALLOWED_COMPATIBILITY_PREFIX_RE.search(prefix))
+            neutral_compat = bool(compat_prefix_re.search(prefix))
             if explicit_claim or not neutral_compat:
                 hits.append(match.group(0))
                 break
@@ -506,12 +550,13 @@ def _check_certifications(
     entity_attrs: dict[str, Any],
     blocking: list[ComplianceViolation],
     waived: list[ComplianceViolation],
+    market_required_certs: dict[str, tuple[str, ...]] = MARKET_REQUIRED_CERTS,
 ) -> None:
     ref_utc = product.reference_time
     reported_expired_ids: set[tuple[str, str]] = set()
 
     for market in product.target_markets:
-        for req_cert in MARKET_REQUIRED_CERTS.get(market, ()):
+        for req_cert in market_required_certs.get(market, ()):
             matching = [
                 cert
                 for cert in product.certifications
@@ -571,6 +616,9 @@ def _check_claims(
     entity_attrs: dict[str, Any],
     blocking: list[ComplianceViolation],
     waived: list[ComplianceViolation],
+    *,
+    claim_patterns: tuple[tuple[str, re.Pattern[str]], ...],
+    compat_prefix_re: re.Pattern[str] = _ALLOWED_COMPATIBILITY_PREFIX_RE,
 ) -> None:
     copy_fields: list[tuple[str, str]] = [("title", product.title)]
     if product.description:
@@ -579,21 +627,30 @@ def _check_claims(
         copy_fields.append(("body_html", product.body_html))
 
     for field_name, text in copy_fields:
-        for _pattern_id, pattern in _MEDICAL_CLAIM_PATTERNS:
+        seen_terms: set[str] = set()
+        for _pattern_id, pattern in claim_patterns:
             match = pattern.search(text)
             if match:
+                matched_text = match.group(0)
+                if matched_text.casefold() in seen_terms:
+                    continue
+                seen_terms.add(matched_text.casefold())
                 _record_violation(
                     product=product,
                     entity_attrs=entity_attrs,
                     rule_code="MEDICAL_CLAIM_PROHIBITED",
                     target_field=field_name,
-                    message=f"Prohibited medical efficacy claim detected in {field_name}: '{match.group(0)}'.",
-                    actual_value=match.group(0),
-                    matched_term=match.group(0),
+                    message=f"Prohibited medical or exaggerated claim detected in {field_name}: '{matched_text}'.",
+                    actual_value=matched_text,
+                    matched_term=matched_text,
                     blocking=blocking,
                     waived=waived,
                 )
-        for brand_hit in _scan_trademark_infringement(text, product.competitor_trademarks):
+        for brand_hit in _scan_trademark_infringement(
+            text,
+            product.competitor_trademarks,
+            compat_prefix_re=compat_prefix_re,
+        ):
             _record_violation(
                 product=product,
                 entity_attrs=entity_attrs,
@@ -746,9 +803,75 @@ def _check_metafields(
     return byte_sizes
 
 
-def audit_product_compliance(raw_input: ComplianceProductInput | dict[str, Any]) -> ComplianceAuditOutput:
-    """执行完整母婴商品确定性合规门禁审核。"""
+def _resolve_compliance_packs(
+    *,
+    vertical_pack: Any | None,
+    brand_pack: Any | None,
+    tenant_id: str,
+    store_id: str,
+) -> tuple[Any | None, Any]:
+    reg = get_default_pack_registry()
+    resolved_brand = brand_pack
+    resolved_vertical = vertical_pack
+    if isinstance(resolved_brand, str):
+        try:
+            resolved_brand = reg.get_brand_pack(resolved_brand)
+        except KeyError as exc:
+            raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+    if isinstance(resolved_vertical, str):
+        try:
+            resolved_vertical = reg.get_vertical_pack(resolved_vertical)
+        except KeyError as exc:
+            raise ContractViolationError(f"Unknown vertical_pack: {vertical_pack!r}") from exc
+    if resolved_brand is None and resolved_vertical is None:
+        found = reg.resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            resolved_brand, resolved_vertical, _ = found
+    if resolved_vertical is None and resolved_brand is not None:
+        resolved_vertical = reg.get_vertical_pack(resolved_brand.vertical_id)
+    if resolved_vertical is None:
+        resolved_vertical = reg.get_vertical_pack("maternal-baby")
+    return resolved_brand, resolved_vertical
+
+
+def audit_product_compliance(
+    raw_input: ComplianceProductInput | dict[str, Any],
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+) -> ComplianceAuditOutput:
+    """执行跨行业商品确定性合规门禁审核（支持按 VerticalPack/BrandPack 动态注入规则）。"""
+    explicit_specs = (
+        isinstance(raw_input, dict) and "required_specs" in raw_input
+    ) or isinstance(raw_input, ComplianceProductInput)
+    explicit_trademarks = (
+        isinstance(raw_input, dict) and "competitor_trademarks" in raw_input
+    ) or isinstance(raw_input, ComplianceProductInput)
+
     product = validate_operator_input(ComplianceProductInput, raw_input)
+    resolved_brand, resolved_vertical = _resolve_compliance_packs(
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+        tenant_id=product.tenant_id,
+        store_id=product.store_id,
+    )
+    profile = resolved_vertical.compliance_profile
+
+    updates: dict[str, Any] = {}
+    if not explicit_specs or (vertical_pack is not None and not isinstance(raw_input, dict)):
+        if not explicit_specs:
+            updates["required_specs"] = tuple(profile.required_specs)
+    if not explicit_trademarks and resolved_brand is not None:
+        tm_list = list(resolved_brand.competitor_trademarks)
+        for brand in list(tm_list):
+            parts = brand.split()
+            if len(parts) == 2 and parts[1].lower() == "baby" and parts[0] not in tm_list:
+                tm_list.append(parts[0])
+        if tm_list:
+            updates["competitor_trademarks"] = tuple(tm_list)
+    if updates:
+        product = product.model_copy(update=updates)
+
     entity_attrs: dict[str, Any] = {
         "sku": product.sku,
         "product_type": product.product_type,
@@ -761,8 +884,24 @@ def audit_product_compliance(raw_input: ComplianceProductInput | dict[str, Any])
     blocking: list[ComplianceViolation] = []
     waived: list[ComplianceViolation] = []
 
-    _check_certifications(product, entity_attrs, blocking, waived)
-    _check_claims(product, entity_attrs, blocking, waived)
+    claim_patterns = _build_claim_patterns(tuple(profile.forbidden_claim_terms))
+    compat_prefix_re = _build_compat_prefix_re(tuple(profile.neutral_compatibility_prefixes))
+
+    _check_certifications(
+        product,
+        entity_attrs,
+        blocking,
+        waived,
+        market_required_certs=dict(profile.market_required_certs),
+    )
+    _check_claims(
+        product,
+        entity_attrs,
+        blocking,
+        waived,
+        claim_patterns=claim_patterns,
+        compat_prefix_re=compat_prefix_re,
+    )
     _check_specs_provenance(product, entity_attrs, blocking, waived)
     _check_price_and_inventory(product, entity_attrs, blocking, waived)
     metafield_byte_sizes = _check_metafields(product, entity_attrs, blocking, waived)

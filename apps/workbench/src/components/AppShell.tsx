@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { BrandSummary } from "@/lib/types";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { StitchIcon, type StitchIconName } from "./StitchIcon";
 import { useWorkbenchState, WorkbenchProvider } from "./WorkbenchContext";
@@ -24,6 +25,8 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
 ];
 
 interface AppShellProps {
+  initialBrand: BrandSummary;
+  initialStoreId: string;
   initialPendingCount?: number;
   initialPendingL2Count?: number;
   initialUrgentStopCount?: number;
@@ -31,6 +34,8 @@ interface AppShellProps {
 }
 
 export function AppShell({
+  initialBrand,
+  initialStoreId,
   initialPendingCount = 5,
   initialPendingL2Count = 4,
   initialUrgentStopCount = 1,
@@ -38,6 +43,8 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <WorkbenchProvider
+      initialBrand={initialBrand}
+      initialStoreId={initialStoreId}
       initialPendingCount={initialPendingCount}
       initialPendingL2Count={initialPendingL2Count}
       initialUrgentStopCount={initialUrgentStopCount}
@@ -56,6 +63,9 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     marketOptions,
     pendingCount,
     setPendingCounts,
+    brands,
+    activeBrand,
+    selectBrand,
     stores,
     activeStore,
     setActiveStoreId,
@@ -147,8 +157,8 @@ function AppShellFrame({ children }: { children: ReactNode }) {
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary border border-primary-80/30">
               <StitchIcon name="storefront" size={18} />
             </span>
-            <span className="font-display text-xl font-semibold tracking-tight text-on-store-green whitespace-nowrap">
-              Momcozy
+            <span className="font-display text-xl font-semibold tracking-tight text-on-store-green whitespace-nowrap truncate">
+              {activeBrand.short_brand_name}
             </span>
           </Link>
         </div>
@@ -196,8 +206,8 @@ function AppShellFrame({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="px-5 py-4 border-t border-hairline text-xs text-neutral-70 whitespace-nowrap">
-          Momcozy 运营台
+        <div className="px-5 py-4 border-t border-hairline text-xs text-neutral-70 whitespace-nowrap truncate">
+          {activeBrand.workbench_title}
         </div>
       </aside>
 
@@ -205,7 +215,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col md:pl-[232px] pb-24 md:pb-0">
         <header className="sticky top-0 z-20 bg-cream border-b border-hairline-cream px-4 md:px-6 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* 左侧：多店铺防串店切换器 + 市场筛选 */}
+            {/* 左侧：多品牌 × 多店铺防串店切换器 + 市场筛选 */}
             <div className="flex flex-wrap items-center gap-2.5 min-w-0">
               <div className="relative" ref={storeMenuRef}>
                 <button
@@ -225,13 +235,49 @@ function AppShellFrame({ children }: { children: ReactNode }) {
                 {storeMenuOpen ? (
                   <div
                     role="menu"
-                    aria-label="多店铺安全切换"
-                    className="absolute left-0 mt-2 w-[312px] sm:w-[360px] rounded-card bg-cream border border-store-green p-3 shadow-xl z-40 space-y-2.5"
+                    aria-label="多品牌与多店铺安全切换"
+                    className="absolute left-0 mt-2 w-[320px] sm:w-[376px] rounded-card bg-cream border border-store-green p-3 shadow-xl z-40 space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2 px-1">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-cream">
                         <StitchIcon name="lock" size={13} className="text-primary shrink-0" />
-                        <span>多店铺安全切换（防串店误操作）</span>
+                        <span>多品牌 × 多站点安全切换（防串店）</span>
+                      </span>
+                    </div>
+
+                    {/* 顶部品牌胶囊组 */}
+                    <div
+                      role="group"
+                      aria-label="品牌切换"
+                      data-testid="brand-switcher-group"
+                      className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-card bg-cream-soft border border-hairline-cream"
+                    >
+                      {brands.map((brand) => {
+                        const isBrandActive = brand.brand_id === activeBrand.brand_id;
+                        return (
+                          <button
+                            key={brand.brand_id}
+                            type="button"
+                            data-testid={`brand-pill-${brand.brand_id}`}
+                            aria-pressed={isBrandActive}
+                            onClick={() => selectBrand(brand.brand_id)}
+                            className={[
+                              "flex-1 min-w-[120px] px-3 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap text-center",
+                              isBrandActive
+                                ? "bg-store-green text-on-store-green border border-gold"
+                                : "bg-cream text-on-cream-muted border border-hairline-cream hover:border-store-green hover:text-on-cream",
+                            ].join(" ")}
+                          >
+                            {brand.brand_name}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="px-1 flex items-center justify-between text-[11px] text-on-cream-muted">
+                      <span>{activeBrand.vertical_display_name}</span>
+                      <span className="font-mono tabular-nums">
+                        {`净利红线 ${activeBrand.cm3_floor_pct.toFixed(1)}%`}
                       </span>
                     </div>
 
@@ -285,7 +331,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
                     </div>
 
                     <div className="rounded-sm bg-cream-soft border border-hairline-cream px-3 py-2 text-[11px] text-on-cream-muted leading-relaxed">
-                      各站点商品、库存与审批记录完全隔离，切换站点不会影响其他站点线上数据。
+                      不同品牌与站点的商品、库存、利润红线与审批记录完全隔离，互不串店。
                     </div>
 
                     <Link
@@ -349,9 +395,11 @@ function AppShellFrame({ children }: { children: ReactNode }) {
 
               <div className="hidden sm:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-pill bg-store-green text-on-store-green border border-hairline text-xs whitespace-nowrap">
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold font-mono text-[11px] font-bold">
-                  LC
+                  {activeBrand.operator_initials}
                 </span>
-                <span className="font-medium whitespace-nowrap">L. Chen</span>
+                <span className="font-medium whitespace-nowrap">
+                  {activeBrand.operator_display_name}
+                </span>
               </div>
             </div>
           </div>

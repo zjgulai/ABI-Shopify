@@ -18,8 +18,8 @@ from .scheduler import RoutineOrchestrator
 DEFAULT_HEALTH_HOST = "127.0.0.1"
 DEFAULT_HEALTH_PORT = 8090
 EXPECTED_ROUTINES_COUNT = 24
-_DEFAULT_HEALTH_TENANT = "tnt_momcozy"
-_DEFAULT_HEALTH_STORE = "str_momcozy_us"
+_DEFAULT_HEALTH_TENANT = "tnt_healthcheck"
+_DEFAULT_HEALTH_STORE = "str_healthcheck"
 
 
 def detect_runtime_lake_engine() -> str:

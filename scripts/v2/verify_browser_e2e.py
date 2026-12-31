@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 6 — 4-Mode Real Headless Chromium E2E + Checkout Verifier.
+"""ABI-Shopify OS Wave 8 — 4-Mode Real Headless Chromium E2E + Brand-Switch + Checkout Verifier.
 
 Verifies:
 1. 4 viewport x theme combinations (desktop_light, desktop_dark, mobile_light, mobile_dark)
    across 8 pages (/cockpit, /approvals, /catalog, /growth, /routines, /governance,
    /launchpad, public-portal) = 32 real Chromium renders.
-2. 4 live interactive desktop flows (store switch US<->EU, dark/light toggle, Screen 14
-   draft creation + approvals badge +1, /approvals checkout & rollback dialogs).
+2. 5 live interactive desktop flows (store switch US<->EU, dark/light toggle, Screen 14
+   draft creation + approvals badge +1, /approvals checkout & rollback dialogs, and
+   brand switch Momcozy -> NordicAir with 32.0% floor & zero cross-brand leak).
 3. Real `playwright_chromium` Checkout E2E replay (2 split lines 24mm+27mm, 0.0 error,
    0 JS errors, JSON-LD Product+FAQPage, WebMCP detected).
 """
@@ -18,6 +19,7 @@ import atexit
 import functools
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -35,13 +37,14 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKBENCH_ROOT = REPO_ROOT / "apps" / "workbench"
 PUBLIC_PORTAL_DIR = REPO_ROOT / "apps" / "public-portal"
-THEME_STORAGE_KEY = "momcozy_workbench_theme_v1"
-STORE_STORAGE_KEY = "momcozy_workbench_store_v1"
+THEME_STORAGE_KEY = "abi_workbench_theme_v2"
+BRAND_STORAGE_KEY = "abi_workbench_brand_v2"
+STORE_STORAGE_KEY = "abi_workbench_store_v2"
 
 DUAL_PYTHONPATH = os.pathsep.join(
     str(REPO_ROOT / p)
     for p in (
-        ".", "src", "packages/control-plane", "packages/operators",
+        ".", "packages/control-plane", "packages/operators",
         "packages/sandbox", "packages/orchestrator", "packages/connectors", "packages/mcp-gateway",
     )
 )
@@ -232,11 +235,20 @@ def _launch_chromium(pw: Any) -> Any:
     return pw.chromium.launch(**launch_kwargs)
 
 
-def _init_theme_script(theme: str, store_id: str = "str_momcozy_us") -> str:
+def _init_theme_script(
+    theme: str,
+    store_id: str = "str_momcozy_us",
+    brand_id: str = "momcozy-demo",
+) -> str:
     return (
         "try {"
+        f"if (!window.localStorage.getItem({json.dumps(THEME_STORAGE_KEY)})) {{"
         f"window.localStorage.setItem({json.dumps(THEME_STORAGE_KEY)}, {json.dumps(theme)});"
+        "}"
+        "if (!/(?:^|;\\s*)abi_brand_id=/.test(document.cookie || '')) {"
+        f"window.localStorage.setItem({json.dumps(BRAND_STORAGE_KEY)}, {json.dumps(brand_id)});"
         f"window.localStorage.setItem({json.dumps(STORE_STORAGE_KEY)}, {json.dumps(store_id)});"
+        "}"
         "} catch (e) {}"
     )
 
@@ -352,7 +364,12 @@ def _run_matrix_renders(
     return results
 
 
-def _run_interactive_flows(browser: Any, *, workbench_url: str) -> list[dict[str, Any]]:
+def _run_interactive_flows(
+    browser: Any,
+    *,
+    workbench_url: str,
+    nordic_screenshot_path: Path | None = None,
+) -> list[dict[str, Any]]:
     flows: list[dict[str, Any]] = []
     context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
     context.add_init_script(_init_theme_script("light"))
@@ -366,17 +383,27 @@ def _run_interactive_flows(browser: Any, *, workbench_url: str) -> list[dict[str
         t0 = time.perf_counter()
         before = (len(console_errors), len(page_errors))
         try:
-            detail = fn()
+            outcome = fn()
+            if isinstance(outcome, tuple):
+                detail, extra_metrics = outcome
+            else:
+                detail, extra_metrics = str(outcome), {}
             nc, np = console_errors[before[0]:], page_errors[before[1]:]
             ok = not nc and not np
-            flows.append({
+            metrics = {**extra_metrics, "console_err": len(nc), "page_err": len(np)}
+            entry: dict[str, Any] = {
                 "name": name, "passed": ok, "duration_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "detail": detail if ok else f"runtime errors: console={nc[:2]} page={np[:2]}",
-            })
+            }
+            if extra_metrics or not ok:
+                entry["metrics"] = metrics
+            flows.append(entry)
         except Exception as exc:
+            nc, np = console_errors[before[0]:], page_errors[before[1]:]
             flows.append({
                 "name": name, "passed": False, "duration_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 "detail": f"{type(exc).__name__}: {exc}",
+                "metrics": {"console_err": len(nc), "page_err": len(np)},
             })
 
     try:
@@ -435,10 +462,99 @@ def _run_interactive_flows(browser: Any, *, workbench_url: str) -> list[dict[str
             rb_dlg.wait_for(state="hidden", timeout=10000)
             return "checkout dialog opened/closed, approved proposal, rollback dialog opened/closed"
 
+        def _flow_brand_switch_nordic() -> tuple[str, dict[str, Any]]:
+            page.goto(f"{workbench_url}/cockpit", wait_until="networkidle", timeout=25000)
+            page.locator('[data-testid="store-switcher-button"]').click()
+            brand_pill = page.locator('[data-testid="brand-pill-nordic-home-demo"]')
+            brand_pill.wait_for(state="visible", timeout=15000)
+            brand_pill.click()
+            nordic_us_item = page.locator('button[role="menuitem"]', has_text="NordicAir 美国站")
+            nordic_us_item.wait_for(state="visible", timeout=15000)
+            nordic_us_item.click()
+            page.wait_for_function(
+                """() => {
+                  const body = document.body?.innerText || '';
+                  const main = document.querySelector('main')?.innerText || '';
+                  return body.includes('NordicAir 运营台') && main.includes('32.0%') && main.includes('NordicAir');
+                }""",
+                timeout=20000,
+            )
+            page.wait_for_load_state("networkidle", timeout=15000)
+            page.wait_for_timeout(250)
+
+            cockpit_text = page.evaluate("() => document.body?.innerText || ''")
+            cockpit_momcozy_hits = len(re.findall(r"momcozy", cockpit_text, re.IGNORECASE))
+            cockpit_pump_hits = cockpit_text.count("吸奶器")
+            if "NordicAir 运营台" not in cockpit_text or "32.0%" not in cockpit_text:
+                raise AssertionError("NordicAir /cockpit missing 'NordicAir 运营台' or '32.0%' floor")
+            if cockpit_momcozy_hits != 0 or cockpit_pump_hits != 0:
+                raise AssertionError(
+                    f"NordicAir /cockpit cross-brand leak: Momcozy={cockpit_momcozy_hits}, 吸奶器={cockpit_pump_hits}"
+                )
+
+            layout = page.evaluate(_LAYOUT_METRICS_JS)
+            overflow = 1 if int(layout["scrollWidth"]) > int(layout["innerWidth"]) else 0
+            aside_width = layout["asideWidth"]
+            nav_count = int(layout["navCount"])
+            sidebar_wrap = sum(1 for x in layout["navHeights"] if int(x["clientHeight"]) > 44)
+            if overflow != 0:
+                raise AssertionError(f"NordicAir /cockpit overflow: {layout['scrollWidth']}>{layout['innerWidth']}")
+            if aside_width != 232:
+                raise AssertionError(f"NordicAir /cockpit asideWidth={aside_width}!=232")
+            if nav_count != 6:
+                raise AssertionError(f"NordicAir /cockpit navCount={nav_count}!=6")
+            if sidebar_wrap != 0:
+                raise AssertionError(f"NordicAir /cockpit sidebar_wrap={sidebar_wrap}")
+
+            saved_shot = ""
+            if nordic_screenshot_path is not None:
+                nordic_screenshot_path.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(nordic_screenshot_path), full_page=False)
+                saved_shot = str(nordic_screenshot_path)
+
+            page.goto(f"{workbench_url}/catalog", wait_until="networkidle", timeout=25000)
+            page.wait_for_function(
+                """() => {
+                  const body = document.body?.innerText || '';
+                  return body.includes('AirPure H13') && body.includes('32.0%');
+                }""",
+                timeout=20000,
+            )
+            page.wait_for_timeout(150)
+            catalog_text = page.evaluate("() => document.body?.innerText || ''")
+            catalog_momcozy_hits = len(re.findall(r"momcozy", catalog_text, re.IGNORECASE))
+            catalog_pump_hits = catalog_text.count("吸奶器")
+            if "AirPure H13" not in catalog_text or "32.0%" not in catalog_text:
+                raise AssertionError("NordicAir /catalog missing 'AirPure H13' or '32.0%' floor")
+            if catalog_momcozy_hits != 0 or catalog_pump_hits != 0:
+                raise AssertionError(
+                    f"NordicAir /catalog cross-brand leak: Momcozy={catalog_momcozy_hits}, 吸奶器={catalog_pump_hits}"
+                )
+
+            metrics = {
+                "cockpit_momcozy_hits": cockpit_momcozy_hits,
+                "cockpit_pump_hits": cockpit_pump_hits,
+                "catalog_momcozy_hits": catalog_momcozy_hits,
+                "catalog_pump_hits": catalog_pump_hits,
+                "overflow": overflow,
+                "asideWidth": aside_width,
+                "navCount": nav_count,
+                "sidebar_wrap": sidebar_wrap,
+                "screenshot": saved_shot,
+            }
+            detail = (
+                f"switched to NordicAir 美国站 (32.0% floor, AirPure H13 visible, "
+                f"cockpit_leak={cockpit_momcozy_hits}/{cockpit_pump_hits}, "
+                f"catalog_leak={catalog_momcozy_hits}/{catalog_pump_hits}, "
+                f"overflow={overflow}, asideWidth={aside_width}, navCount={nav_count}, sidebar_wrap={sidebar_wrap})"
+            )
+            return detail, metrics
+
         _record("store_switch_us_eu_us", _flow_store_switch)
         _record("dark_theme_toggle", _flow_dark_toggle)
         _record("screen14_draft_and_badge_increment", _flow_screen14_draft)
         _record("approvals_dialogs_and_lifecycle", _flow_approvals_dialogs)
+        _record("brand_switch_momcozy_to_nordic_zero_leak", _flow_brand_switch_nordic)
     finally:
         context.close()
     return flows
@@ -478,10 +594,11 @@ def _run_checkout_e2e() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="ABI-Shopify OS Wave 6 4-mode headless Chromium E2E verifier")
+    parser = argparse.ArgumentParser(description="ABI-Shopify OS Wave 8 4-mode headless Chromium E2E verifier")
     parser.add_argument("--artifacts-dir", type=Path, default=Path("/tmp/abi_w6_artifacts"))
     parser.add_argument("--timeline-dir", type=Path, default=None)
     parser.add_argument("--report-json", type=Path, default=None)
+    parser.add_argument("--nordic-screenshot", type=Path, default=None)
     parser.add_argument("--skip-checkout-e2e", action="store_true", default=False)
     parser.add_argument("--reuse-workbench-url", type=str, default=None)
     args = parser.parse_args(argv)
@@ -489,6 +606,12 @@ def main(argv: list[str] | None = None) -> int:
     t_total = time.perf_counter()
     args.artifacts_dir.mkdir(parents=True, exist_ok=True)
     screenshots_dir = args.artifacts_dir / "screenshots"
+    env_shot = os.environ.get("ABI_NORDIC_SCREENSHOT_PATH", "").strip()
+    nordic_shot_path = (
+        args.nordic_screenshot
+        if args.nordic_screenshot is not None
+        else (Path(env_shot) if env_shot else screenshots_dir / "nordic_brand_switch.png")
+    )
 
     try:
         from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
@@ -511,7 +634,11 @@ def main(argv: list[str] | None = None) -> int:
                     browser, workbench_url=stack.workbench_url, portal_url=stack.portal.base_url,
                     screenshots_dir=screenshots_dir, timeline_dir=args.timeline_dir,
                 )
-                interactive_flows = _run_interactive_flows(browser, workbench_url=stack.workbench_url)
+                interactive_flows = _run_interactive_flows(
+                    browser,
+                    workbench_url=stack.workbench_url,
+                    nordic_screenshot_path=nordic_shot_path,
+                )
             finally:
                 browser.close()
     except Exception as exc:
@@ -530,7 +657,7 @@ def main(argv: list[str] | None = None) -> int:
     all_passed = (
         fatal_error is None
         and len(renders) == 32 and renders_passed == 32
-        and len(interactive_flows) == 4 and flows_passed == 4
+        and len(interactive_flows) == 5 and flows_passed == 5
         and bool(checkout_e2e.get("passed"))
     )
 
@@ -545,6 +672,7 @@ def main(argv: list[str] | None = None) -> int:
             "interactive_flows_passed": flows_passed,
             "interactive_flows_total": len(interactive_flows),
             "checkout_e2e_passed": bool(checkout_e2e.get("passed")),
+            "nordic_screenshot": str(nordic_shot_path),
         },
         "renders": renders,
         "interactive_flows": interactive_flows,

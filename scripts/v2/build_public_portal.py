@@ -21,38 +21,8 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = REPO_ROOT / "apps" / "public-portal" / "index.html"
-
-DEFAULT_SNAPSHOT: dict[str, Any] = {
-    "title": "Momcozy 独立站经营简报 · 只读分享版",
-    "as_of_date": "2026-12-30",
-    "hero_badge": "只读经营摘要 · 核心结论",
-    "hero_headline": "近两周核心体验与搜索可见度同步改善，整体运行保持稳健",
-    "hero_summary": (
-        "过去 7 次全站巡检显示，店铺健康分与搜索曝光稳步上移，"
-        "核心页面打开流畅且无高优阻断项；行业曝光位列第二，仍具追赶榜首空间。"
-    ),
-    "cards": [
-        {"label": "店铺健康度评分", "value": "84/100 (+6)", "note": "较上期提升 6 分 · 无高优阻断项"},
-        {"label": "搜索可见度评分", "value": "76/100 (+11)", "note": "较上期提升 11 分 · 核心词排名上移"},
-        {"label": "巡检达标率", "value": "99.2%", "note": "近 7 次全站抽检稳定运行 · 波动可控"},
-    ],
-    "trend_caption": "页面打开速度 1.8 秒 · 体验流畅",
-    "trend_points": [
-        {"date": "12-12", "score": 78}, {"date": "12-15", "score": 79}, {"date": "12-18", "score": 78},
-        {"date": "12-21", "score": 81}, {"date": "12-24", "score": 82}, {"date": "12-27", "score": 83},
-        {"date": "12-30", "score": 84},
-    ],
-    "competitors": [
-        {"brand": "Elvie", "share": 26.8, "is_self": False}, {"brand": "Momcozy", "share": 24.1, "is_self": True},
-        {"brand": "Willow", "share": 19.4, "is_self": False}, {"brand": "Medela", "share": 16.2, "is_self": False},
-        {"brand": "Spectra", "share": 13.5, "is_self": False},
-    ],
-    "footer_disclaimer": (
-        "本页面为 Momcozy 独立站经营简报只读分享版，仅面向管理层与授权合作方内部传阅。"
-        "页面仅展示汇总指标、巡检趋势与行业曝光对比，不含任何店铺操作入口、后台凭据或交易明细，"
-        "请勿提交搜索引擎索引或公开外传。"
-    ),
-}
+DEFAULT_BRAND_PACK = "momcozy-demo"
+_BRAND_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 FORBIDDEN_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("shopify-admin-token", re.compile(r"shpat_", re.IGNORECASE)),
@@ -102,42 +72,26 @@ _DARK_CSS_VARS: tuple[tuple[str, str], ...] = (
 )
 
 FORBIDDEN_HTML_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("hex-white-6", re.compile(r"#ffffff", re.IGNORECASE)),
-    ("hex-white-3", re.compile(r"#fff(?![0-9a-fA-F])", re.IGNORECASE)),
-    ("rgb-255", re.compile(r"rgb\(\s*255", re.IGNORECASE)),
-    ("rgba-255", re.compile(r"rgba\(\s*255", re.IGNORECASE)),
-    ("linear-gradient", re.compile(r"linear-gradient", re.IGNORECASE)),
-    ("radial-gradient", re.compile(r"radial-gradient", re.IGNORECASE)),
-    ("conic-gradient", re.compile(r"conic-gradient", re.IGNORECASE)),
-    ("as-any", re.compile(r"\bas\s+any\b")),
-    ("external-url", re.compile(r"(?:https?:)?//", re.IGNORECASE)),
-    ("script-tag", re.compile(r"<\s*script\b", re.IGNORECASE)),
-    ("link-tag", re.compile(r"<\s*link\b", re.IGNORECASE)),
-    ("iframe-tag", re.compile(r"<\s*iframe\b", re.IGNORECASE)),
-    ("form-tag", re.compile(r"<\s*form\b", re.IGNORECASE)),
-    ("button-tag", re.compile(r"<\s*button\b", re.IGNORECASE)),
-    ("input-tag", re.compile(r"<\s*(?:input|select|textarea)\b", re.IGNORECASE)),
-    ("aside-tag", re.compile(r"<\s*aside\b", re.IGNORECASE)),
-    ("fetch-call", re.compile(r"\bfetch\s*\(", re.IGNORECASE)),
-    ("xhr-call", re.compile(r"\bXMLHttpRequest\b", re.IGNORECASE)),
+    ("hex-white-6", re.compile(r"#ffffff", re.IGNORECASE)), ("hex-white-3", re.compile(r"#fff(?![0-9a-fA-F])", re.IGNORECASE)),
+    ("rgb-255", re.compile(r"rgb\(\s*255", re.IGNORECASE)), ("rgba-255", re.compile(r"rgba\(\s*255", re.IGNORECASE)),
+    ("linear-gradient", re.compile(r"linear-gradient", re.IGNORECASE)), ("radial-gradient", re.compile(r"radial-gradient", re.IGNORECASE)),
+    ("conic-gradient", re.compile(r"conic-gradient", re.IGNORECASE)), ("as-any", re.compile(r"\bas\s+any\b")),
+    ("external-url", re.compile(r"(?:https?:)?//", re.IGNORECASE)), ("script-tag", re.compile(r"<\s*script\b", re.IGNORECASE)),
+    ("link-tag", re.compile(r"<\s*link\b", re.IGNORECASE)), ("iframe-tag", re.compile(r"<\s*iframe\b", re.IGNORECASE)),
+    ("form-tag", re.compile(r"<\s*form\b", re.IGNORECASE)), ("button-tag", re.compile(r"<\s*button\b", re.IGNORECASE)),
+    ("input-tag", re.compile(r"<\s*(?:input|select|textarea)\b", re.IGNORECASE)), ("aside-tag", re.compile(r"<\s*aside\b", re.IGNORECASE)),
+    ("fetch-call", re.compile(r"\bfetch\s*\(", re.IGNORECASE)), ("xhr-call", re.compile(r"\bXMLHttpRequest\b", re.IGNORECASE)),
     ("sidebar-marker", re.compile(r"\bsidebar\b", re.IGNORECASE)),
 )
 
 FORBIDDEN_JARGON_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("Waitpoint", re.compile(r"Waitpoint", re.IGNORECASE)),
-    ("SCQA", re.compile(r"SCQA", re.IGNORECASE)),
-    ("幂等写入", re.compile(r"幂等写入")),
-    ("OpenRefine", re.compile(r"OpenRefine")),
-    ("Key Collision", re.compile(r"Key Collision")),
-    ("Levenshtein", re.compile(r"Levenshtein")),
-    ("PG16 RLS", re.compile(r"PG16 RLS")),
-    ("policy_field_exceptions", re.compile(r"policy_field_exceptions")),
-    ("KEK+DEK", re.compile(r"KEK\+DEK")),
-    ("pgvector", re.compile(r"pgvector")),
-    ("Cron:", re.compile(r"Cron:")),
-    ("GraphQL", re.compile(r"GraphQL", re.IGNORECASE)),
-    ("WAL", re.compile(r"\bWAL\b")),
-    ("Webhook", re.compile(r"Webhook", re.IGNORECASE)),
+    ("Waitpoint", re.compile(r"Waitpoint", re.IGNORECASE)), ("SCQA", re.compile(r"SCQA", re.IGNORECASE)),
+    ("幂等写入", re.compile(r"幂等写入")), ("OpenRefine", re.compile(r"OpenRefine")),
+    ("Key Collision", re.compile(r"Key Collision")), ("Levenshtein", re.compile(r"Levenshtein")),
+    ("PG16 RLS", re.compile(r"PG16 RLS")), ("policy_field_exceptions", re.compile(r"policy_field_exceptions")),
+    ("KEK+DEK", re.compile(r"KEK\+DEK")), ("pgvector", re.compile(r"pgvector")),
+    ("Cron:", re.compile(r"Cron:")), ("GraphQL", re.compile(r"GraphQL", re.IGNORECASE)),
+    ("WAL", re.compile(r"\bWAL\b")), ("Webhook", re.compile(r"Webhook", re.IGNORECASE)),
 )
 
 
@@ -168,16 +122,8 @@ def _esc(value: Any) -> str:
 
 def _validate_snapshot(raw: dict[str, Any]) -> dict[str, Any]:
     required_keys = (
-        "title",
-        "as_of_date",
-        "hero_badge",
-        "hero_headline",
-        "hero_summary",
-        "cards",
-        "trend_caption",
-        "trend_points",
-        "competitors",
-        "footer_disclaimer",
+        "title", "as_of_date", "hero_badge", "hero_headline", "hero_summary",
+        "cards", "trend_caption", "trend_points", "competitors", "footer_disclaimer",
     )
     missing = [key for key in required_keys if key not in raw]
     if missing:
@@ -214,14 +160,9 @@ def _validate_snapshot(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_trend_svg(points: list[dict[str, Any]]) -> str:
-    width = 760
-    height = 276
-    pad_left = 56
-    pad_right = 40
-    pad_top = 34
-    pad_bottom = 52
-    plot_w = width - pad_left - pad_right
-    plot_h = height - pad_top - pad_bottom
+    width, height = 760, 276
+    pad_left, pad_right, pad_top, pad_bottom = 56, 40, 34, 52
+    plot_w, plot_h = width - pad_left - pad_right, height - pad_top - pad_bottom
 
     scores = [float(p["score"]) for p in points]
     min_score = max(0.0, min(scores) - 4.0)
@@ -898,9 +839,39 @@ def render_portal_html(snapshot: dict[str, Any]) -> str:
     return rendered
 
 
-def _load_snapshot(snapshot_path: Path | None) -> dict[str, Any]:
+def _packs_brands_dir() -> Path:
+    env_dir = os.environ.get("ABI_PACKS_DIR", "").strip()
+    root = Path(env_dir).expanduser().resolve() if env_dir else (REPO_ROOT / "packs").resolve()
+    return root / "brands"
+
+
+def load_brand_portal_snapshot(brand_id: str = DEFAULT_BRAND_PACK) -> dict[str, Any]:
+    cleaned = brand_id.strip() if isinstance(brand_id, str) else ""
+    if not cleaned or not _BRAND_ID_RE.fullmatch(cleaned):
+        raise PortalBuildError(f"Invalid brand pack identifier: {brand_id!r}")
+    brands_dir = _packs_brands_dir()
+    brand_dir = brands_dir / cleaned
+    brand_json = brand_dir / "brand.json"
+    if brand_dir.is_symlink() or brand_json.is_symlink() or not brand_json.is_file():
+        raise PortalBuildError(f"Brand pack JSON not found for '{cleaned}': {brand_json}")
+    try:
+        parsed = json.loads(brand_json.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PortalBuildError(f"Invalid brand pack JSON in {brand_json}: {exc}") from exc
+    fixtures = parsed.get("demo_fixtures") if isinstance(parsed, dict) else None
+    portal = fixtures.get("public_portal") if isinstance(fixtures, dict) else None
+    if not isinstance(portal, dict):
+        raise PortalBuildError(f"Brand pack '{cleaned}' missing demo_fixtures.public_portal object")
+    validate_text_safety(json.dumps(portal, ensure_ascii=False), is_html=False)
+    return portal
+
+
+DEFAULT_SNAPSHOT: dict[str, Any] = load_brand_portal_snapshot(DEFAULT_BRAND_PACK)
+
+
+def _load_snapshot(snapshot_path: Path | None, brand_pack: str = DEFAULT_BRAND_PACK) -> dict[str, Any]:
     if snapshot_path is None:
-        return DEFAULT_SNAPSHOT
+        return load_brand_portal_snapshot(brand_pack)
     raw_text = snapshot_path.read_text(encoding="utf-8")
     validate_text_safety(raw_text, is_html=False)
     try:
@@ -927,10 +898,9 @@ def _write_atomic(path: Path, content: str) -> None:
 
 
 def _check_file(path: Path, expected: str) -> list[str]:
-    errors: list[str] = []
     if not path.is_file():
-        errors.append(f"Missing generated file: {path}")
-        return errors
+        return [f"Missing generated file: {path}"]
+    errors: list[str] = []
     actual = path.read_text(encoding="utf-8")
     try:
         validate_text_safety(actual, is_html=True)
@@ -945,7 +915,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build or verify the Screen 07 zero-credential read-only public portal.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Target index.html path (default: apps/public-portal/index.html).")
     parser.add_argument("--dist-dir", type=Path, default=None, help="Optional dist directory to also write/check index.html.")
-    parser.add_argument("--snapshot-json", type=Path, default=None, help="Optional sanitized JSON snapshot overriding built-in Screen 07 defaults.")
+    parser.add_argument("--brand-pack", type=str, default=DEFAULT_BRAND_PACK, help="Brand pack ID under packs/brands/<id>/brand.json (default: momcozy-demo).")
+    parser.add_argument("--snapshot-json", type=Path, default=None, help="Optional sanitized JSON snapshot overriding brand pack defaults.")
     parser.add_argument("--check", action="store_true", help="Verify target HTML matches deterministic build and passes safety checks.")
     return parser.parse_args(argv)
 
@@ -953,7 +924,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        snapshot = _load_snapshot(args.snapshot_json)
+        snapshot = _load_snapshot(args.snapshot_json, args.brand_pack)
         html_doc = render_portal_html(snapshot)
     except PortalBuildError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

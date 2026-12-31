@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const ctx = resolveRequestStoreContext(request.headers);
+    const ctx = resolveRequestStoreContext(request.headers, undefined, { forLaunchpad: true });
     await parseJsonObjectBody(request, { allowEmpty: true });
     const data = await submitLaunchpadStep5E2E(ctx);
     return NextResponse.json(data, { status: 200 });

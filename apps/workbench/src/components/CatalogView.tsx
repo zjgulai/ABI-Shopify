@@ -44,7 +44,8 @@ interface CatalogViewProps {
 }
 
 export function CatalogView({ initialData }: CatalogViewProps) {
-  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders } = useWorkbenchState();
+  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders, activeBrand } =
+    useWorkbenchState();
   const [data, setData] = useState<CatalogOverviewPayload>(initialData);
 
   useEffect(() => {
@@ -118,7 +119,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
       const res = await fetch("/api/v2/catalog/recipes/merge", {
         method: "POST",
         headers: { "content-type": "application/json", ...storeHeaders },
-        body: JSON.stringify({ actor_id: "l.chen@momcozy.ops" }),
+        body: JSON.stringify({ actor_id: activeBrand.operator_handle }),
       });
       const payload = (await res.json()) as CatalogMergeResponse & { detail?: string };
       if (!res.ok) {
@@ -154,7 +155,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
       const res = await fetch("/api/v2/catalog/recipes/revert", {
         method: "POST",
         headers: { "content-type": "application/json", ...storeHeaders },
-        body: JSON.stringify({ actor_id: "l.chen@momcozy.ops" }),
+        body: JSON.stringify({ actor_id: activeBrand.operator_handle }),
       });
       const payload = (await res.json()) as CatalogRevertResponse & { detail?: string };
       if (!res.ok) {
@@ -193,7 +194,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
           method: "POST",
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
             material_name: "已核验面料与配件",
             size_spec: "全尺码已核对",
             material_cert_verified: true,
@@ -252,14 +253,14 @@ export function CatalogView({ initialData }: CatalogViewProps) {
     try {
       const bodyPayload = testBlockMode
         ? {
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
             material_name: "",
             size_spec: "",
             material_cert_verified: false,
             specs_verified: false,
           }
         : {
-            actor_id: "l.chen@momcozy.ops",
+            actor_id: activeBrand.operator_handle,
             material_name: materialName,
             size_spec: sizeSpec,
             material_cert_verified: certChecked,
@@ -305,7 +306,10 @@ export function CatalogView({ initialData }: CatalogViewProps) {
             商品管理
           </h1>
           <p className="text-sm text-on-cream-muted">
-            {data.context.display_name} · 体检商品参数、合并重复写法与控制新品草稿上架
+            {data.context.display_name} · 体检商品参数、合并重复写法与新品草稿上架 · 利润底线{" "}
+            <span className="font-mono font-semibold text-primary tabular-nums">
+              {`${activeBrand.cm3_floor_pct.toFixed(1)}%`}
+            </span>
           </p>
         </div>
 
@@ -457,13 +461,13 @@ export function CatalogView({ initialData }: CatalogViewProps) {
             <div className="space-y-1 min-w-0">
               <div className="text-sm font-semibold">
                 {data.merge_applied
-                  ? "已完成 18 组重复属性写法合并并送审"
+                  ? `已完成 ${data.recipes.length} 组重复属性写法合并并送审`
                   : "发现可合并的重复属性写法"}
               </div>
               <p className="text-xs text-neutral-90/85">
                 {data.merge_applied
                   ? "当前商品筛选已预览统一写法，如发现不妥可随时点击右侧撤销。"
-                  : "同一颜色或尺码存在 Nude / Skin / Beige、24 mm / 24毫米 等多种写法，合并后方便买家挑选。"}
+                  : "同一规格、颜色或属性存在多种同义写法，合并后方便买家精准筛选。"}
               </p>
             </div>
 
@@ -748,7 +752,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
         </div>
       ) : null}
 
-      {/* SKU-MC-M09 补全参数与 422 拦截验证弹窗 */}
+      {/* 缺参商品补全参数与 422 拦截验证弹窗 */}
       <dialog
         ref={specDialogRef}
         aria-labelledby="spec-dialog-title"
@@ -787,7 +791,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
                 type="text"
                 value={materialName}
                 onChange={(e) => setMaterialName(e.target.value)}
-                placeholder="例如：食品级不含双酚 A 液态硅胶"
+                placeholder="例如：已通过检测的主体材质与认证编号"
                 className="w-full px-3.5 py-2 rounded-card bg-cream-soft border border-hairline-cream text-sm text-on-cream focus:outline-none focus:border-primary"
               />
             </div>
@@ -801,7 +805,7 @@ export function CatalogView({ initialData }: CatalogViewProps) {
                 type="text"
                 value={sizeSpec}
                 onChange={(e) => setSizeSpec(e.target.value)}
-                placeholder="例如：24mm / 27mm 双尺码，180ml"
+                placeholder="例如：核心尺寸、容量或功率实测规格"
                 className="w-full px-3.5 py-2 rounded-card bg-cream-soft border border-hairline-cream text-sm text-on-cream focus:outline-none focus:border-primary"
               />
             </div>

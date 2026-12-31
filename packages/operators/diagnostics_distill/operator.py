@@ -1,4 +1,4 @@
-"""Momcozy 蒸馏诊断与标准指标护栏确定性算子。"""
+"""站群蒸馏诊断与标准指标护栏确定性算子。"""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ else:
         validate_operator_input,
     )
 
-from .loader import load_momcozy_diagnostic_bundle
+from .loader import load_brand_diagnostic_bundle
 from .models import MetricCategoryId
 from .registry_query import evaluate_guardrail, list_metrics, query_metric
 
@@ -38,7 +38,7 @@ class DiagnosticsDistillInput(BaseModel):
     action: Literal["load_bundle", "list_metrics", "query_metric", "evaluate_guardrail"] = "load_bundle"
     tenant_id: str | None = None
     store_id: str | None = None
-    brand_id: str = Field(default="brd_momcozy", min_length=1)
+    brand_id: str | None = Field(default=None, min_length=1)
     audit_data_dir: str | None = None
     registry_path: str | None = None
     category: MetricCategoryId | None = None
@@ -52,7 +52,7 @@ class DiagnosticsDistillOperator(DeterministicOperator):
     _DESCRIPTOR = OperatorDescriptor(
         operator_id="op.diagnostics_distill.bundle_and_metrics",
         domain="diagnostics_distill",
-        description="Momcozy 10 视图诊断蒸馏与 30 项指标注册表护栏核验（纯离线确定性只读）。",
+        description="站群 10 视图诊断蒸馏与 30 项指标注册表护栏核验（纯离线确定性只读）。",
         default_autonomy_level="L1",
         read_only=True,
     )
@@ -74,7 +74,7 @@ class DiagnosticsDistillOperator(DeterministicOperator):
             raise ContractViolationError("store_id mismatch between OperatorContext and payload")
 
         if req.action == "load_bundle":
-            bundle = load_momcozy_diagnostic_bundle(
+            bundle = load_brand_diagnostic_bundle(
                 ctx.tenant_id,
                 ctx.store_id,
                 audit_data_dir=req.audit_data_dir,

@@ -10,9 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
     from ..visual_theme_ops import audit_product_image
 else:
     from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
     from visual_theme_ops import audit_product_image
 
 DEFAULT_CM3_FLOOR_PCT = Decimal("28.0")
@@ -28,30 +30,89 @@ EXPECTED_VIDEO_PHASES: tuple[Literal["hook", "comparison", "cta"], ...] = (
     "cta",
 )
 
+
+def _compile_claim_term_pattern(term: str) -> re.Pattern[str]:
+    """Compile an industry forbidden-claim term into a boundary/inflection-aware regex."""
+    cleaned = term.strip()
+    if re.search(r"[\u4e00-\u9fff]", cleaned):
+        parts = [re.escape(p) for p in cleaned.split()]
+        return re.compile(r"\s*".join(parts))
+    tokens = cleaned.split()
+    regex_parts: list[str] = []
+    for tok in tokens:
+        low = tok.lower()
+        if low == "cure":
+            regex_parts.append(r"cure(?:s|d|ing)?")
+        elif low == "prevent":
+            regex_parts.append(r"prevent(?:s|ed|ing)?")
+        elif low == "treat":
+            regex_parts.append(r"treat(?:s|ed|ing)?")
+        elif low == "kill":
+            regex_parts.append(r"kill(?:s|ed|ing)?")
+        elif low == "treatment":
+            regex_parts.append(r"(?:treatment|cure|drug|therapy)")
+        else:
+            regex_parts.append(re.escape(tok))
+    expr = r"[-\s]+".join(regex_parts)
+    prefix = r"\b" if cleaned and cleaned[0].isalnum() else ""
+    suffix = r"\b" if cleaned and cleaned[-1].isalnum() else ""
+    return re.compile(f"{prefix}{expr}{suffix}", re.IGNORECASE)
+
+
+def _build_claim_patterns_from_terms(terms: tuple[str, ...]) -> tuple[tuple[str, re.Pattern[str]], ...]:
+    seen: set[str] = set()
+    compiled: list[tuple[str, re.Pattern[str]]] = []
+    for term in terms:
+        key = term.strip().casefold()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        compiled.append((term.strip(), _compile_claim_term_pattern(term)))
+    return tuple(compiled)
+
+
+def _default_all_forbidden_claim_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
+    reg = get_default_pack_registry()
+    terms: list[str] = []
+    for vp in reg.list_vertical_packs():
+        terms.extend(vp.compliance_profile.forbidden_claim_terms)
+    return _build_claim_patterns_from_terms(tuple(terms))
+
+
 FORBIDDEN_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cure mastitis", re.compile(r"\bcure(?:s|d|ing)?\s+mastitis\b", re.IGNORECASE)),
-    ("prevent sids", re.compile(r"\bprevent(?:s|ed|ing)?\s+sids\b", re.IGNORECASE)),
-    (
-        "clinically proven to cure",
-        re.compile(r"\bclinically\s+proven\s+to\s+cure\b", re.IGNORECASE),
-    ),
-    (
-        "fda approved treatment",
-        re.compile(r"\bfda[-\s]+approved\s+(?:treatment|cure|drug|therapy)\b", re.IGNORECASE),
-    ),
-    (
-        "100% painless cure",
-        re.compile(r"\b100%\s*painless\s+cure\b", re.IGNORECASE),
-    ),
-    ("治疗乳腺炎", re.compile(r"治疗乳腺炎")),
-    ("预防婴儿猝死", re.compile(r"预防婴儿猝死")),
-    ("临床治愈", re.compile(r"临床治愈")),
-    ("100% 根治", re.compile(r"100%\s*根治")),
-    ("医学级根治", re.compile(r"医学级根治")),
-    ("彻底治愈堵奶", re.compile(r"彻底治愈堵奶")),
-    ("第一品牌", re.compile(r"第一品牌")),
-    ("100% 无痛治愈", re.compile(r"100%\s*无痛治愈")),
+    _default_all_forbidden_claim_patterns()
 )
+
+
+def _resolve_brand_and_vertical(
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
+    tenant_id: str | None = None,
+    store_id: str | None = None,
+) -> tuple[Any | None, Any | None]:
+    reg = get_default_pack_registry()
+    resolved_brand = brand_pack
+    resolved_vertical = vertical_pack
+    if isinstance(resolved_brand, str):
+        try:
+            resolved_brand = reg.get_brand_pack(resolved_brand)
+        except KeyError as exc:
+            raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+    if isinstance(resolved_vertical, str):
+        try:
+            resolved_vertical = reg.get_vertical_pack(resolved_vertical)
+        except KeyError as exc:
+            raise ContractViolationError(f"Unknown vertical_pack: {vertical_pack!r}") from exc
+    if resolved_brand is None and tenant_id and store_id:
+        found = reg.resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            resolved_brand = found[0]
+            if resolved_vertical is None:
+                resolved_vertical = found[1]
+    if resolved_brand is not None and resolved_vertical is None:
+        resolved_vertical = reg.get_vertical_pack(resolved_brand.vertical_id)
+    return resolved_brand, resolved_vertical
 
 _MULTI_CLAIM_DELIMITERS: tuple[tuple[str, str], ...] = (
     (";", "semicolon ';'"),
@@ -91,12 +152,27 @@ class _StrictModel(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def check_medical_or_exaggerated_claims(text: str) -> list[str]:
+def check_medical_or_exaggerated_claims(
+    text: str,
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+) -> list[str]:
     """检测中英文高风险医疗功效或夸大绝对化宣称，返回命中词条列表。"""
     if not text or not text.strip():
         return []
+    _brand, resolved_vertical = _resolve_brand_and_vertical(
+        brand_pack=brand_pack,
+        vertical_pack=vertical_pack,
+    )
+    if resolved_vertical is not None:
+        patterns = _build_claim_patterns_from_terms(
+            resolved_vertical.compliance_profile.forbidden_claim_terms
+        )
+    else:
+        patterns = FORBIDDEN_CLAIM_PATTERNS
     hits: list[str] = []
-    for label, pattern in FORBIDDEN_CLAIM_PATTERNS:
+    for label, pattern in patterns:
         if pattern.search(text):
             hits.append(label)
     return hits
@@ -105,6 +181,9 @@ def check_medical_or_exaggerated_claims(text: str) -> list[str]:
 def validate_single_selling_point(
     core_selling_point: str,
     selling_points: tuple[str, ...] | list[str] = (),
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
 ) -> str:
     """强制收敛为单一主卖点，拦截多卖点拼盘分隔符与医疗/夸大宣称。"""
     core = core_selling_point.strip() if isinstance(core_selling_point, str) else ""
@@ -139,7 +218,11 @@ def validate_single_selling_point(
             f"SINGLE_SELLING_POINT_VIOLATED: core_selling_point contains {len(enum_clauses)} '、' clauses (max 2)"
         )
 
-    claim_hits = check_medical_or_exaggerated_claims(core)
+    claim_hits = check_medical_or_exaggerated_claims(
+        core,
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+    )
     if claim_hits:
         raise ContractViolationError(
             f"MEDICAL_OR_EXAGGERATED_CLAIM_BLOCKED: forbidden claim(s) {claim_hits} in core_selling_point"
@@ -428,10 +511,41 @@ class StrategyPricingOutput(_StrictModel):
 
 def build_strategy_and_pricing_matrix(
     raw_input: StrategyPricingRequest | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
 ) -> StrategyPricingOutput:
     """构建单卖点收敛策略与 4 角色 SKU（主品/套装/赠品/配件）券后毛利定价矩阵。"""
+    explicit_floor = (
+        isinstance(raw_input, dict) and "cm3_floor_pct" in raw_input
+    ) or isinstance(raw_input, StrategyPricingRequest)
     req = validate_operator_input(StrategyPricingRequest, raw_input)
-    core_point = validate_single_selling_point(req.core_selling_point, req.selling_points)
+    resolved_brand, resolved_vertical = _resolve_brand_and_vertical(
+        brand_pack=brand_pack,
+        vertical_pack=vertical_pack,
+        tenant_id=req.tenant_id,
+        store_id=req.store_id,
+    )
+    if brand_pack is not None and resolved_brand is not None:
+        req = req.model_copy(update={"cm3_floor_pct": resolved_brand.cm3_floor_pct})
+    elif not explicit_floor and resolved_brand is not None:
+        req = req.model_copy(update={"cm3_floor_pct": resolved_brand.cm3_floor_pct})
+
+    core_point = validate_single_selling_point(
+        req.core_selling_point,
+        req.selling_points,
+        vertical_pack=resolved_vertical,
+        brand_pack=resolved_brand,
+    )
+
+    gift_ref: str | None = None
+    if resolved_brand is not None:
+        sm_fix = resolved_brand.demo_fixtures.get("strategy_media")
+        if isinstance(sm_fix, dict) and isinstance(sm_fix.get("gift_exception_ref"), str):
+            gift_ref = sm_fix["gift_exception_ref"].strip() or None
+        elif resolved_brand.default_exceptions:
+            gift_ref = resolved_brand.default_exceptions[0].rule_ref
+    gift_status_label = f"赠品免检（{gift_ref}）" if gift_ref else "赠品免检"
 
     role_order = {role: idx for idx, role in enumerate(REQUIRED_SKU_ROLES)}
     ordered_inputs = sorted(req.sku_roles, key=lambda item: role_order[item.role])
@@ -457,7 +571,7 @@ def build_strategy_and_pricing_matrix(
         if item.role == "GIFT":
             cm3_pct = Decimal("0.0")
             below_floor = False
-            status_label = "赠品免检（#R-042）"
+            status_label = gift_status_label
         else:
             if after_coupon > Decimal("0"):
                 cm3_pct = _q1(cm3_amount * Decimal("100") / after_coupon)
@@ -497,7 +611,7 @@ def build_strategy_and_pricing_matrix(
 
     if req.enforce_floor and violations:
         raise ContractViolationError(
-            "CM3_FLOOR_VIOLATED: " + "; ".join(violations)
+            "CM3_FLOOR_BREACH / CM3_FLOOR_VIOLATED: " + "; ".join(violations)
         )
 
     return StrategyPricingOutput(
@@ -563,6 +677,9 @@ class VideoStoryboardOutput(_StrictModel):
 
 def validate_video_storyboard_and_timing(
     raw_input: VideoStoryboardRequest | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
 ) -> VideoStoryboardOutput:
     """校验 9:16 竖版、三段式分镜、总时长 <=15.0s、口播语速及零医疗/夸大宣称。"""
     req = validate_operator_input(VideoStoryboardRequest, raw_input)
@@ -588,7 +705,11 @@ def validate_video_storyboard_and_timing(
             f"Video '{req.video_id}' total duration {total_duration:.2f}s exceeds {req.max_duration_sec:.2f}s ceiling"
         )
 
-    title_claims = check_medical_or_exaggerated_claims(req.title)
+    title_claims = check_medical_or_exaggerated_claims(
+        req.title,
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+    )
     if title_claims:
         violation_codes.append("VIDEO_MEDICAL_OR_EXAGGERATED_CLAIM")
         violation_msgs.append(f"Forbidden claim(s) {title_claims} in video title")
@@ -612,7 +733,11 @@ def validate_video_storyboard_and_timing(
             )
 
         for field_label, text in (("visual_note", seg.visual_note), ("voiceover_script", seg.voiceover_script)):
-            hits = check_medical_or_exaggerated_claims(text)
+            hits = check_medical_or_exaggerated_claims(
+                text,
+                vertical_pack=vertical_pack,
+                brand_pack=brand_pack,
+            )
             if hits:
                 violation_codes.append("VIDEO_MEDICAL_OR_EXAGGERATED_CLAIM")
                 violation_msgs.append(
@@ -716,9 +841,26 @@ class LaunchMediaPackOutput(_StrictModel):
 
 def build_launch_media_pack(
     raw_input: LaunchMediaPackRequest | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    vertical_pack: Any | None = None,
 ) -> LaunchMediaPackOutput:
     """串联价格带洼地、单卖点与毛利硬底线、9 张主图像素实审与 3 条 15s 短视频强校验。"""
+    explicit_floor = (
+        isinstance(raw_input, dict) and "cm3_floor_pct" in raw_input
+    ) or isinstance(raw_input, LaunchMediaPackRequest)
     req = validate_operator_input(LaunchMediaPackRequest, raw_input)
+    resolved_brand, resolved_vertical = _resolve_brand_and_vertical(
+        brand_pack=brand_pack,
+        vertical_pack=vertical_pack,
+        tenant_id=req.tenant_id,
+        store_id=req.store_id,
+    )
+    effective_floor = (
+        resolved_brand.cm3_floor_pct
+        if (resolved_brand is not None and (brand_pack is not None or not explicit_floor))
+        else req.cm3_floor_pct
+    )
 
     valley_output = analyze_price_band_valleys(req.valley_request)
     pricing_output = build_strategy_and_pricing_matrix(
@@ -731,10 +873,12 @@ def build_launch_media_pack(
             "selling_points": req.selling_points,
             "currency_code": req.currency_code,
             "currency_symbol": req.currency_symbol,
-            "cm3_floor_pct": req.cm3_floor_pct,
+            "cm3_floor_pct": effective_floor,
             "sku_roles": req.sku_roles,
             "enforce_floor": True,
-        }
+        },
+        brand_pack=resolved_brand if brand_pack is not None else None,
+        vertical_pack=resolved_vertical,
     )
 
     image_summaries: list[MainImageAuditSummary] = []
@@ -770,7 +914,13 @@ def build_launch_media_pack(
     validated_videos: list[VideoStoryboardOutput] = []
     for video in req.videos:
         strict_video = video.model_copy(update={"strict": True})
-        validated_videos.append(validate_video_storyboard_and_timing(strict_video))
+        validated_videos.append(
+            validate_video_storyboard_and_timing(
+                strict_video,
+                brand_pack=resolved_brand,
+                vertical_pack=resolved_vertical,
+            )
+        )
 
     return LaunchMediaPackOutput(
         tenant_id=req.tenant_id,

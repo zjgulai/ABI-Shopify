@@ -37,7 +37,8 @@ function verdictPillStyle(tone: AdGroupProfitRow["verdict_tone"]): string {
 }
 
 export function GrowthView({ initialData }: GrowthViewProps) {
-  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders } = useWorkbenchState();
+  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders, activeBrand } =
+    useWorkbenchState();
   const [data, setData] = useState<GrowthOverviewPayload>(initialData);
   const [activeTab, setActiveTab] = useState<GrowthTab>("ads");
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
         body: JSON.stringify({
           ad_group_id: group.ad_group_id,
           action: group.recommended_action,
-          actor_id: "l.chen@momcozy.ops",
+          actor_id: activeBrand.operator_handle,
         }),
       });
       const payload = (await res.json()) as AdActionProposalResponse & { detail?: string };
@@ -118,7 +119,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
         headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({
           cluster_id: cluster.cluster_id,
-          actor_id: "l.chen@momcozy.ops",
+          actor_id: activeBrand.operator_handle,
         }),
       });
       const payload = (await res.json()) as VocRewriteProposalResponse & { detail?: string };
@@ -429,7 +430,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
 
       {/* 均衡底部 2 列：深林绿 5 步转化定位 + 2 类差评改稿卡 */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        {/* 左侧：S12 Pro 转化下滑定位（深林绿 5 步卡） */}
+        {/* 左侧：核心主品转化下滑定位（深林绿 5 步卡） */}
         <section
           className={[
             "xl:col-span-6 rounded-lg bg-store-green text-on-store-green border p-6 flex flex-col justify-between gap-4",
@@ -437,7 +438,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
           ].join(" ")}
         >
           <div className="space-y-1">
-            <h2 className="font-display text-xl font-semibold">S12 Pro 转化下滑定位</h2>
+            <h2 className="font-display text-xl font-semibold">核心主品转化下滑定位</h2>
             <p className="text-xs text-neutral-90/80">
               从曝光到付款的 5 步留存排查，红标处为本周掉量最大环节
             </p>

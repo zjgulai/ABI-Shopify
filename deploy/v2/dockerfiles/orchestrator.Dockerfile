@@ -25,6 +25,7 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY packages ./packages
 COPY schemas ./schemas
+COPY packs ./packs
 COPY metrics_registry ./metrics_registry
 RUN chmod -R a+rX /app
 

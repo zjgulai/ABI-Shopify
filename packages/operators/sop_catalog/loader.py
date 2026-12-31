@@ -10,8 +10,10 @@ from typing import Any
 
 if __package__ and "." in __package__:
     from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
     from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 from .models import (
     VALID_SOP_GROUPS,
@@ -72,7 +74,7 @@ _KB_NODE_META: dict[str, _NodeMeta] = {
     "00": _NodeMeta("品牌定位与市场规划", "建站与上架", "op.sop_catalog.inventory", "/launchpad", "毛利底线与目标市场校验", 12),
     "01": _NodeMeta("选品测算与市场调研", "建站与上架", "op.finance_ops.guardrail", "/launchpad", "贡献毛利底线测算", 24),
     "02": _NodeMeta("独立站搭建与主题检查", "建站与上架", "op.launchpad_ops.wizard", "/launchpad", "主题模板与政策页校验", 18),
-    "03": _NodeMeta("商品上架与规格核对", "建站与上架", "op.compliance_ops.rule_gate", "/catalog", "FDA/CE 资质与宣称准入校验", 96),
+    "03": _NodeMeta("商品上架与规格核对", "建站与上架", "op.compliance_ops.rule_gate", "/catalog", "市场资质与宣称准入校验", 96),
     "04": _NodeMeta("商品图片与文案审核", "建站与上架", "op.visual_theme_ops.audit", "/catalog", "主图规格与排版检查", 64),
     "05": _NodeMeta("广告投放与站外引流", "转化与广告", "op.growth_inv_ops.profit_guard", "/growth", "广告净利与断货止损", 82),
     "06": _NodeMeta("结账体验与转化优化", "转化与广告", "op.launchpad_ops.wizard", "/launchpad", "模拟下单与折扣校验", 41),
@@ -81,7 +83,7 @@ _KB_NODE_META: dict[str, _NodeMeta] = {
     "09": _NodeMeta("老客复购与退货分析", "复盘与闭环", "op.retention_sub_ops.lifecycle", "/growth", "耗材召回与退货分流", 49),
     "10": _NodeMeta("自动巡检与流程串联", "复盘与闭环", "op.sop_catalog.inventory", "/routines", "全自动巡检与人工审批", 37),
     "90": _NodeMeta("工具清单与操作手册", "应急与安全", "op.sop_catalog.inventory", "/governance", "工具安全边界与只读检查", 19),
-    "91": _NodeMeta("合规红线与风险防控", "应急与安全", "op.compliance_ops.rule_gate", "/governance", "FDA/CE 硬规则拦截与授权时效", 88),
+    "91": _NodeMeta("合规红线与风险防控", "应急与安全", "op.compliance_ops.rule_gate", "/governance", "资质硬规则拦截与授权时效", 88),
     "92": _NodeMeta("团队分工与操作规范", "应急与安全", "op.sop_catalog.inventory", "/governance", "双人复核与撤回留痕", 27),
 }
 
@@ -288,56 +290,61 @@ _LOOP_ASSET_SPECS: tuple[_LoopAssetSpec, ...] = (
     ),
 )
 
-_FEATURED_BASIS_CARDS: tuple[ComplianceBasisCard, ...] = (
-    ComplianceBasisCard(
-        card_id="BASIS-FDA-CE-V26",
-        category="PLATFORM_REGULATION",
-        category_label="平台与法规红线",
-        title="FDA/CE 医疗宣称禁用词库",
-        summary="拦截治疗乳腺炎、预防婴儿猝死、临床治愈等高风险医疗功效宣称，保障母婴商品在欧美站点安全上架。",
-        rule_count_note="84 条禁用词（v2.6）",
-        markets=("US", "EU", "UK"),
-        keywords=("FDA", "CE", "医疗宣称", "禁用词", "mastitis", "SIDS", "v2.6", "84", "母婴"),
-        version="v2.6",
-        target_operator_id="op.compliance_ops.rule_gate",
-    ),
-    ComplianceBasisCard(
-        card_id="BASIS-S12-FLANGE-24MM",
-        category="STORE_EMPIRICAL",
-        category_label="店铺实证经验",
-        title="S12 Pro 24mm 吸奶喇叭尺寸指引",
-        summary="在商品详情页首屏补齐 24mm 测量指引与防漏奶说明后，基于 1,840 笔真实订单验证退货率下降 2.9%。",
-        rule_count_note="1,840 笔订单验证，退货率降低 2.9%",
-        markets=("US", "EU", "UK", "CA"),
-        keywords=("S12 Pro", "24mm", "尺寸", "喇叭", "防漏奶", "退货率", "2.9%", "1840"),
-        version="v1.4",
-        target_operator_id="op.fulfillment_returns_ops.center",
-    ),
-    ComplianceBasisCard(
-        card_id="BASIS-EU-VAT-IOSS",
-        category="PLATFORM_REGULATION",
-        category_label="平台与法规红线",
-        title="欧盟含税标价与 VAT/IOSS 规则",
-        summary="欧盟站点结账前必须展示含税欧元价格，并配置 VAT/IOSS 税务抬头，同时核验 CE 电气安全标识，避免清关滞留与买家拒付。",
-        rule_count_note="欧盟含税标价与税务核对",
-        markets=("EU",),
-        keywords=("EU", "VAT", "IOSS", "含税", "欧盟", "欧元", "清关", "CE", "220V"),
-        version="v2.2",
-        target_operator_id="op.launchpad_ops.wizard",
-    ),
-    ComplianceBasisCard(
-        card_id="BASIS-CA-BILINGUAL-ENFR",
-        category="OPERATIONAL_GUARDRAIL",
-        category_label="经营安全护栏",
-        title="加拿大英法双语安全标签规范",
-        summary="加拿大站点核心规格、警示说明与售后政策需同时提供英语与法语版本，防止类目下架与客诉。",
-        rule_count_note="英法双语安全字段校验",
-        markets=("CA",),
-        keywords=("CA", "EN", "FR", "英法", "双语", "加拿大", "安全", "标签"),
-        version="v1.8",
-        target_operator_id="op.compliance_ops.rule_gate",
-    ),
-)
+def _resolve_vertical_pack_for_sop(
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+) -> Any:
+    reg = get_default_pack_registry()
+    if vertical_pack is not None:
+        if isinstance(vertical_pack, str):
+            try:
+                return reg.get_vertical_pack(vertical_pack)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown vertical_pack: {vertical_pack!r}") from exc
+        return vertical_pack
+    if brand_pack is not None:
+        resolved_brand = brand_pack
+        if isinstance(resolved_brand, str):
+            try:
+                resolved_brand = reg.get_brand_pack(resolved_brand)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+        return reg.get_vertical_pack(resolved_brand.vertical_id)
+    return reg.get_vertical_pack("maternal-baby")
+
+
+def _basis_cards_from_vertical(vertical_pack: Any) -> tuple[ComplianceBasisCard, ...]:
+    return tuple(
+        ComplianceBasisCard(
+            card_id=card.card_id,
+            category=card.category,
+            category_label=card.category_label,
+            title=card.title,
+            summary=card.summary,
+            rule_count_note=card.rule_count_note,
+            markets=tuple(card.markets),
+            keywords=tuple(card.keywords),
+            version=card.version,
+            target_operator_id=card.target_operator_id,
+        )
+        for card in vertical_pack.evidence_basis_cards
+    )
+
+
+def _node_gate_label(code: str, base_label: str, vertical_pack: Any) -> str:
+    profile = vertical_pack.compliance_profile
+    if code == "03":
+        return str(profile.compliance_gate_label)
+    if code == "91":
+        certs: list[str] = []
+        for market in ("US", "EU"):
+            for c in profile.market_required_certs.get(market, ()):
+                if c not in certs:
+                    certs.append(c)
+        cert_prefix = "/".join(certs) if certs else "合规"
+        return f"{cert_prefix} 硬规则拦截与授权时效"
+    return base_label
 
 
 def _default_repo_root() -> Path:
@@ -351,7 +358,7 @@ def _resolve_repo_root(repo_root: str | Path | None) -> Path:
     return root
 
 
-def _scan_kb_nodes(root: Path) -> tuple[list[SopCatalogItem], int]:
+def _scan_kb_nodes(root: Path, *, vertical_pack: Any) -> tuple[list[SopCatalogItem], int]:
     kb_dir = root / "kb"
     found: dict[str, Path] = {}
     for entry in sorted(kb_dir.iterdir()):
@@ -393,7 +400,7 @@ def _scan_kb_nodes(root: Path) -> tuple[list[SopCatalogItem], int]:
                 target_operator_id=meta.target_operator_id,
                 target_route=meta.target_route,
                 automated_gate_bound=True,
-                gate_label=meta.gate_label,
+                gate_label=_node_gate_label(code, meta.gate_label, vertical_pack),
                 markdown_files=md_paths,
                 markdown_count=len(md_paths),
                 runs_30d=meta.runs_30d,
@@ -448,10 +455,19 @@ def _load_loop_assets(root: Path) -> tuple[list[SopCatalogItem], bool]:
     return items, graph_verified
 
 
-def load_kb_sop_inventory(repo_root: str | Path | None = None) -> SopInventorySnapshot:
+def load_kb_sop_inventory(
+    repo_root: str | Path | None = None,
+    *,
+    vertical_pack: Any | None = None,
+    brand_pack: Any | None = None,
+) -> SopInventorySnapshot:
     """只读扫描 kb/ 的 14 个数字目录（73 md）并核验 Loop A–M 13 项流程资产。"""
     root = _resolve_repo_root(repo_root)
-    kb_items, total_md = _scan_kb_nodes(root)
+    resolved_vp = _resolve_vertical_pack_for_sop(
+        vertical_pack=vertical_pack,
+        brand_pack=brand_pack,
+    )
+    kb_items, total_md = _scan_kb_nodes(root, vertical_pack=resolved_vp)
     loop_items, graph_verified = _load_loop_assets(root)
 
     all_items = tuple(kb_items + loop_items)
@@ -476,7 +492,7 @@ def load_kb_sop_inventory(repo_root: str | Path | None = None) -> SopInventorySn
         total_markdown_files=total_md,
         coverage_pct=coverage_pct,
         basis_summary=ComplianceBasisSummary(),
-        featured_basis_cards=_FEATURED_BASIS_CARDS,
+        featured_basis_cards=_basis_cards_from_vertical(resolved_vp),
         graph_report_verified=graph_verified,
         read_only=True,
     )

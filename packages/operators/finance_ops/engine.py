@@ -9,9 +9,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if __package__ and "." in __package__:
-    from ..base import validate_operator_input
+    from ..base import ContractViolationError, validate_operator_input
+    from ..pack_registry import get_default_pack_registry
 else:
-    from base import validate_operator_input
+    from base import ContractViolationError, validate_operator_input
+    from pack_registry import get_default_pack_registry
 
 DEFAULT_CM3_FLOOR_PCT = Decimal("28.0")
 _CENT = Decimal("0.01")
@@ -19,6 +21,43 @@ _TENTH = Decimal("0.1")
 _HUNDRED = Decimal("100")
 _MAX_ENUM_COUPONS = 4
 _MAX_ENUM_AUTOS = 4
+
+
+def _resolve_dynamic_cm3_floor_pct(
+    *,
+    brand_pack: Any | None = None,
+    cm3_floor: Any | None = None,
+    tenant_id: str | None = None,
+    store_id: str | None = None,
+    explicit_floor_supplied: bool = False,
+) -> Decimal | None:
+    """Resolve CM3 floor percentage from explicit cm3_floor, BrandPack, or (tenant_id, store_id)."""
+    if cm3_floor is not None:
+        dec = _parse_decimal(cm3_floor, "cm3_floor")
+        if Decimal("0") < dec < Decimal("1"):
+            return _pct(dec * _HUNDRED)
+        if Decimal("0") <= dec <= _HUNDRED:
+            return _pct(dec)
+        raise ContractViolationError("cm3_floor must be in (0, 1) or [0, 100]")
+    if brand_pack is not None:
+        if isinstance(brand_pack, str):
+            try:
+                resolved = get_default_pack_registry().get_brand_pack(brand_pack)
+            except KeyError as exc:
+                raise ContractViolationError(f"Unknown brand_pack: {brand_pack!r}") from exc
+            return _pct(resolved.cm3_floor_pct)
+        floor_pct_attr = getattr(brand_pack, "cm3_floor_pct", None)
+        if floor_pct_attr is not None:
+            return _pct(_parse_decimal(floor_pct_attr, "brand_pack.cm3_floor_pct"))
+        floor_attr = getattr(brand_pack, "cm3_floor", None)
+        if floor_attr is not None:
+            return _pct(_parse_decimal(floor_attr, "brand_pack.cm3_floor") * _HUNDRED)
+        raise ContractViolationError("brand_pack must expose cm3_floor or cm3_floor_pct")
+    if not explicit_floor_supplied and tenant_id and store_id:
+        found = get_default_pack_registry().resolve_by_tenant_store(tenant_id, store_id)
+        if found is not None:
+            return _pct(found[0].cm3_floor_pct)
+    return None
 
 
 def _parse_decimal(value: Any, field_name: str) -> Decimal:
@@ -179,9 +218,26 @@ class CmWaterfallResult(_StrictModel):
     rows: tuple[WaterfallRow, ...]
 
 
-def compute_cm_waterfall(raw_input: CmWaterfallInput | dict[str, Any]) -> CmWaterfallResult:
+def compute_cm_waterfall(
+    raw_input: CmWaterfallInput | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    cm3_floor: Decimal | float | str | None = None,
+) -> CmWaterfallResult:
     """计算 net_revenue → CM1 → CM2 → CM3 四层利润瀑布与底线差距。"""
+    explicit_floor = (
+        isinstance(raw_input, dict) and "cm3_floor_pct" in raw_input
+    ) or isinstance(raw_input, CmWaterfallInput)
     data = validate_operator_input(CmWaterfallInput, raw_input)
+    resolved_floor = _resolve_dynamic_cm3_floor_pct(
+        brand_pack=brand_pack,
+        cm3_floor=cm3_floor,
+        tenant_id=data.tenant_id,
+        store_id=data.store_id,
+        explicit_floor_supplied=explicit_floor,
+    )
+    if resolved_floor is not None:
+        data = data.model_copy(update={"cm3_floor_pct": resolved_floor})
     net_rev = _money(data.net_revenue)
     cogs = _money(data.cogs)
     fulfillment = _money(data.fulfillment_and_packaging_cost)
@@ -437,9 +493,26 @@ def _valid_subsets(rules: list[Any]) -> list[tuple[Any, ...]]:
     return subsets
 
 
-def simulate_promo_stacking(raw_input: PromoStackingInput | dict[str, Any]) -> PromoStackingResult:
+def simulate_promo_stacking(
+    raw_input: PromoStackingInput | dict[str, Any],
+    *,
+    brand_pack: Any | None = None,
+    cm3_floor: Decimal | float | str | None = None,
+) -> PromoStackingResult:
     """枚举优惠码、自动折扣、会员折、捆绑立减与赠品组合，阻断负应付及破底线场景。"""
+    explicit_floor = (
+        isinstance(raw_input, dict) and "cm3_floor_pct" in raw_input
+    ) or isinstance(raw_input, PromoStackingInput)
     data = validate_operator_input(PromoStackingInput, raw_input)
+    resolved_floor = _resolve_dynamic_cm3_floor_pct(
+        brand_pack=brand_pack,
+        cm3_floor=cm3_floor,
+        tenant_id=data.tenant_id,
+        store_id=data.store_id,
+        explicit_floor_supplied=explicit_floor,
+    )
+    if resolved_floor is not None:
+        data = data.model_copy(update={"cm3_floor_pct": resolved_floor})
     subtotal = _money(data.order_subtotal)
     base_cogs = _money(data.order_cogs)
     base_fulfill = _money(data.order_fulfillment_cost)
@@ -559,7 +632,7 @@ def simulate_promo_stacking(raw_input: PromoStackingInput | dict[str, Any]) -> P
 
 
 class DiscrepancyOrderItem(_StrictModel):
-    """渠道差异订单明细（如在途退款 #MC-98104 -$180.00）。"""
+    """渠道差异订单明细（如在途退款 #ORD-98104 -$180.00）。"""
 
     order_id: str = Field(min_length=1)
     amount: Decimal

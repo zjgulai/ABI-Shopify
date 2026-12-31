@@ -215,6 +215,23 @@ def create_app(
             "pg_rls_settings": ctx.pg_rls_settings(),
         }
 
+    @application.get("/api/v2/packs")
+    async def list_packs() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.list_packs(ctx))
+
+    @application.post("/api/v2/onboarding/recommend")
+    async def onboarding_recommend(request: Request) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        raw_obj = await _parse_json_object_body(request)
+        return _run_repo(lambda: lc_service.recommend_onboarding(ctx, raw_obj))
+
+    @application.post("/api/v2/onboarding/apply")
+    async def onboarding_apply(request: Request) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        raw_obj = await _parse_json_object_body(request)
+        return _run_repo(lambda: lc_service.apply_onboarding(ctx, repo, raw_obj))
+
     @application.get("/api/v2/stores")
     async def list_stores() -> dict[str, Any]:
         ctx = require_tenant_store_context()
@@ -540,8 +557,8 @@ def create_app(
         q: str = Query(default=""),
         group: str | None = Query(default=None),
     ) -> dict[str, Any]:
-        require_tenant_store_context()
-        return _run_repo(lambda: lc_service.search_governance_sop(q=q, group=group))
+        ctx = require_tenant_store_context()
+        return _run_repo(lambda: lc_service.search_governance_sop(ctx, q=q, group=group))
 
     return application
 
