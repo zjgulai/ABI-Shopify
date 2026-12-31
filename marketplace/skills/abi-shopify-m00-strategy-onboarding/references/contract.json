@@ -1,0 +1,347 @@
+{
+  "autonomy_default": "L1",
+  "bound_capabilities": [
+    "pack_registry.PackRegistry",
+    "onboarding_ops.compute_onboarding_activation_plan"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "缺少 tenant_id/store_id/brand_id 或三问画像关键字段时必须 HOLD"
+    ],
+    "native_locale_requirements": [
+      "面向目标市场输出地道母语运营建议，禁止直译腔与跨品牌文案"
+    ],
+    "privilege_boundaries": [
+      "仅允许 READ 与 PROPOSE；禁止 DIRECT_WRITE 或越权开启高危 L3 动作"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "autonomy_preference": {
+        "default": "HUMAN_APPROVAL_FIRST",
+        "enum": [
+          "OBSERVE_ONLY",
+          "HUMAN_APPROVAL_FIRST",
+          "GUARDRAILED_L3"
+        ],
+        "title": "Autonomy Preference",
+        "type": "string"
+      },
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "business_model": {
+        "default": "CONSUMABLE_REPEAT",
+        "enum": [
+          "CONSUMABLE_REPEAT",
+          "SEASONAL_CATALOG",
+          "HIGH_TICKET_DURABLE"
+        ],
+        "title": "Business Model",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "store_stage": {
+        "default": "GROWING_SINGLE_STORE",
+        "enum": [
+          "LAUNCHING_0_TO_1",
+          "GROWING_SINGLE_STORE",
+          "MULTI_MARKET_SCALE"
+        ],
+        "title": "Store Stage",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M00OnboardingInput",
+    "type": "object"
+  },
+  "kb_node": "00-战略与定位",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m00_evaluate_onboarding",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy_preference": {
+            "default": "HUMAN_APPROVAL_FIRST",
+            "enum": [
+              "OBSERVE_ONLY",
+              "HUMAN_APPROVAL_FIRST",
+              "GUARDRAILED_L3"
+            ],
+            "title": "Autonomy Preference",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "business_model": {
+            "default": "CONSUMABLE_REPEAT",
+            "enum": [
+              "CONSUMABLE_REPEAT",
+              "SEASONAL_CATALOG",
+              "HIGH_TICKET_DURABLE"
+            ],
+            "title": "Business Model",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "store_stage": {
+            "default": "GROWING_SINGLE_STORE",
+            "enum": [
+              "LAUNCHING_0_TO_1",
+              "GROWING_SINGLE_STORE",
+              "MULTI_MARKET_SCALE"
+            ],
+            "title": "Store Stage",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M00OnboardingInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m00",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Evaluate 3-question onboarding profile and routine plan",
+      "summary_zh": "评估三问冷启动画像与巡检推荐矩阵",
+      "tool_name": "m00_evaluate_onboarding_profile"
+    },
+    {
+      "handler_name": "handle_m00_propose_onboarding",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy_preference": {
+            "default": "HUMAN_APPROVAL_FIRST",
+            "enum": [
+              "OBSERVE_ONLY",
+              "HUMAN_APPROVAL_FIRST",
+              "GUARDRAILED_L3"
+            ],
+            "title": "Autonomy Preference",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "business_model": {
+            "default": "CONSUMABLE_REPEAT",
+            "enum": [
+              "CONSUMABLE_REPEAT",
+              "SEASONAL_CATALOG",
+              "HIGH_TICKET_DURABLE"
+            ],
+            "title": "Business Model",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "store_stage": {
+            "default": "GROWING_SINGLE_STORE",
+            "enum": [
+              "LAUNCHING_0_TO_1",
+              "GROWING_SINGLE_STORE",
+              "MULTI_MARKET_SCALE"
+            ],
+            "title": "Store Stage",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M00OnboardingInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m00",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Propose 4-gate onboarding routine activation plan",
+      "summary_zh": "起草冷启动巡检激活四门禁提案",
+      "tool_name": "m00_propose_onboarding_activation"
+    }
+  ],
+  "module_id": "m00",
+  "name_en": "Strategy & Onboarding",
+  "name_zh": "战略定位与冷启动",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m00-strategy-onboarding",
+  "slug": "strategy-onboarding",
+  "summary": "三问冷启动画像与行业包/品牌包动态配置加载，确定性推荐巡检与自治上限。"
+}

@@ -32,6 +32,7 @@ where = [
   "packages/orchestrator",
   "packages/connectors",
   "packages/mcp-gateway",
+  "packages/modules",
   ".",
 ]
 include = [
@@ -52,5 +53,6 @@ include = [
   "orchestrator*",
   "connectors*",
   "mcp_gateway*",
+  "modules*",
   "schemas*",
 ]

@@ -22,6 +22,7 @@ COPY --from=builder /opt/venv /opt/venv
 COPY packages ./packages
 COPY schemas ./schemas
 COPY packs ./packs
+COPY marketplace ./marketplace
 COPY metrics_registry ./metrics_registry
 COPY kb ./kb
 COPY graphify-out/GRAPH_REPORT.md ./graphify-out/GRAPH_REPORT.md
@@ -32,7 +33,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     TMPDIR=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH="/app:/app/packages/control-plane:/app/packages/operators:/app/packages/sandbox:/app/packages/orchestrator:/app/packages/connectors:/app/packages/mcp-gateway"
+    PYTHONPATH="/app:/app/packages/control-plane:/app/packages/operators:/app/packages/sandbox:/app/packages/orchestrator:/app/packages/connectors:/app/packages/mcp-gateway:/app/packages/modules"
 
 USER 10001:10001
 EXPOSE 8000

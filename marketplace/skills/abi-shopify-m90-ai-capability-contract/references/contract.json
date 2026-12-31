@@ -1,0 +1,356 @@
+{
+  "autonomy_default": "L1",
+  "bound_capabilities": [
+    "modules.contracts.evaluate_rem_evidence_gate",
+    "modules.contracts.AICallTrace",
+    "modules.registry.ModuleRegistry"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "证据列表为空必须 HOLD；L3 仅含纯 M 级模型推断时必须 REJECT (PURE_M_FORBIDDEN_FOR_L3)"
+    ],
+    "native_locale_requirements": [
+      "能力发现与裁决说明须保持术语一致、无内部敏感凭据暴露"
+    ],
+    "privilege_boundaries": [
+      "本模块 100% READ-only，禁止任何写操作或绕过 R>E>M 证据门禁"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "module_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Module Id"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M90DiscoverInput",
+    "type": "object"
+  },
+  "kb_node": "90-AI能力地图",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m90_discover_capabilities",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M90DiscoverInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m90",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Discover all 14 module capabilities, tool modes, and 24 routines",
+      "summary_zh": "发现全部 14 模块能力目录、工具模式与 24 巡检映射",
+      "tool_name": "m90_discover_module_capabilities"
+    },
+    {
+      "handler_name": "handle_m90_validate_rem_trace",
+      "input_schema": {
+        "$defs": {
+          "AutonomyLevel": {
+            "description": "Execution autonomy tiers for control-plane proposals.",
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3"
+            ],
+            "title": "AutonomyLevel",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "autonomy_level": {
+            "$ref": "#/$defs/AutonomyLevel",
+            "default": "L2"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "evidences": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidences"
+          },
+          "gate_results": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gate Results"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "target_module_id": {
+            "default": "m03",
+            "pattern": "^m(?:0[0-9]|10|9[0-2])$",
+            "title": "Target Module Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trace"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M90RemTraceInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m90",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Validate R>E>M evidence gate and AICallTrace telemetry contract",
+      "summary_zh": "校验 R>E>M 证据门禁与 AICallTrace 审计契约",
+      "tool_name": "m90_validate_rem_and_trace_contract"
+    }
+  ],
+  "module_id": "m90",
+  "name_en": "AI Capability Map & R>E>M Gate",
+  "name_zh": "AI 能力契约与证据门禁",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m90-ai-capability-contract",
+  "slug": "ai-capability-contract",
+  "summary": "14 模块能力目录自发现、R>E>M 证据优先级裁决与 AICallTrace 成本遥测契约。"
+}

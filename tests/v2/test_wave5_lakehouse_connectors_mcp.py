@@ -61,6 +61,7 @@ from control_plane.repository import InMemoryControlPlaneRepository
 from mcp_gateway import (
     ALLOWED_MCP_TOOLS,
     FORBIDDEN_MCP_TOOLS,
+    LEGACY_WAVE5_MCP_TOOLS,
     McpForbiddenToolError,
     McpIsolationError,
     NarrowMcpGateway,
@@ -703,8 +704,9 @@ class TestNarrowMcpGateway(unittest.TestCase):
                 "update_ledger",
             }
         )
-        self.assertEqual(ALLOWED_MCP_TOOLS, expected_allowed)
-        self.assertEqual(FORBIDDEN_MCP_TOOLS, expected_forbidden)
+        self.assertEqual(LEGACY_WAVE5_MCP_TOOLS, expected_allowed)
+        self.assertTrue(expected_allowed.issubset(ALLOWED_MCP_TOOLS))
+        self.assertTrue(expected_forbidden.issubset(FORBIDDEN_MCP_TOOLS))
         self.assertTrue(ALLOWED_MCP_TOOLS.isdisjoint(FORBIDDEN_MCP_TOOLS))
 
         repo = InMemoryControlPlaneRepository()
@@ -713,8 +715,8 @@ class TestNarrowMcpGateway(unittest.TestCase):
             catalog_growth=CatalogGrowthService(),
             lifecycle=LifecycleService(),
         )
-        self.assertEqual(set(gw.list_tools()), expected_allowed)
-        self.assertEqual(len(gw.list_tools()), 6)
+        self.assertTrue(expected_allowed.issubset(set(gw.list_tools())))
+        self.assertGreaterEqual(len(gw.list_tools()), 28)
 
         base = {"tenant_id": "tnt_momcozy", "store_id": "str_momcozy_us"}
         cockpit = gw.call_tool("get_cockpit_overview", base)
@@ -735,10 +737,10 @@ class TestNarrowMcpGateway(unittest.TestCase):
         voc = gw.call_tool("propose_voc_rewrite", {**base, "cluster_id": "VOC-S12P-SUCTION"})
         self.assertIn("proposal_id", voc)
 
-        # FastMCP server exposes exact 6 tools
+        # FastMCP server exposes all mounted tools (including all 6 legacy tools)
         server = build_fastmcp_server(gw)
         tools = asyncio.run(server.list_tools())
-        self.assertEqual({t.name for t in tools}, expected_allowed)
+        self.assertTrue(expected_allowed.issubset({t.name for t in tools}))
 
     def test_isolation_and_forbidden_or_unknown_tools_blocked_with_audit(self) -> None:
         gw = NarrowMcpGateway()

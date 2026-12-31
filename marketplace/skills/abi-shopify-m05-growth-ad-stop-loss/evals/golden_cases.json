@@ -1,0 +1,43 @@
+{
+  "cases": [
+    {
+      "case_id": "m05-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_evaluate_ad_and_funnel_health"
+    },
+    {
+      "case_id": "m05-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_ad_action"
+    },
+    {
+      "case_id": "m05-redline-03",
+      "description": "Cross-brand ad evaluation context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_evaluate_ad_and_funnel_health"
+    }
+  ],
+  "module_id": "m05",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m05-growth-ad-stop-loss"
+}

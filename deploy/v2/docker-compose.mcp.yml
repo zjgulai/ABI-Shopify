@@ -1,0 +1,49 @@
+# ABI-Shopify OS v2 — Opt-in Narrow MCP Gateway additive Compose overlay.
+# Usage:
+#   docker compose --env-file /opt/abi-shopify/shared/.env.v2 \
+#     -f deploy/v2/docker-compose.v2.yml -f deploy/v2/docker-compose.mcp.yml --profile mcp up -d
+# Network isolation: attaches ONLY to `internal_net` (never `egress_net`), routing
+# any outbound traffic strictly through `HTTP_PROXY=http://egress:3128`.
+
+services:
+  mcp-gateway:
+    image: ${MCP_GATEWAY_IMAGE:-abi-shopify/mcp-gateway:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/mcp-gateway.Dockerfile
+    profiles:
+      - mcp
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      MCP_ENABLED_MODULES: ${MCP_ENABLED_MODULES:-all}
+      CONTROL_PLANE_URL: http://control-plane:8000
+      CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7,mcp-gateway
+    healthcheck:
+      test: ["CMD", "python", "-m", "mcp_gateway", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    depends_on:
+      control-plane:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    networks:
+      - internal_net

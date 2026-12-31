@@ -1,0 +1,429 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "orchestrator.RoutineOrchestrator",
+    "orchestrator.FreshnessTracker",
+    "orchestrator.DelayReverifyEngine",
+    "connectors.lark_waitpoint.build_waitpoint_approval_card"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "任一关键外部数据源超时不新鲜时必须降级 HOLD 并禁止自动下发变更"
+    ],
+    "native_locale_requirements": [
+      "飞书待办卡片与巡检播报须使用简洁明确的人话摘要并标明时区"
+    ],
+    "privilege_boundaries": [
+      "仅限 READ 与离线 PROPOSE 预演，审批通过前 0 次外部写请求"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "preview_lark_card": {
+        "default": true,
+        "title": "Preview Lark Card",
+        "type": "boolean"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      },
+      "tier": {
+        "anyOf": [
+          {
+            "enum": [
+              "REALTIME",
+              "DAILY",
+              "WEEKLY",
+              "MONTHLY_QUARTERLY"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Tier"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M10RoutinesInspectInput",
+    "type": "object"
+  },
+  "kb_node": "10-自动化编排",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m10_list_pending_proposals",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Autonomy Level"
+          },
+          "brand_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "status": {
+            "default": "WAITING_APPROVAL",
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "M10PendingProposalsInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m10",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "List pending store proposals (Wave 5 compatible)",
+      "summary_zh": "查询当前站点待审批提案列表（兼容 Wave 5）",
+      "tool_name": "list_pending_proposals"
+    },
+    {
+      "handler_name": "handle_m10_inspect_routines",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "preview_lark_card": {
+            "default": true,
+            "title": "Preview Lark Card",
+            "type": "boolean"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "REALTIME",
+                  "DAILY",
+                  "WEEKLY",
+                  "MONTHLY_QUARTERLY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tier"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M10RoutinesInspectInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m10",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Inspect 24 routines, 5-source freshness, 48h/7d reverify, and Lark card",
+      "summary_zh": "巡检 24 项常驻任务、5 源新鲜度、48h/7d 复核与飞书卡预览",
+      "tool_name": "m10_inspect_routines_and_freshness"
+    },
+    {
+      "handler_name": "handle_m10_propose_routine_dry_run",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "routine_id": {
+            "default": "DL-02",
+            "minLength": 1,
+            "title": "Routine Id",
+            "type": "string"
+          },
+          "sample_payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sample Payload"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M10RoutineDryRunInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m10",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Dry-run a routine and enqueue 4-gate approval proposal",
+      "summary_zh": "离线预演指定巡检任务并写入四门禁审批提案",
+      "tool_name": "m10_propose_routine_dry_run"
+    }
+  ],
+  "module_id": "m10",
+  "name_en": "Orchestration & 48h/7d Vigil",
+  "name_zh": "自动化编排与守夜复核",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "DL-09"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m10-orchestration-vigil",
+  "slug": "orchestration-vigil",
+  "summary": "24 项常驻巡检调度、5 源数据新鲜度守护、48h/7d 效果复核与飞书审批卡片同步。"
+}

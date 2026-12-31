@@ -1,0 +1,588 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "finance_ops.compute_cm_waterfall",
+    "finance_ops.simulate_promo_stacking",
+    "finance_ops.reconcile_dual_payments",
+    "connectors.order_lakehouse.OrderLakehouse"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "缺少净收/成本项或促销组合实付<=0、击穿品牌 CM3 底线时必须 HOLD"
+    ],
+    "native_locale_requirements": [
+      "财务对账金额须严格按站点本币与税制口径呈现，严禁混币种相加"
+    ],
+    "privilege_boundaries": [
+      "严禁 update_ledger、create_refund 或 modify_payment_gateway，仅允许 READ/PROPOSE"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "ad_cost_allocated": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Ad Cost Allocated"
+      },
+      "ad_spend_total": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Ad Spend Total"
+      },
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "cogs": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cogs"
+      },
+      "fulfillment_and_packaging_cost": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Fulfillment And Packaging Cost"
+      },
+      "net_revenue": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Net Revenue"
+      },
+      "order_cogs": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Order Cogs"
+      },
+      "order_fulfillment_cost": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Order Fulfillment Cost"
+      },
+      "order_subtotal": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Order Subtotal"
+      },
+      "payment_fee_cost": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Payment Fee Cost"
+      },
+      "payment_fee_rate": {
+        "anyOf": [
+          {
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Payment Fee Rate"
+      },
+      "period": {
+        "default": "month",
+        "enum": [
+          "today",
+          "7d",
+          "month"
+        ],
+        "title": "Period",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M07FinanceAuditInput",
+    "type": "object"
+  },
+  "kb_node": "07-数据与归因",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m07_evaluate_finance",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "ad_cost_allocated": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ad Cost Allocated"
+          },
+          "ad_spend_total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ad Spend Total"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "cogs": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cogs"
+          },
+          "fulfillment_and_packaging_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fulfillment And Packaging Cost"
+          },
+          "net_revenue": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Net Revenue"
+          },
+          "order_cogs": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order Cogs"
+          },
+          "order_fulfillment_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order Fulfillment Cost"
+          },
+          "order_subtotal": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order Subtotal"
+          },
+          "payment_fee_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payment Fee Cost"
+          },
+          "payment_fee_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payment Fee Rate"
+          },
+          "period": {
+            "default": "month",
+            "enum": [
+              "today",
+              "7d",
+              "month"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M07FinanceAuditInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m07",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Evaluate CM1-CM3 waterfall, promo stacking, payment reconciliation, and lakehouse",
+      "summary_zh": "核算 CM1-CM3 瀑布流、叠券防穿透、双支付对账与湖仓状态",
+      "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+    },
+    {
+      "handler_name": "handle_m07_propose_promo_patch",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "ad_cost_allocated": {
+            "default": 8.0,
+            "minimum": 0.0,
+            "title": "Ad Cost Allocated",
+            "type": "number"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "max_stacking_discount_pct": {
+            "default": 10.0,
+            "maximum": 80.0,
+            "minimum": 0.0,
+            "title": "Max Stacking Discount Pct",
+            "type": "number"
+          },
+          "order_cogs": {
+            "default": 35.0,
+            "minimum": 0.0,
+            "title": "Order Cogs",
+            "type": "number"
+          },
+          "order_fulfillment_cost": {
+            "default": 10.0,
+            "minimum": 0.0,
+            "title": "Order Fulfillment Cost",
+            "type": "number"
+          },
+          "order_subtotal": {
+            "default": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Order Subtotal",
+            "type": "number"
+          },
+          "payment_fee_rate": {
+            "default": 0.03,
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Payment Fee Rate",
+            "type": "number"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M07PromoPatchInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m07",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Simulate brand CM3 floor and enqueue promo guardrail patch proposal",
+      "summary_zh": "校验品牌 CM3 红线并提交促销叠券上限补丁提案",
+      "tool_name": "m07_propose_promo_guardrail_patch"
+    }
+  ],
+  "module_id": "m07",
+  "name_en": "Finance Waterfall & Attribution",
+  "name_zh": "财务利润与湖仓归因",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "RT-01",
+    "DL-01",
+    "DL-08"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m07-finance-attribution",
+  "slug": "finance-attribution",
+  "summary": "品牌动态 CM1-CM3 瀑布流、促销叠券零元防穿透、双支付通道对账与 180 天订单湖仓去重。"
+}

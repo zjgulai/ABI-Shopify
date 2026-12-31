@@ -1,0 +1,482 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "diagnostics_distill.load_brand_diagnostic_bundle",
+    "visual_theme_ops.catalog_inspectors.audit_product_seo",
+    "connectors.webmcp_probe.probe_storefront_webmcp",
+    "sandbox.checkout_e2e.run_checkout_e2e_verification",
+    "voc_audit_ops.analyze_voc_misunderstandings"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "硬件/物流缺陷聚类必须隔离不予改稿；缺少真实差评或 E2E 报错时必须 HOLD"
+    ],
+    "native_locale_requirements": [
+      "详情页改稿与结构化问答须采用目标市场原生表达，零医疗夸大宣称"
+    ],
+    "privilege_boundaries": [
+      "详情页改稿仅限 PROPOSE 并绑定上线后 7 天复查，禁止直接覆写线上 PDP"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "html": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Html"
+      },
+      "llms_txt": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Llms Txt"
+      },
+      "product_sample": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Product Sample"
+      },
+      "robots_txt": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Robots Txt"
+      },
+      "run_checkout_e2e": {
+        "default": true,
+        "title": "Run Checkout E2E",
+        "type": "boolean"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M06CroGeoAuditInput",
+    "type": "object"
+  },
+  "kb_node": "06-转化优化CRO",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m06_get_cockpit_overview",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ContextInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m06",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Read store cockpit overview (Wave 5 compatible)",
+      "summary_zh": "读取站点经营驾驶舱总览（兼容 Wave 5）",
+      "tool_name": "get_cockpit_overview"
+    },
+    {
+      "handler_name": "handle_m06_audit_cro_geo_webmcp",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Html"
+          },
+          "llms_txt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Llms Txt"
+          },
+          "product_sample": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Product Sample"
+          },
+          "robots_txt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Robots Txt"
+          },
+          "run_checkout_e2e": {
+            "default": true,
+            "title": "Run Checkout E2E",
+            "type": "boolean"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M06CroGeoAuditInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m06",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Audit 10 views/30 metrics, SEO/quality, WebMCP, and checkout E2E",
+      "summary_zh": "执行 10 视图 30 指标、SEO/质量、WebMCP 与结账 E2E 体检",
+      "tool_name": "m06_audit_cro_geo_and_webmcp"
+    },
+    {
+      "handler_name": "handle_m06_propose_voc_rewrite",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "cluster_id": {
+            "minLength": 1,
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "custom_after_copy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom After Copy"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "cluster_id"
+        ],
+        "title": "M06VocRewriteInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m06",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Propose PDP copy rewrite for VOC cluster (Wave 5 compatible)",
+      "summary_zh": "基于误解差评聚类起草详情页改稿提案（兼容 Wave 5）",
+      "tool_name": "propose_voc_rewrite"
+    }
+  ],
+  "module_id": "m06",
+  "name_en": "CRO, AEO/GEO & WebMCP",
+  "name_zh": "转化优化与 AEO/GEO",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "WK-01",
+    "MQ-02"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m06-cro-aeo-geo",
+  "slug": "cro-aeo-geo",
+  "summary": "10 视图 30 指标诊断、SEO/质量审计、WebMCP 探测、结账 E2E 沙箱与差评误解改稿。"
+}

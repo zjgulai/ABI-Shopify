@@ -1,0 +1,361 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "growth_inv_ops.evaluate_ad_campaigns",
+    "growth_inv_ops.localize_conversion_drop"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "缺广告实耗或 3PL 库存可售数据时必须 HOLD，不得仅凭平台虚高 ROAS 放量"
+    ],
+    "native_locale_requirements": [
+      "投放调额说明与落地页提示须使用目标站点币种与母语口径"
+    ],
+    "privilege_boundaries": [
+      "预算调整与暂停一律走 PROPOSE 审批，严禁绕过四门禁直接改线上投放"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "campaigns": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Campaigns"
+      },
+      "funnel_steps": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Funnel Steps"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M05GrowthHealthInput",
+    "type": "object"
+  },
+  "kb_node": "05-营销与引流",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m05_evaluate_growth",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "campaigns": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaigns"
+          },
+          "funnel_steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Funnel Steps"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M05GrowthHealthInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m05",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Evaluate ad CM3 tiers (P0/P1/P2) and 5-step funnel drop",
+      "summary_zh": "按品牌净利底线评估广告 P0/P1/P2 与 5 步漏斗",
+      "tool_name": "m05_evaluate_ad_and_funnel_health"
+    },
+    {
+      "handler_name": "handle_m05_propose_ad_action",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PAUSE",
+                  "CUT_30",
+                  "SCALE_UP"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Action Override"
+          },
+          "brand_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "campaign_id": {
+            "minLength": 1,
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "campaign_id"
+        ],
+        "title": "M05AdActionInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m05",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Propose ad budget/pause action (Wave 5 compatible)",
+      "summary_zh": "提交广告暂停/降额/放量审批提案（兼容 Wave 5）",
+      "tool_name": "propose_ad_action"
+    }
+  ],
+  "module_id": "m05",
+  "name_en": "Growth Ad Stop-Loss & Funnel",
+  "name_zh": "广告止损与漏斗诊断",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "RT-03",
+    "DL-02",
+    "DL-03",
+    "DL-06"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m05-growth-ad-stop-loss",
+  "slug": "growth-ad-stop-loss",
+  "summary": "按品牌动态 CM3 底线与库存可售天数输出广告 P0/P1/P2 分级，并定位 5 步漏斗主因。"
+}

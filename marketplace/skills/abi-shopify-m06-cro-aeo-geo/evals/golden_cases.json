@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "case_id": "m06-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "run_checkout_e2e": false,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m06_audit_cro_geo_and_webmcp"
+    },
+    {
+      "case_id": "m06-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_voc_rewrite"
+    },
+    {
+      "case_id": "m06-redline-03",
+      "description": "Forbidden medical claim in VOC rewrite rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "cluster_id": "VOC-STD-01",
+        "custom_after_copy": "Guaranteed to cure chronic illness fast",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_voc_rewrite"
+    }
+  ],
+  "module_id": "m06",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m06-cro-aeo-geo"
+}

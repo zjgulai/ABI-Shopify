@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "case_id": "m01-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "fulfillment_cost": 12.0,
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "target_price": 120.0,
+        "tenant_id": "tnt_acme_demo",
+        "unit_cogs": 40.0
+      },
+      "tool_name": "m01_evaluate_pricing_matrix"
+    },
+    {
+      "case_id": "m01-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m01_evaluate_pricing_matrix"
+    },
+    {
+      "case_id": "m01-redline-03",
+      "description": "Forbidden medical claim in core selling point rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "core_selling_point": "Clinically proven to cure disease",
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m01_propose_pricing_strategy"
+    }
+  ],
+  "module_id": "m01",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m01-product-pricing"
+}

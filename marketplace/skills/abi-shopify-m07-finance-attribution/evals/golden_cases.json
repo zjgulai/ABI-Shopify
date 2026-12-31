@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "case_id": "m07-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "period": "month",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+    },
+    {
+      "case_id": "m07-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+    },
+    {
+      "case_id": "m07-redline-03",
+      "description": "Cross-brand finance reconciliation context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "period": "month",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+    }
+  ],
+  "module_id": "m07",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m07-finance-attribution"
+}

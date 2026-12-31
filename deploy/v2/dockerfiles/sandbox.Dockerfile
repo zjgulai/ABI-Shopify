@@ -40,7 +40,7 @@ ENV PATH="/opt/venv/bin:/opt/gems/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     SANDBOX_PORT=8080 \
     SANDBOX_STRICT_OFFLINE=true \
-    PYTHONPATH="/app:/app/packages/sandbox:/app/packages/operators:/app/packages/orchestrator:/app/packages/connectors:/app/packages/control-plane:/app/packages/mcp-gateway"
+    PYTHONPATH="/app:/app/packages/sandbox:/app/packages/operators:/app/packages/orchestrator:/app/packages/connectors:/app/packages/control-plane:/app/packages/mcp-gateway:/app/packages/modules"
 
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/gems /opt/gems

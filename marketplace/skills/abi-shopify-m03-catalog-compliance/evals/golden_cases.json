@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "case_id": "m03-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m03_audit_catalog_compliance"
+    },
+    {
+      "case_id": "m03-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_draft_product"
+    },
+    {
+      "case_id": "m03-redline-03",
+      "description": "Draft product proposal with status=ACTIVE rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "overrides": {
+          "status": "ACTIVE"
+        },
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_draft_product"
+    }
+  ],
+  "module_id": "m03",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m03-catalog-compliance"
+}

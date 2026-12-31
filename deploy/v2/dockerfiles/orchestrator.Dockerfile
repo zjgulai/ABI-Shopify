@@ -35,7 +35,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ORCHESTRATOR_HEALTH_PORT=8090 \
-    PYTHONPATH="/app:/app/packages/orchestrator:/app/packages/operators:/app/packages/sandbox:/app/packages/connectors:/app/packages/control-plane:/app/packages/mcp-gateway"
+    PYTHONPATH="/app:/app/packages/orchestrator:/app/packages/operators:/app/packages/sandbox:/app/packages/connectors:/app/packages/control-plane:/app/packages/mcp-gateway:/app/packages/modules"
 
 USER 10001:10001
 EXPOSE 8090

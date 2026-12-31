@@ -220,6 +220,36 @@ def create_app(
         ctx = require_tenant_store_context()
         return _run_repo(lambda: lc_service.list_packs(ctx))
 
+    @application.get("/api/v2/modules/catalog")
+    async def modules_catalog(
+        include_schemas: bool = Query(default=True),
+    ) -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+
+        def _build() -> dict[str, Any]:
+            from modules.registry import get_default_module_registry
+            from packages.operators.pack_registry import get_default_pack_registry
+
+            resolved = get_default_pack_registry().resolve_by_tenant_store(ctx.tenant_id, ctx.store_id)
+            brand_id = resolved[0].brand_id if resolved is not None else ctx.brand_id
+            vertical_id = resolved[1].vertical_id if resolved is not None else None
+            cm3_floor_pct = float(resolved[0].cm3_floor_pct) if resolved is not None else None
+            routines_ov = lc_service.get_routines_overview(ctx, repo)
+            enabled_ids = [
+                r["routine_id"] for r in routines_ov.get("routines", []) if r.get("enabled")
+            ]
+            return get_default_module_registry().build_catalog_payload(
+                tenant_id=ctx.tenant_id,
+                store_id=ctx.store_id,
+                brand_id=brand_id,
+                vertical_id=vertical_id,
+                cm3_floor_pct=cm3_floor_pct,
+                enabled_routine_ids=enabled_ids,
+                include_schemas=include_schemas,
+            )
+
+        return _run_repo(_build)
+
     @application.post("/api/v2/onboarding/recommend")
     async def onboarding_recommend(request: Request) -> dict[str, Any]:
         ctx = require_tenant_store_context()

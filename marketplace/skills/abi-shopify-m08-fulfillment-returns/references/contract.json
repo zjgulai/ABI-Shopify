@@ -1,0 +1,323 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "fulfillment_returns_ops.score_order_fraud_risk",
+    "fulfillment_returns_ops.detect_3pl_sla_breaches",
+    "fulfillment_returns_ops.compute_clearance_pricing",
+    "fulfillment_returns_ops.classify_returns_three_way"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "缺少库龄/成本底价或海外仓轨迹时必须 HOLD，禁止盲目打折清仓或误判欺诈"
+    ],
+    "native_locale_requirements": [
+      "催办与退货沟通须匹配目标仓时区、站点币种与母语客服话术"
+    ],
+    "privilege_boundaries": [
+      "严禁 create_refund 或 write_orders，清仓与退货派单仅限 PROPOSE"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "include_clearance": {
+        "default": true,
+        "title": "Include Clearance",
+        "type": "boolean"
+      },
+      "include_returns": {
+        "default": true,
+        "title": "Include Returns",
+        "type": "boolean"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M08FulfillmentInspectInput",
+    "type": "object"
+  },
+  "kb_node": "08-订单履约与供应链",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m08_inspect_fulfillment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "include_clearance": {
+            "default": true,
+            "title": "Include Clearance",
+            "type": "boolean"
+          },
+          "include_returns": {
+            "default": true,
+            "title": "Include Returns",
+            "type": "boolean"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M08FulfillmentInspectInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m08",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Inspect fraud orders, 3PL SLA breaches, aging clearance, and 3-way returns",
+      "summary_zh": "扫描欺诈订单、3PL 48h 履约超时、库龄清仓与退货三分归因",
+      "tool_name": "m08_inspect_fulfillment_and_returns"
+    },
+    {
+      "handler_name": "handle_m08_propose_fulfillment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_mode": {
+            "default": "return_route",
+            "enum": [
+              "clearance",
+              "return_route"
+            ],
+            "title": "Action Mode",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BUYER_MISUNDERSTANDING",
+                  "QUALITY_DEFECT",
+                  "SUSPECTED_RETURN_ABUSE",
+                  "NORMAL_RETURN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sku"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M08ProposalInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m08",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Propose 90d breakeven clearance or 3-way return routing",
+      "summary_zh": "生成超 90 天保本清仓或退货三分派单提案",
+      "tool_name": "m08_propose_clearance_or_return_route"
+    }
+  ],
+  "module_id": "m08",
+  "name_en": "Fulfillment, SLA & Returns",
+  "name_zh": "履约风控与退货闭环",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "RT-02",
+    "DL-04",
+    "WK-04",
+    "MQ-01"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m08-fulfillment-returns",
+  "slug": "fulfillment-returns",
+  "summary": "欺诈大单评分、3PL 48h 揽收超时预警、超 90 天保本清仓与退货三分派单。"
+}

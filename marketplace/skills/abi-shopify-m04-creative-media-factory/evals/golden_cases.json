@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "case_id": "m04-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "core_selling_point": "Quiet operation and easy setup",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m04_audit_media_and_storyboard"
+    },
+    {
+      "case_id": "m04-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m04_audit_media_and_storyboard"
+    },
+    {
+      "case_id": "m04-redline-03",
+      "description": "Forbidden medical claim in video script rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo",
+        "video_scripts": [
+          "Clinically proven to cure asthma overnight"
+        ]
+      },
+      "tool_name": "m04_audit_media_and_storyboard"
+    }
+  ],
+  "module_id": "m04",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m04-creative-media-factory"
+}

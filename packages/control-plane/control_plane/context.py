@@ -12,7 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 def _ensure_pack_registry_path() -> None:
     repo_root = Path(__file__).resolve().parents[3]
-    for candidate in (repo_root, repo_root / "packages" / "operators"):
+    for candidate in (
+        repo_root,
+        repo_root / "packages" / "operators",
+        repo_root / "packages" / "modules",
+    ):
         text = str(candidate)
         if candidate.exists() and text not in sys.path:
             sys.path.insert(0, text)

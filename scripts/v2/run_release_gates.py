@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 8 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 9 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -35,6 +35,8 @@ APPS_ROOT = REPO_ROOT / "apps"
 PACKS_ROOT = REPO_ROOT / "packs"
 PUBLIC_PORTAL_INDEX = APPS_ROOT / "public-portal" / "index.html"
 CONTROL_PLANE_ROOT = REPO_ROOT / "packages" / "control-plane"
+OPERATORS_ROOT = REPO_ROOT / "packages" / "operators"
+MODULES_ROOT = REPO_ROOT / "packages" / "modules"
 DEPLOY_V2_ROOT = REPO_ROOT / "deploy" / "v2"
 CMS_SCRIPT = DEPLOY_V2_ROOT / "publish_public_portal_cms.sh"
 MIGRATION_0001 = REPO_ROOT / "migrations" / "pg16" / "0001_core_control_plane.sql"
@@ -91,6 +93,7 @@ SINGLE_BRAIN_PYTHONPATH = os.pathsep.join(
         "packages/orchestrator",
         "packages/connectors",
         "packages/mcp-gateway",
+        "packages/modules",
     )
 )
 
@@ -733,6 +736,72 @@ def _check_public_portal_nordic_zero_leak() -> CheckResult:
     return CheckResult("public_portal_nordic_zero_leak", ok, detail, (time.monotonic() - t0) * 1000)
 
 
+def _check_wave9_marketplace_sync_and_skills() -> CheckResult:
+    t0 = time.monotonic()
+    script = REPO_ROOT / "scripts" / "v2" / "build_marketplace.py"
+    if not script.is_file():
+        return CheckResult(
+            "wave9_marketplace_sync_and_skills",
+            False,
+            f"missing {script.relative_to(REPO_ROOT)}",
+            (time.monotonic() - t0) * 1000,
+        )
+    r = _run(
+        [sys.executable, str(script), "--check"],
+        env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
+        timeout=120,
+    )
+    out = (r.stdout or "").strip()
+    err = (r.stderr or "").strip()
+    ok = r.returncode == 0
+    if ok:
+        detail = "build_marketplace --check PASS"
+        if out:
+            try:
+                parsed = json.loads(out)
+                if isinstance(parsed, dict):
+                    detail = (
+                        f"{parsed.get('status', 'SYNC_OK')} "
+                        f"(modules={parsed.get('module_count')}, files={parsed.get('file_count')}, "
+                        f"max_tokens={parsed.get('max_skill_tokens')}, "
+                        f"brand_hits={parsed.get('brand_hits')}, secret_hits={parsed.get('secret_hits')})"
+                    )
+                else:
+                    detail = out.splitlines()[-1][:240]
+            except json.JSONDecodeError:
+                detail = out.splitlines()[-1][:240]
+    else:
+        detail = (out + (" " + err if err else "")).strip()[:300] or f"rc={r.returncode}"
+    return CheckResult("wave9_marketplace_sync_and_skills", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _scan_dir_for_mcp_imports(root: Path) -> list[str]:
+    if not root.is_dir():
+        return [f"missing:{root.relative_to(REPO_ROOT).as_posix()}"]
+    hits: list[str] = []
+    for py_file in sorted(root.rglob("*.py")):
+        if py_file.is_symlink() or not py_file.is_file():
+            continue
+        if any(part in EXCLUDED_DIRS for part in py_file.parts):
+            continue
+        rel = py_file.relative_to(REPO_ROOT).as_posix()
+        try:
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        except SyntaxError as exc:
+            hits.append(f"{rel}:{exc.lineno or 0}:SyntaxError")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "mcp" or alias.name.startswith(("mcp.", "mcp_gateway")):
+                        hits.append(f"{rel}:{node.lineno}:{alias.name}")
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod == "mcp" or mod.startswith(("mcp.", "mcp_gateway")):
+                    hits.append(f"{rel}:{node.lineno}:{mod}")
+    return hits
+
+
 def _run_gate1() -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
@@ -792,7 +861,7 @@ def _run_gate1() -> GateResult:
 
     # 8. compileall
     t0 = time.monotonic()
-    targets = [d for d in ("packages", "schemas", "scripts", "tests/v2") if (REPO_ROOT / d).exists()]
+    targets = [d for d in ("packages", "schemas", "scripts", "marketplace", "tests/v2") if (REPO_ROOT / d).exists()]
     r = _run([sys.executable, "-m", "compileall", "-q", *targets])
     checks.append(
         CheckResult(
@@ -848,6 +917,9 @@ def _run_gate1() -> GateResult:
     # 11. Wave 8 packs/ 2 verticals + 2 brands contract & zero leak
     checks.append(_check_wave8_packs_contract_and_zero_leak())
 
+    # 12. Wave 9 marketplace/ 14-skill sync, token budget & zero brand hardcode
+    checks.append(_check_wave9_marketplace_sync_and_skills())
+
     return GateResult(
         gate_id="Gate 1",
         title="Single-Brain Cleanliness & Static Contracts",
@@ -862,8 +934,8 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     checks: list[CheckResult] = []
     counts: dict[str, int] = {}
 
-    # tests/v2 grouped by wave (Wave 1-8 single-brain suite)
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8")
+    # tests/v2 grouped by wave (Wave 1-9 single-brain suite)
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -1016,23 +1088,26 @@ def _run_gate3() -> GateResult:
 
     # 2. control-plane AST zero mcp imports
     t0 = time.monotonic()
-    mcp_hits: list[str] = []
-    for py_file in sorted(CONTROL_PLANE_ROOT.rglob("*.py")):
-        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name == "mcp" or alias.name.startswith(("mcp.", "mcp_gateway")):
-                        mcp_hits.append(f"{py_file.name}:{node.lineno}:{alias.name}")
-            elif isinstance(node, ast.ImportFrom):
-                mod = node.module or ""
-                if mod == "mcp" or mod.startswith(("mcp.", "mcp_gateway")):
-                    mcp_hits.append(f"{py_file.name}:{node.lineno}:{mod}")
+    mcp_hits = _scan_dir_for_mcp_imports(CONTROL_PLANE_ROOT)
     checks.append(
         CheckResult(
             "control_plane_zero_mcp",
             len(mcp_hits) == 0,
             "0 mcp imports" if not mcp_hits else f"violations: {mcp_hits}",
+            (time.monotonic() - t0) * 1000,
+        )
+    )
+
+    # 2b. operators + modules AST zero mcp/mcp_gateway imports
+    t0 = time.monotonic()
+    op_mod_mcp_hits = _scan_dir_for_mcp_imports(OPERATORS_ROOT) + _scan_dir_for_mcp_imports(MODULES_ROOT)
+    checks.append(
+        CheckResult(
+            "operators_and_modules_zero_mcp",
+            len(op_mod_mcp_hits) == 0,
+            "0 mcp/mcp_gateway imports across packages/operators + packages/modules"
+            if not op_mod_mcp_hits
+            else f"violations: {op_mod_mcp_hits[:8]}",
             (time.monotonic() - t0) * 1000,
         )
     )
@@ -2046,7 +2121,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 8 Release Gates Summary")
+    print("ABI-Shopify OS Wave 9 Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -2065,7 +2140,7 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 8 single-brain release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 9 single-brain release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
     parser.add_argument(
