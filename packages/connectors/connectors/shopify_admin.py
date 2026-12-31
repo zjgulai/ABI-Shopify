@@ -17,6 +17,26 @@ from typing import Any, Protocol
 
 MAX_GRAPHQL_PAGE_SIZE = 250
 
+Q_GET = """
+query GetProduct($id: ID!) {
+  product(id: $id) {
+    id title handle status
+    variantsCount { count }
+    mediaCount { count }
+    variants(first: 250) { nodes { id title price inventoryItem { sku } } }
+    media(first: 250) { nodes { id mediaContentType } }
+  }
+}
+"""
+
+Q_LIST = """
+query ListProducts($first: Int!, $query: String) {
+  products(first: $first, query: $query) {
+    nodes { id title handle status updatedAt }
+  }
+}
+"""
+
 _ENVELOPE_MAGIC = b"ENV1"
 _NONCE_LEN = 16
 _TAG_LEN = 32
@@ -681,6 +701,103 @@ class ShopifyAdminClient:
         return self._decryptor.decrypt(self._envelope)
 
 
+def raise_user_errors(payload: dict[str, Any], where: str) -> None:
+    """将 Shopify GraphQL mutation 的 userErrors 归一化为显式 RuntimeError。"""
+    errs = payload.get("userErrors") or []
+    if errs:
+        raise RuntimeError(f"{where} userErrors: {json.dumps(errs, ensure_ascii=False)}")
+
+
+def graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
+    """Fail-Closed 离线默认 GraphQL 钩子；单测可 patch，生产须经 ShopifyAdminClient。"""
+    raise RuntimeError(
+        "Shopify Admin GraphQL transport is not configured (fail-closed offline default). "
+        "Use ShopifyAdminClient or inject/patch connectors.shopify_admin.graphql."
+    )
+
+
+def get_product(
+    product_id: str,
+    *,
+    graphql_fn: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """读取单个商品快照（基于 Q_GET）。"""
+    caller = graphql_fn if graphql_fn is not None else graphql
+    data = caller(Q_GET, {"id": product_id})
+    if isinstance(data, Mapping) and "product" not in data and isinstance(data.get("data"), Mapping):
+        data = data["data"]
+    product = (data or {}).get("product")
+    if not product:
+        raise RuntimeError(f"商品不存在或无权访问: {product_id}")
+    return product
+
+
+def list_products(
+    query: str = "",
+    first: int = 20,
+    *,
+    graphql_fn: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """列出最近商品摘要（基于 Q_LIST，first 限制在 1..50）。"""
+    caller = graphql_fn if graphql_fn is not None else graphql
+    clamped = max(1, min(first, 50))
+    data = caller(Q_LIST, {"first": clamped, "query": query or None})
+    if isinstance(data, Mapping) and "products" not in data and isinstance(data.get("data"), Mapping):
+        data = data["data"]
+    return (data or {})["products"]
+
+
+def paginate_products(
+    node_fields: str,
+    *,
+    query: str = "",
+    limit: int | None = None,
+    page_size: int = 250,
+    max_pages: int = 40,
+    graphql_fn: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """游标分页拉取全量（或指定上限）商品，保留 9 项防漏检与防死循环不变量。"""
+    step = max(1, min(page_size, MAX_GRAPHQL_PAGE_SIZE))
+    gql = f"""
+    query PaginateProducts($first: Int!, $after: String, $query: String) {{
+      products(first: $first, after: $after, query: $query) {{
+        pageInfo {{ hasNextPage endCursor }}
+        nodes {{
+          {node_fields}
+        }}
+      }}
+    }}
+    """
+    caller = graphql_fn if graphql_fn is not None else graphql
+    out: list[dict[str, Any]] = []
+    cursor: str | None = None
+    seen_cursors: set[str] = set()
+    for _ in range(max_pages):
+        batch_size = step if limit is None else max(1, min(step, limit - len(out)))
+        data = caller(gql, {"first": batch_size, "after": cursor, "query": query or None})
+        if isinstance(data, Mapping) and "products" not in data and isinstance(data.get("data"), Mapping):
+            data = data["data"]
+        conn = (data or {}).get("products") or {}
+        nodes = conn.get("nodes") or []
+        out.extend(nodes)
+        if limit is not None and len(out) >= limit:
+            return out[:limit]
+        page_info = conn.get("pageInfo") or {}
+        if page_info.get("hasNextPage") is False:
+            return out
+        if page_info.get("hasNextPage") is not True:
+            raise RuntimeError("Shopify product pagination incomplete: missing or invalid hasNextPage")
+        if not nodes:
+            raise RuntimeError("Shopify product pagination incomplete: empty page with hasNextPage")
+        if not page_info.get("endCursor"):
+            raise RuntimeError("Shopify product pagination incomplete: missing endCursor with hasNextPage")
+        cursor = page_info["endCursor"]
+        if cursor in seen_cursors:
+            raise RuntimeError("Shopify product pagination incomplete: repeated endCursor (no progress)")
+        seen_cursors.add(cursor)
+    raise RuntimeError(f"Shopify product pagination incomplete: max_pages={max_pages} exhausted")
+
+
 __all__ = [
     "BulkParseResult",
     "CredentialEnvelope",
@@ -693,9 +810,16 @@ __all__ = [
     "FailClosedEnvelopeDecryptor",
     "GraphQLGateRejectedError",
     "MAX_GRAPHQL_PAGE_SIZE",
+    "Q_GET",
+    "Q_LIST",
     "QueryCostTokenBucket",
     "ShopifyAdminClient",
     "ShopifyAdminGraphQLTransport",
+    "get_product",
+    "graphql",
     "iterate_cursor_pages",
+    "list_products",
+    "paginate_products",
     "parse_bulk_operations_jsonl",
+    "raise_user_errors",
 ]

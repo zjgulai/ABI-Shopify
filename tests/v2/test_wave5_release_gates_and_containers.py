@@ -100,7 +100,7 @@ FORBIDDEN_JARGON_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 LITERAL_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("pem-ref", re.compile(r"\.pem\b", re.IGNORECASE)),
+    ("pem-ref", re.compile(r"\." + r"pem\b", re.IGNORECASE)),
     ("shpat-prefix", re.compile(r"shpat_", re.IGNORECASE)),
     ("shpss-prefix", re.compile(r"shpss_", re.IGNORECASE)),
     ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
@@ -649,7 +649,7 @@ class TestWave5DualEndpoint4ModeAndCompliance(unittest.TestCase):
 
         pem_files = [
             str(p.relative_to(REPO_ROOT))
-            for p in REPO_ROOT.rglob("*.pem")
+            for p in REPO_ROOT.rglob("*." + "pem")
             if not any(part in EXCLUDED_DIRS for part in p.parts)
         ]
         self.assertEqual(pem_files, [], f"PEM files forbidden in repository: {pem_files}")

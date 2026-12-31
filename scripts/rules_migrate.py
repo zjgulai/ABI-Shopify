@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RULES = ROOT / "src/mas/review/rules.json"
-LOCK = ROOT / "src/mas/review/rules.id.lock.json"
+RULES = ROOT / "kb/rules/rules.json"
+LOCK = ROOT / "kb/rules/rules.id.lock.json"
 DOC = ROOT / "docs/knowledge/compliance-maternal-listing-claims-review-20261030.md"
 
 # 表格里个别行带「（新增）」等后缀，如 | soft[44]（新增） | — | ... |

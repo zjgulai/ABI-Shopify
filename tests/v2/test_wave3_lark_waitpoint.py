@@ -122,7 +122,7 @@ class Wave3LarkWaitpointTest(unittest.TestCase):
         proposal = _make_proposal()
         # Inject noisy internal strings to verify sanitization strips them from visible copy.
         noisy_text = (
-            "赠品文案更新 src/mas/core/draft.py packages/control-plane/repository.py "
+            "赠品文案更新 src/internal/draft_worker.py packages/control-plane/repository.py "
             "ledger_mutations policy_field_exceptions waitpoints dry_run_diff_json "
             'gate_results_json schema.sql view.ts {"raw": 1}'
         )
@@ -170,7 +170,7 @@ class Wave3LarkWaitpointTest(unittest.TestCase):
         mixed_proposal = _make_proposal()
         mixed_proposal["plain_check_lights"] = [
             {"label": "违禁词与母婴规范通过", "passed": True, "detail": "ok"},
-            {"label": "待补充核验 src/mas/core/draft.py", "passed": False, "detail": "missing"},
+            {"label": "待补充核验 src/internal/draft_worker.py", "passed": False, "detail": "missing"},
             {"label": "依据：真实差评与实测数据", "passed": True, "detail": "ok"},
         ]
         mixed_visible = _collect_visible_card_strings(build_waitpoint_approval_card(mixed_proposal))

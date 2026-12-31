@@ -9,11 +9,19 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX_DIR = REPO_ROOT / "packages" / "sandbox"
+CONNECTORS_DIR = REPO_ROOT / "packages" / "connectors"
 
-for _entry in (str(REPO_ROOT), str(SANDBOX_DIR)):
+for _entry in (str(REPO_ROOT), str(SANDBOX_DIR), str(CONNECTORS_DIR)):
     if _entry not in sys.path:
         sys.path.insert(0, _entry)
 
+from connectors.shopify_admin import Q_GET, Q_LIST
+from connectors.shopify_draft import (
+    Q_ADD_VARIANTS,
+    Q_CREATE,
+    Q_DELETE_ORPHAN,
+    Q_UPDATE_VARIANTS,
+)
 import graphql_validator as top_level_validator
 import sandbox
 import sandbox.graphql_validator as pkg_validator
@@ -193,49 +201,65 @@ class TestGraphQLQueriesAndVariables(unittest.TestCase):
         self.assertTrue(res.valid, res.issues)
 
     def test_repo_core_draft_mutations_valid(self) -> None:
-        q_create = """
-        mutation CreateDraft($product: ProductCreateInput!, $media: [CreateMediaInput!]) {
-          productCreate(product: $product, media: $media) {
-            product { id handle status title }
-            userErrors { field message }
-          }
-        }
-        """
-        q_add_variants = """
-        mutation AddVariants($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-          productVariantsBulkCreate(
-            productId: $productId
-            variants: $variants
-            strategy: REMOVE_STANDALONE_VARIANT
-          ) {
-            productVariants { id title price inventoryItem { sku } }
-            userErrors { field message }
-          }
-        }
-        """
-        q_update_variants = """
-        mutation UpdateVariants($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-          productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-            productVariants { id title price inventoryItem { sku } }
-            userErrors { field message }
-          }
-        }
-        """
-        self.assertTrue(
-            validate_graphql_operation(q_create, variables={"product": {"title": "Bottle"}}).valid
+        res_create = validate_graphql_operation(
+            Q_CREATE,
+            variables={"product": {"title": "Bottle"}, "media": None},
         )
-        self.assertTrue(
-            validate_graphql_operation(
-                q_add_variants,
-                variables={"productId": "gid://shopify/Product/1", "variants": []},
-            ).valid
+        self.assertTrue(res_create.valid, res_create.issues)
+        self.assertEqual(res_create.operation_type, "mutation")
+        self.assertEqual(res_create.root_fields, ["productCreate"])
+
+        res_add = validate_graphql_operation(
+            Q_ADD_VARIANTS,
+            variables={"productId": "gid://shopify/Product/1", "variants": []},
         )
-        self.assertTrue(
-            validate_graphql_operation(
-                q_update_variants,
-                variables={"productId": "gid://shopify/Product/1", "variants": []},
-            ).valid
+        self.assertTrue(res_add.valid, res_add.issues)
+        self.assertEqual(res_add.operation_type, "mutation")
+        self.assertEqual(res_add.root_fields, ["productVariantsBulkCreate"])
+
+        res_update = validate_graphql_operation(
+            Q_UPDATE_VARIANTS,
+            variables={"productId": "gid://shopify/Product/1", "variants": []},
         )
+        self.assertTrue(res_update.valid, res_update.issues)
+        self.assertEqual(res_update.operation_type, "mutation")
+        self.assertEqual(res_update.root_fields, ["productVariantsBulkUpdate"])
+
+    def test_connectors_graphql_queries_and_orphan_delete_gate(self) -> None:
+        res_get = validate_graphql_operation(
+            Q_GET,
+            variables={"id": "gid://shopify/Product/1"},
+        )
+        self.assertTrue(res_get.valid, res_get.issues)
+        self.assertEqual(res_get.operation_type, "query")
+        self.assertEqual(res_get.root_fields, ["product"])
+
+        res_list = validate_graphql_operation(
+            Q_LIST,
+            variables={"first": 20, "query": "status:active"},
+        )
+        self.assertTrue(res_list.valid, res_list.issues)
+        self.assertEqual(res_list.operation_type, "query")
+        self.assertEqual(res_list.root_fields, ["products"])
+
+        cursor_query = PRODUCTS_CURSOR_PAGE.read_text(encoding="utf-8")
+        res_cursor = validate_graphql_operation(
+            cursor_query,
+            variables={"first": 50, "after": None, "query": "status:active"},
+        )
+        self.assertTrue(res_cursor.valid, res_cursor.issues)
+        self.assertEqual(res_cursor.operation_type, "query")
+        self.assertEqual(res_cursor.root_fields, ["products"])
+
+        res_delete = validate_graphql_operation(
+            Q_DELETE_ORPHAN,
+            variables={"input": {"id": "gid://shopify/Product/1"}},
+        )
+        self.assertFalse(res_delete.valid)
+        self.assertEqual(res_delete.operation_type, "mutation")
+        self.assertEqual(res_delete.root_fields, ["productDelete"])
+        self.assertIn("FORBIDDEN_MUTATION", _issue_codes(res_delete))
+        self.assertNotIn("UNKNOWN_FIELD", _issue_codes(res_delete))
 
 
 class TestControlledMutations(unittest.TestCase):

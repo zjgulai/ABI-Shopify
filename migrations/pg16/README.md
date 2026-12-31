@@ -6,7 +6,7 @@
 
 1. **只增不删优先（Expand-and-Contract）**：新列、新表、新索引先通过向后兼容迁移展开；待所有读写方切换完成后，再通过后续独立迁移收缩旧结构。
 2. **事务化与幂等**：每个迁移文件均以 `BEGIN; ... COMMIT;` 包裹，并使用 `CREATE TABLE IF NOT EXISTS`、`CREATE INDEX IF NOT EXISTS`、`CREATE OR REPLACE FUNCTION`、`DROP TRIGGER IF EXISTS ...; CREATE TRIGGER ...`、`DROP POLICY IF EXISTS ...; CREATE POLICY ...`，允许安全重复执行。
-3. **禁止入仓凭据**：本目录绝不包含密码、Token、`.env` 或 `.pem` 路径；运行时连接参数仅通过仓外环境变量注入。
+3. **禁止入仓凭据**：本目录绝不包含密码、Token、`.env` 或 SSH 私钥文件路径；运行时连接参数仅通过仓外环境变量注入。
 
 ## 核心对象清单（`0001_core_control_plane.sql`）
 

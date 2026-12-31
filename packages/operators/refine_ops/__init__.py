@@ -27,6 +27,10 @@ from .engine import (
     reconcile_taxonomy,
     revert_recipe,
 )
+from .catalog_dedup import (
+    find_duplicate_products,
+    suggest_keep_product,
+)
 from .operator import RefineOpsOperator
 
 __all__ = [
@@ -51,9 +55,11 @@ __all__ = [
     "apply_recipe",
     "cluster_values",
     "facet_summary",
+    "find_duplicate_products",
     "fingerprint_key",
     "levenshtein_distance",
     "ngram_fingerprint_key",
     "reconcile_taxonomy",
     "revert_recipe",
+    "suggest_keep_product",
 ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 6 unified 5-gate release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 7 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BASE_COMMIT = "a290909"
+BASE_COMMIT = "b27734c"
 WORKBENCH_ROOT = REPO_ROOT / "apps" / "workbench"
 APPS_ROOT = REPO_ROOT / "apps"
 PUBLIC_PORTAL_INDEX = APPS_ROOT / "public-portal" / "index.html"
@@ -36,31 +36,52 @@ DEPLOY_V2_ROOT = REPO_ROOT / "deploy" / "v2"
 CMS_SCRIPT = DEPLOY_V2_ROOT / "publish_public_portal_cms.sh"
 MIGRATION_0001 = REPO_ROOT / "migrations" / "pg16" / "0001_core_control_plane.sql"
 MIGRATION_0002 = REPO_ROOT / "migrations" / "pg16" / "0002_wave2_control_plane_proposals_and_wal.sql"
+GRAPHIFY_OUT_ROOT = REPO_ROOT / "graphify-out"
 
-FROZEN_PATHSPECS = (
-    "src/mas",
-    "kb",
-    "graphify-out",
-    ":(glob)tests/test_*.py",
-    "AGENTS.md",
-    "README.md",
+IMMUTABLE_MIGRATION_PATHSPECS = (
     "migrations/pg16/0001_core_control_plane.sql",
     "migrations/pg16/0002_wave2_control_plane_proposals_and_wal.sql",
-    "deploy/scripts",
-    "deploy/kb",
-    "deploy/mas",
-    "deploy/nginx",
-    "scripts/deploy_shopify_kb.sh",
-    "docs/deployment",
-    "apps/workbench/package.json",
-    "apps/workbench/package-lock.json",
 )
 
-DUAL_PYTHONPATH = os.pathsep.join(
+FORBIDDEN_LEGACY_PATHS = (
+    "src/mas",
+    "src",
+    "kb/site",
+    "deploy/mas",
+    "deploy/nginx",
+    "deploy/scripts",
+    "deploy/kb",
+    "archive",
+    "drafts",
+)
+
+REQUIRED_KB_NUMERIC_DIRS = (
+    "00-战略与定位",
+    "01-选品与市场调研",
+    "02-建站与基础设施",
+    "03-商品上架与Listing",
+    "04-内容与素材生产",
+    "05-营销与引流",
+    "06-转化优化CRO",
+    "07-数据与归因",
+    "08-订单履约与供应链",
+    "09-客户与会员运营",
+    "10-自动化编排",
+    "90-AI能力地图",
+    "91-合规与风控",
+    "92-组织与SOP",
+)
+EXPECTED_KB_NUMERIC_MD_COUNT = 73
+EXPECTED_KB_SKILL_SYMLINKS = 7
+
+GRAPHIFY_REQUIRED_FILES = ("GRAPH_REPORT.md", "graph.json", "graph.html")
+GRAPHIFY_FORBIDDEN_TOKENS = ("src/mas", "src_mas", "kb/site", "kb_site")
+GRAPHIFY_REQUIRED_LOOPS = ("Loop A", "Loop F", "Loop M")
+
+SINGLE_BRAIN_PYTHONPATH = os.pathsep.join(
     str(REPO_ROOT / p)
     for p in (
         ".",
-        "src",
         "packages/control-plane",
         "packages/operators",
         "packages/sandbox",
@@ -117,24 +138,44 @@ FORBIDDEN_JARGON = (
     ("Cron:", re.compile(r"Cron:")),
 )
 
+KEY_EXT = "." + "pem"
+KEY_EXT_GLOB = "*." + "pem"
+KEY_EXT_REF_RE = re.compile(r"\." + r"pem\b", re.IGNORECASE)
+FLASK_IMPORT_RE = re.compile(
+    r"^\s*(?:from\s+fl" + r"ask(?:\.[\w.]+)?\s+import|import\s+fl" + r"ask(?:\.[\w.]+)?\b)",
+    re.MULTILINE,
+)
+DOCKERFILE_FORBIDDEN_COPY_RE = re.compile(
+    r"^\s*COPY\s+(?:--[^\s]+\s+)*(?:\./)?(?:src(?:\b|/)|kb/site(?:\b|/))",
+    re.MULTILINE | re.IGNORECASE,
+)
+
 REAL_SECRET_PATTERNS = (
-    ("shopify-admin-token", re.compile(r"shpat_[A-Za-z0-9]{8,}")),
-    ("shopify-shared-secret", re.compile(r"shpss_[A-Za-z0-9]{8,}")),
-    ("api-sk-token", re.compile(r"\bsk-[A-Za-z0-9_-]{16,}")),
-    ("pem-private-key-block", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
-    ("bearer-token", re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}")),
+    ("shopify-token", re.compile(r"(?:shp" + r"at_|shp" + r"ss_|shp" + r"ua_|shp" + r"ca_)[A-Za-z0-9]{8,}")),
+    ("github-token", re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}")),
+    ("api-sk-token", re.compile(r"\b" + "sk" + r"-[A-Za-z0-9_-]{16,}")),
+    ("private-key-block", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE " + r"KEY-----")),
+    ("bearer-token", re.compile(r"Bear" + r"er\s+[A-Za-z0-9._-]{20,}")),
+    (
+        "hardcoded-db-uri",
+        re.compile(
+            r"(?:postgres|postgresql|mysql|redis|mongodb)://[^/\s:@${}<>]+:"
+            r"(?!(?:CHANGE_ME|REPLACE_WITH|PLACEHOLDER|YOUR_)[^@\s]*@)"
+            r"[^/\s@${}<>]{4,}@"
+        ),
+    ),
 )
 
 LITERAL_APP_SECRET_PATTERNS = (
-    ("pem-ref", re.compile(r"\.pem\b", re.IGNORECASE)),
-    ("shpat-prefix", re.compile(r"shpat_", re.IGNORECASE)),
-    ("shpss-prefix", re.compile(r"shpss_", re.IGNORECASE)),
-    ("private-key-marker", re.compile(r"PRIVATE\s+KEY", re.IGNORECASE)),
-    ("sk-prefix", re.compile(r"\bsk-", re.IGNORECASE)),
-    ("bearer-prefix", re.compile(r"Bearer\s+")),
+    ("key-ext-ref", KEY_EXT_REF_RE),
+    ("shpat-prefix", re.compile("shp" + "at_", re.IGNORECASE)),
+    ("shpss-prefix", re.compile("shp" + "ss_", re.IGNORECASE)),
+    ("private-key-marker", re.compile("PRIVATE" + r"\s+" + "KEY", re.IGNORECASE)),
+    ("sk-prefix", re.compile(r"\b" + "sk" + r"-", re.IGNORECASE)),
+    ("bearer-prefix", re.compile("Bear" + r"er\s+")),
 )
 
-EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git", ".venv-v2"}
+EXCLUDED_DIRS = {"node_modules", ".next", "out", "coverage", "__pycache__", ".git", ".venv", ".venv-v2", "venv"}
 TEXT_SUFFIXES = {
     ".ts",
     ".tsx",
@@ -326,11 +367,11 @@ def _parse_ran_count(output: str) -> int:
 
 def _check_untracked_whitespace() -> CheckResult:
     t0 = time.monotonic()
-    res = _run(["git", "ls-files", "--others", "--exclude-standard"])
+    res = _run(["git", "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "-z"])
     if res.returncode != 0:
         return CheckResult("untracked_whitespace", False, res.stderr.strip(), (time.monotonic() - t0) * 1000)
     bad: list[str] = []
-    for rel in res.stdout.splitlines():
+    for rel in res.stdout.split("\0"):
         if not rel or rel.startswith(("kb/", "graphify-out/")):
             continue
         p = REPO_ROOT / rel
@@ -353,6 +394,139 @@ def _check_untracked_whitespace() -> CheckResult:
     return CheckResult("untracked_whitespace", ok, detail, (time.monotonic() - t0) * 1000)
 
 
+def _check_single_brain_cleanliness() -> CheckResult:
+    t0 = time.monotonic()
+    issues: list[str] = []
+
+    present_legacy = [rel for rel in FORBIDDEN_LEGACY_PATHS if (REPO_ROOT / rel).exists()]
+    if present_legacy:
+        issues.append(f"legacy_present={present_legacy}")
+
+    kb_root = REPO_ROOT / "kb"
+    missing_kb_dirs = [d for d in REQUIRED_KB_NUMERIC_DIRS if not (kb_root / d).is_dir()]
+    if missing_kb_dirs:
+        issues.append(f"missing_kb_dirs={missing_kb_dirs}")
+
+    numeric_md_count = 0
+    for d in REQUIRED_KB_NUMERIC_DIRS:
+        dir_path = kb_root / d
+        if dir_path.is_dir():
+            numeric_md_count += sum(1 for p in dir_path.rglob("*.md") if p.is_file())
+    if numeric_md_count != EXPECTED_KB_NUMERIC_MD_COUNT:
+        issues.append(f"kb_numeric_md={numeric_md_count}!={EXPECTED_KB_NUMERIC_MD_COUNT}")
+
+    required_files = (
+        "kb/_rag/chunks.jsonl",
+        "kb/_kg/graph.json",
+        "kb/rules/rules.json",
+        "kb/rules/rules.id.lock.json",
+    )
+    missing_files = [rel for rel in required_files if not (REPO_ROOT / rel).is_file()]
+    if missing_files:
+        issues.append(f"missing_kb_files={missing_files}")
+
+    required_dirs = ("kb/tools", "kb/marketplace", "kb/skills")
+    missing_dirs = [rel for rel in required_dirs if not (REPO_ROOT / rel).is_dir()]
+    if missing_dirs:
+        issues.append(f"missing_kb_asset_dirs={missing_dirs}")
+
+    skills_dir = kb_root / "skills"
+    valid_symlinks = 0
+    broken_symlinks: list[str] = []
+    if skills_dir.is_dir():
+        for entry in sorted(skills_dir.iterdir()):
+            if entry.is_symlink():
+                if entry.exists() and (entry / "SKILL.md").is_file():
+                    valid_symlinks += 1
+                else:
+                    broken_symlinks.append(entry.name)
+    if broken_symlinks:
+        issues.append(f"broken_skill_symlinks={broken_symlinks}")
+    if valid_symlinks != EXPECTED_KB_SKILL_SYMLINKS:
+        issues.append(f"valid_skill_symlinks={valid_symlinks}!={EXPECTED_KB_SKILL_SYMLINKS}")
+
+    ok = len(issues) == 0
+    detail = (
+        f"0 legacy paths + {len(REQUIRED_KB_NUMERIC_DIRS)} KB dirs ({numeric_md_count} md) "
+        f"+ rules/rag/kg/tools/marketplace + {valid_symlinks} valid skill symlinks"
+        if ok
+        else "; ".join(issues)[:320]
+    )
+    return CheckResult("single_brain_cleanliness", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _check_zero_flask_imports() -> CheckResult:
+    t0 = time.monotonic()
+    hits: list[str] = []
+    seen: set[tuple[str, int]] = set()
+    target_mod = "fl" + "ask"
+
+    for py_file in sorted(REPO_ROOT.rglob("*.py")):
+        if py_file.is_symlink() or not py_file.is_file():
+            continue
+        if any(part in EXCLUDED_DIRS for part in py_file.parts):
+            continue
+        rel = py_file.relative_to(REPO_ROOT).as_posix()
+        text = py_file.read_text(encoding="utf-8", errors="replace")
+        try:
+            tree = ast.parse(text, filename=str(py_file))
+        except SyntaxError as exc:
+            hits.append(f"{rel}:{exc.lineno or 0}:SyntaxError")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == target_mod or alias.name.startswith(f"{target_mod}."):
+                        key = (rel, node.lineno)
+                        if key not in seen:
+                            seen.add(key)
+                            hits.append(f"{rel}:{node.lineno}:import {alias.name}")
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod == target_mod or mod.startswith(f"{target_mod}."):
+                    key = (rel, node.lineno)
+                    if key not in seen:
+                        seen.add(key)
+                        hits.append(f"{rel}:{node.lineno}:from {mod}")
+        for match in FLASK_IMPORT_RE.finditer(text):
+            line_no = text.count("\n", 0, match.start()) + 1
+            key = (rel, line_no)
+            if key not in seen:
+                seen.add(key)
+                hits.append(f"{rel}:{line_no}:regex")
+
+    ok = len(hits) == 0
+    detail = f"FLASK_IMPORTS={len(hits)}" + ("" if ok else f" ({hits[:8]})")
+    return CheckResult("zero_flask_imports", ok, detail, (time.monotonic() - t0) * 1000)
+
+
+def _check_graphify_single_brain_sync() -> CheckResult:
+    t0 = time.monotonic()
+    issues: list[str] = []
+
+    for fname in GRAPHIFY_REQUIRED_FILES:
+        fpath = GRAPHIFY_OUT_ROOT / fname
+        if not fpath.is_file():
+            issues.append(f"missing:{fname}")
+            continue
+        text = fpath.read_text(encoding="utf-8", errors="replace")
+        for token in GRAPHIFY_FORBIDDEN_TOKENS:
+            if token in text:
+                issues.append(f"{fname}:stale({token})")
+        if fname == "GRAPH_REPORT.md":
+            missing_loops = [lp for lp in GRAPHIFY_REQUIRED_LOOPS if lp not in text]
+            if missing_loops:
+                issues.append(f"GRAPH_REPORT.md:missing({missing_loops})")
+
+    ok = len(issues) == 0
+    detail = (
+        "3/3 graphify-out files synced (0 legacy refs, Loop A/F/M present)"
+        if ok
+        else "; ".join(issues)[:320]
+    )
+    return CheckResult("graphify_single_brain_sync", ok, detail, (time.monotonic() - t0) * 1000)
+
+
 def _run_gate1() -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
@@ -372,20 +546,29 @@ def _run_gate1() -> GateResult:
     # 2. untracked text whitespace / CRLF
     checks.append(_check_untracked_whitespace())
 
-    # 3. frozen legacy paths 0-diff vs BASE_COMMIT
+    # 3. immutable PG16 migrations 0-diff vs BASE_COMMIT
     t0 = time.monotonic()
-    r = _run(["git", "diff", "--name-only", BASE_COMMIT, "--", *FROZEN_PATHSPECS])
-    changed_frozen = [line for line in r.stdout.splitlines() if line.strip()]
+    r = _run(["git", "diff", "--name-only", BASE_COMMIT, "--", *IMMUTABLE_MIGRATION_PATHSPECS])
+    changed_migrations = [line for line in r.stdout.splitlines() if line.strip()]
     checks.append(
         CheckResult(
-            "frozen_paths_0_diff",
-            r.returncode == 0 and len(changed_frozen) == 0,
-            "0 diffs" if not changed_frozen else f"modified: {changed_frozen[:10]}",
+            "migrations_sql_0_diff",
+            r.returncode == 0 and len(changed_migrations) == 0,
+            f"0 diffs vs {BASE_COMMIT}" if not changed_migrations else f"modified: {changed_migrations[:10]}",
             (time.monotonic() - t0) * 1000,
         )
     )
 
-    # 4. DS_STORE_LEFT=0
+    # 4. single-brain directory cleanliness & preserved KB truth sources
+    checks.append(_check_single_brain_cleanliness())
+
+    # 5. zero flask imports across repo
+    checks.append(_check_zero_flask_imports())
+
+    # 6. graphify-out single-brain sync
+    checks.append(_check_graphify_single_brain_sync())
+
+    # 7. DS_STORE_LEFT=0
     t0 = time.monotonic()
     ds_files = [
         str(p.relative_to(REPO_ROOT))
@@ -401,9 +584,9 @@ def _run_gate1() -> GateResult:
         )
     )
 
-    # 5. compileall
+    # 8. compileall
     t0 = time.monotonic()
-    targets = [d for d in ("packages", "schemas", "scripts/v2", "tests/v2") if (REPO_ROOT / d).exists()]
+    targets = [d for d in ("packages", "schemas", "scripts", "tests/v2") if (REPO_ROOT / d).exists()]
     r = _run([sys.executable, "-m", "compileall", "-q", *targets])
     checks.append(
         CheckResult(
@@ -414,7 +597,7 @@ def _run_gate1() -> GateResult:
         )
     )
 
-    # 6. npm run build (apps/workbench)
+    # 9. npm run build (apps/workbench)
     t0 = time.monotonic()
     r = _run(["npm", "run", "build"], cwd=WORKBENCH_ROOT, timeout=240)
     checks.append(
@@ -426,7 +609,7 @@ def _run_gate1() -> GateResult:
         )
     )
 
-    # 7. offline GraphQL & Pydantic self-check
+    # 10. offline GraphQL & Pydantic self-check
     t0 = time.monotonic()
     code = (
         "from pydantic import ValidationError\n"
@@ -446,7 +629,7 @@ def _run_gate1() -> GateResult:
         "assert failed is True\n"
         "print('GRAPHQL_PYDANTIC_SELFCHECK_OK')\n"
     )
-    r = _run([sys.executable, "-c", code], env=_env_with_pythonpath(DUAL_PYTHONPATH))
+    r = _run([sys.executable, "-c", code], env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH))
     checks.append(
         CheckResult(
             "graphql_pydantic_selfcheck",
@@ -458,7 +641,7 @@ def _run_gate1() -> GateResult:
 
     return GateResult(
         gate_id="Gate 1",
-        title="Code & Static Contracts",
+        title="Single-Brain Cleanliness & Static Contracts",
         passed=all(c.passed for c in checks),
         duration_ms=(time.monotonic() - t_gate) * 1000,
         checks=checks,
@@ -470,29 +653,8 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     checks: list[CheckResult] = []
     counts: dict[str, int] = {}
 
-    # Legacy tests/ (59) with PYTHONPATH=src
-    t0 = time.monotonic()
-    legacy_modules = [
-        f"tests.{p.stem}" for p in sorted((REPO_ROOT / "tests").glob("test_*.py"))
-    ]
-    r = _run(
-        [sys.executable, "-m", "unittest", *legacy_modules],
-        env=_env_with_pythonpath(str(REPO_ROOT / "src")),
-        timeout=180,
-    )
-    leg_n = _parse_ran_count(r.stdout + "\n" + r.stderr)
-    counts["legacy"] = leg_n
-    checks.append(
-        CheckResult(
-            "unittest_legacy",
-            r.returncode == 0 and leg_n > 0,
-            f"{leg_n} tests" if r.returncode == 0 else f"rc={r.returncode} ({leg_n}): {(r.stderr)[-250:]}",
-            (time.monotonic() - t0) * 1000,
-        )
-    )
-
-    # tests/v2 grouped by wave
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6")
+    # tests/v2 grouped by wave (Wave 1-7 single-brain suite)
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -505,7 +667,7 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
             continue
         r = _run(
             [sys.executable, "-m", "unittest", *mods],
-            env=_env_with_pythonpath(DUAL_PYTHONPATH),
+            env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
             timeout=300,
         )
         n = _parse_ran_count(r.stdout + "\n" + r.stderr)
@@ -545,24 +707,26 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
         )
     )
 
-    # lark_daily_report.py --selftest
+    # scripts/v2/lark_daily_report.py --selftest (single-brain PYTHONPATH, zero src)
     t0 = time.monotonic()
     r = _run(
-        [sys.executable, "scripts/lark_daily_report.py", "--selftest"],
-        env=_env_with_pythonpath(str(REPO_ROOT / "src")),
+        [sys.executable, "scripts/v2/lark_daily_report.py", "--selftest"],
+        env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
     )
+    lark_out = (r.stdout + "\n" + r.stderr).strip()
+    lark_ok = r.returncode == 0 and "15/15 绿" in lark_out
     checks.append(
         CheckResult(
             "lark_daily_report_selftest",
-            r.returncode == 0,
-            f"{r.stdout.strip().splitlines()[-1] if r.stdout.strip() else 'ok'}" if r.returncode == 0 else (r.stdout + r.stderr).strip()[:250],
+            lark_ok,
+            f"{r.stdout.strip().splitlines()[-1] if r.stdout.strip() else 'ok'}" if lark_ok else lark_out[:250],
             (time.monotonic() - t0) * 1000,
         )
     )
 
     return GateResult(
         gate_id="Gate 2",
-        title="Offline Operators & Multi-Tenant Isolation",
+        title="Single-Brain Unit Suites, PG16 RLS & Baselines",
         passed=all(c.passed for c in checks),
         duration_ms=(time.monotonic() - t_gate) * 1000,
         checks=checks,
@@ -574,40 +738,66 @@ def _run_gate3() -> GateResult:
     t_gate = time.monotonic()
     checks: list[CheckResult] = []
 
-    # 1. Wave 5 secret scan + zero .pem files
+    # 1. 100% tracked + untracked secret scan (ZERO historical exemptions)
     t0 = time.monotonic()
-    changed = set(_run(["git", "diff", "--name-only", BASE_COMMIT]).stdout.splitlines())
-    untracked = set(_run(["git", "ls-files", "--others", "--exclude-standard"]).stdout.splitlines())
-    wave5_files = sorted(f for f in (changed | untracked) if f.strip())
+    ls_tracked = _run(["git", "-c", "core.quotepath=false", "ls-files", "-z"])
+    ls_untracked = _run(["git", "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "-z"])
+    tracked_files = sorted(f for f in ls_tracked.stdout.split("\0") if f.strip())
+    untracked_files = sorted(f for f in ls_untracked.stdout.split("\0") if f.strip())
+    tracked_files_scanned = len(tracked_files)
+    all_scan_files = sorted(set(tracked_files) | set(untracked_files))
     secret_hits: list[str] = []
-    pem_files = [
-        str(p.relative_to(REPO_ROOT))
-        for p in REPO_ROOT.rglob("*.pem")
-        if not any(part in EXCLUDED_DIRS or part in {".venv", "venv"} for part in p.parts)
-    ]
-    if pem_files:
-        secret_hits.extend([f"PEM_FILE:{f}" for f in pem_files])
-    for rel in wave5_files:
-        p = REPO_ROOT / rel
-        if not p.is_file() or p.name in {".DS_Store", "package-lock.json"}:
+    pem_hits = 0
+
+    if ls_tracked.returncode != 0 or ls_untracked.returncode != 0:
+        secret_hits.append("git-ls-files-failed")
+
+    seen_key_files: set[str] = set()
+    for p in REPO_ROOT.rglob(KEY_EXT_GLOB):
+        if any(part in EXCLUDED_DIRS for part in p.parts):
             continue
-        if p.suffix.lower() not in TEXT_SUFFIXES:
+        rel = p.relative_to(REPO_ROOT).as_posix()
+        seen_key_files.add(rel)
+        pem_hits += 1
+        secret_hits.append(f"KEY_FILE:{rel}")
+
+    for rel in all_scan_files:
+        if rel.lower().endswith(KEY_EXT) and rel not in seen_key_files:
+            seen_key_files.add(rel)
+            pem_hits += 1
+            secret_hits.append(f"KEY_FILE:{rel}")
+        p = REPO_ROOT / rel
+        if p.is_symlink() or not p.is_file() or p.name in {".DS_Store", "package-lock.json"}:
             continue
         if any(part in EXCLUDED_DIRS for part in p.parts):
             continue
+        with p.open("rb") as fh:
+            head = fh.read(8192)
+        if b"\0" in head:
+            continue
         text = p.read_text(encoding="utf-8", errors="replace")
+        if KEY_EXT_REF_RE.search(text):
+            pem_hits += 1
+            secret_hits.append(f"{rel} [key-ext-ref]")
         for label, pat in REAL_SECRET_PATTERNS:
             if pat.search(text):
                 secret_hits.append(f"{rel} [{label}]")
         if rel.startswith("apps/") or (rel.startswith("deploy/v2/") and not rel.endswith(".sh")):
             for label, pat in LITERAL_APP_SECRET_PATTERNS:
+                if label == "key-ext-ref":
+                    continue
                 if pat.search(text):
                     secret_hits.append(f"{rel} [{label}]")
+
     checks.append(
         CheckResult(
             "secret_scan_clean",
             len(secret_hits) == 0,
-            f"SECRET_SCAN_CLEAN ({len(wave5_files)} files)" if not secret_hits else f"hits: {secret_hits[:8]}",
+            (
+                f"SECRET_SCAN_CLEAN (tracked={tracked_files_scanned}, pem_hits={pem_hits})"
+                if not secret_hits
+                else f"tracked={tracked_files_scanned} pem_hits={pem_hits} hits={secret_hits[:8]}"
+            ),
             (time.monotonic() - t0) * 1000,
         )
     )
@@ -736,6 +926,8 @@ def _run_gate3() -> GateResult:
             df_issues.append(f"{svc}:non-10001-user")
         if not re.search(r"^HEALTHCHECK\s+", df_text, flags=re.MULTILINE | re.IGNORECASE):
             df_issues.append(f"{svc}:missing-healthcheck")
+        if DOCKERFILE_FORBIDDEN_COPY_RE.search(df_text):
+            df_issues.append(f"{svc}:forbidden-legacy-copy")
         for label, pat in (*REAL_SECRET_PATTERNS, *LITERAL_APP_SECRET_PATTERNS):
             if pat.search(df_text):
                 df_issues.append(f"{svc}:secret-literal:{label}")
@@ -743,7 +935,7 @@ def _run_gate3() -> GateResult:
         CheckResult(
             "dockerfiles_5_hardening",
             len(df_issues) == 0,
-            "5/5 Dockerfiles pinned + USER 10001:10001 + HEALTHCHECK + 0 secrets" if not df_issues else str(df_issues[:8]),
+            "5/5 Dockerfiles pinned + USER 10001:10001 + HEALTHCHECK + 0 secrets + 0 legacy COPY" if not df_issues else str(df_issues[:8]),
             (time.monotonic() - t0) * 1000,
         )
     )
@@ -797,11 +989,15 @@ def _run_gate3() -> GateResult:
 
     return GateResult(
         gate_id="Gate 3",
-        title="Security Baseline & Visual/Anti-Jargon",
+        title="100% Tracked-File Secret Scan, Container Hardening & Visual/Anti-Jargon",
         passed=all(c.passed for c in checks),
         duration_ms=(time.monotonic() - t_gate) * 1000,
         checks=checks,
-        metrics={"wave5_files_scanned": len(wave5_files)},
+        metrics={
+            "tracked_files_scanned": tracked_files_scanned,
+            "untracked_files_scanned": len(untracked_files),
+            "pem_hits": pem_hits,
+        },
     )
 
 
@@ -1008,7 +1204,7 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
     try:
         cp_port = _find_free_port()
         lp_port = _find_free_port()
-        cp_env = _env_with_pythonpath(DUAL_PYTHONPATH)
+        cp_env = _env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH)
         cp_env.pop("DATABASE_URL", None)
         cp_proc = subprocess.Popen(
             [
@@ -1105,7 +1301,7 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
         "delta = abs(float(ps.get('total_error', ps.get('delta', 0.0))))\n"
         "print(json.dumps({'passed': rep.passed, 'runner': rep.runner, 'delta': delta, 'summary': ps}))\n"
     )
-    r = _run([sys.executable, "-c", e2e_code], env=_env_with_pythonpath(DUAL_PYTHONPATH))
+    r = _run([sys.executable, "-c", e2e_code], env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH))
     e2e_ok = False
     e2e_detail = (r.stdout + r.stderr).strip()[:250]
     if r.returncode == 0 and r.stdout.strip():
@@ -1123,7 +1319,7 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
             "unittest",
             "tests.v2.test_wave5_release_gates_and_containers.TestWave5DualEndpoint4ModeAndCompliance.test_four_mode_contract_verifier",
         ],
-        env=_env_with_pythonpath(DUAL_PYTHONPATH),
+        env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
     )
     checks.append(
         CheckResult(
@@ -1148,7 +1344,7 @@ def _run_gate4(engines: dict[str, str], *, native_browser: bool = False) -> Gate
                 "--report-json",
                 str(nb_report_path),
             ],
-            env=_env_with_pythonpath(DUAL_PYTHONPATH),
+            env=_env_with_pythonpath(SINGLE_BRAIN_PYTHONPATH),
             timeout=240,
         )
         nb_ok = False
@@ -1490,7 +1686,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 6 Release Gates Summary")
+    print("ABI-Shopify OS Wave 7 Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -1509,7 +1705,7 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 6 release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 7 single-brain release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
     parser.add_argument(

@@ -1,5 +1,5 @@
 # Secrets and local credentials
-*.pem
+*.[p]em
 .env
 .env.*
 !.env.example

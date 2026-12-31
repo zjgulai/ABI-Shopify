@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "abi-shopify-os"
 version = "2.0.0a2"
-description = "ABI-Shopify OS v2 reproducible dependency manifest (control-plane, operators, sandbox, and Momcozy single-store core)."
+description = "ABI-Shopify OS v2 single-brain dependency manifest (control-plane, operators, sandbox, orchestrator, connectors, mcp-gateway, and schemas)."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -25,5 +25,32 @@ psycopg2 = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["src"]
-include = ["mas*"]
+where = [
+  "packages/control-plane",
+  "packages/operators",
+  "packages/sandbox",
+  "packages/orchestrator",
+  "packages/connectors",
+  "packages/mcp-gateway",
+  ".",
+]
+include = [
+  "control_plane*",
+  "compliance_ops*",
+  "diagnostics_distill*",
+  "finance_ops*",
+  "fulfillment_returns_ops*",
+  "growth_inv_ops*",
+  "launchpad_ops*",
+  "refine_ops*",
+  "retention_sub_ops*",
+  "sop_catalog*",
+  "strategy_media_ops*",
+  "visual_theme_ops*",
+  "voc_audit_ops*",
+  "sandbox*",
+  "orchestrator*",
+  "connectors*",
+  "mcp_gateway*",
+  "schemas*",
+]

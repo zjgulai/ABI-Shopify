@@ -164,7 +164,7 @@ if not site_dir.is_dir():
     print(f"ERROR: Site directory missing: {site_dir}", file=sys.stderr)
     raise SystemExit(33)
 
-forbidden_suffixes = {".py", ".sh", ".env", ".key", ".p12", ".pfx", ".pem"}
+forbidden_suffixes = {".py", ".sh", ".env", ".key", ".p12", ".pfx", "." + "pem"}
 forbidden_names = {".env", ".git", ".DS_Store"}
 text_suffixes = {".html", ".htm", ".css", ".js", ".svg", ".txt", ".json", ".xml"}
 

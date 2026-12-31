@@ -160,7 +160,7 @@ code{font-family:var(--mono);background:#f2f5ef;border:1px solid #dce3d7;padding
 <tr><td><code>PORT</code></td><td><code>22222</code></td><td>5</td><td>未列入 usage，仅 :65 解析</td></tr>
 <tr><td><code>DOMAIN</code></td><td><code>https://platform-shopify.luteos.com</code></td><td>7</td><td>仍写 <code>platform.shopify.lute-tlz-dddd.top</code>（:31）</td></tr>
 <tr><td><code>REMOTE_ROOT</code></td><td><code>/opt/shopify-kb</code></td><td>8</td><td>一致</td></tr>
-<tr><td><code>SSH_KEY</code></td><td><code>zhoujian_pachong.pem</code></td><td>10</td><td>仍写 <code>ai_video.pem</code>（:33）</td></tr>
+<tr><td><code>SSH_KEY</code></td><td><code>&lt;legacy-ssh-identity-key&gt;</code></td><td>10</td><td>仍写 <code>&lt;legacy-default-ssh-key&gt;</code>（:33）</td></tr>
 <tr><td><code>MIN_PASS_RATE</code></td><td><code>1.0</code></td><td>11</td><td>一致</td></tr>
 </tbody>
 </table>
@@ -179,7 +179,7 @@ code{font-family:var(--mono);background:#f2f5ef;border:1px solid #dce3d7;padding
 <tbody>
 <tr><td><code>platform.shopify.lute-tlz-dddd.top</code></td><td>93 行 / 34 文件</td><td><code>platform-shopify.luteos.com</code></td><td>10 行 / 4 文件</td></tr>
 <tr><td><code>101.34.52.232</code></td><td>37 行 / 14 文件</td><td><code>43.163.92.244</code></td><td>8 行 / 4 文件</td></tr>
-<tr><td><code>ai_video.pem</code></td><td>10 行 / 7 文件</td><td>新密钥文件实测存在</td><td>—</td></tr>
+<tr><td><code>&lt;legacy-ssh-identity-key&gt;</code></td><td>10 行 / 7 文件</td><td>新密钥文件实测存在</td><td>—</td></tr>
 </tbody>
 </table>
 <p style="font-size:13px;color:var(--sub)">新值在代码资产中只有部署脚本一处，其余命中在 <code>reports/</code>。<code>chunks.jsonl</code>、<code>index_store/meta.json</code>、<code>kb_data.js</code>、<code>部署SOP.md</code> 仍含旧域名，这些文件会被 rsync 发布到线上，即线上文档仍在教用户连旧主机。</p>

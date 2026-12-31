@@ -206,13 +206,13 @@ code{font-family:var(--mono);background:#f2f5ef;border:1px solid #dce3d7;padding
 <li><strong>审批 attestation 未强制</strong>：<code>review/app.py:374-393</code> 会保存字段，但没有「缺 attestation 返回 400」的校验，<code>reject_reason</code> 也不强制。</li>
 <li><strong>KB 构建防护未加</strong>：<code>build_rag.py:60-62</code> 只排除 <code>/_rag/</code>，无 <code>(1)</code> 与 <code>archive/</code> 排除。复盘实测重跑会得 274 docs / 1590 chunks，是当前 795 / 137 的两倍。</li>
 <li><strong>页面数字与实际索引不一致</strong>：<code>kb/site/index.html:404</code> 写「检索 1590 个知识块」，实际 <code>chunks.jsonl</code> 为 795 行。</li>
-<li><strong>部署漂移</strong>：<code>deploy_shopify_kb.sh:29-31</code> 的 <code>--help</code> 仍展示 <code>101.34.52.232</code> 与 <code>ai_video.pem</code>；<code>kb/site/deploy/Caddyfile:2</code>、<code>nginx-vhost.example.conf:3</code>、<code>kb/site/部署SOP.md:3</code> 仍是旧域名；仓库内没有 <code>platform-shopify.luteos.com</code> 的 vhost。</li>
+<li><strong>部署漂移</strong>：<code>deploy_shopify_kb.sh:29-31</code> 的 <code>--help</code> 仍展示 <code>101.34.52.232</code> 与 <code>&lt;legacy-ssh-identity-key&gt;</code>；<code>kb/site/deploy/Caddyfile:2</code>、<code>nginx-vhost.example.conf:3</code>、<code>kb/site/部署SOP.md:3</code> 仍是旧域名；仓库内没有 <code>platform-shopify.luteos.com</code> 的 vhost。</li>
 <li><strong>注册表与代码口径不一致</strong>：<code>site_ready</code> 声明 24 项实际 17 项；<code>inspector</code> 声明 8 类实际 11 分区 / 14 分支；<code>dedup</code> 声明四级实际只有 <code>high</code>、<code>medium</code> 两个值；<code>precheck.py:18</code> 注释写「保留 83 条」，实际 84 条。</li>
 <li><strong>ICP 备案未过</strong>：<code>80/443</code> 被边缘拦截，MAS 与 aibobod 子域只能走 SSH 隧道或内网反代，备案通过前不可对外。</li>
 <li><strong>MAS 审批台只部分改造</strong>：计划要求的三 Tab 合并（待审商品队列 / T0 巡检 / Agent 名册）未实现，<code>audit</code>、<code>seo</code>、<code>dedup</code>、<code>site</code>、<code>roster</code> 仍按区块纵向堆叠。</li>
 <li><strong><code>.kiro/plan</code> 三文件滞后</strong>：正文止于 2026-07-09，完全未覆盖 2026-10-31 之后的 MAS 与部署工作；三者是在 <code>e03f4ec</code> 中一并提交的。</li>
 <li><strong><code>docs/</code> 元信息不合规</strong>：2 篇用非标准状态 <code>implemented</code>，1 篇完全没有 <code>status</code> 字段。</li>
-<li><strong>根目录私钥重复</strong>：<code>DDDD.pem</code> 与 <code>DDDD(1).pem</code> 的 SHA-256 完全相同（<code>db144e60…</code>），是同一把 RSA 私钥，均未被 git 跟踪。这是安全问题，不是整洁问题：确认是否仍在使用后必须移出仓库。</li>
+<li><strong>根目录私钥重复</strong>：两份根目录 SSH 私钥文件（主文件与副本）的 SHA-256 完全相同（<code>db144e60…</code>），是同一把 RSA 私钥，均未被 git 跟踪。这是安全问题，不是整洁问题：确认是否仍在使用后必须移出仓库。</li>
 </ul>
 </div>
 
