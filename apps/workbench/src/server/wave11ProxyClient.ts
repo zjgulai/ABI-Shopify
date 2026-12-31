@@ -9,7 +9,11 @@ import type {
   SmartActivityRecord,
   SmartLearningOverview,
 } from "@/lib/wave11Types";
-import { ControlPlaneHttpError } from "./httpError";
+import {
+  fetchControlPlaneUpstream,
+  resolveControlPlaneBaseUrl,
+  throwUpstreamControlPlaneError,
+} from "./controlPlaneHttp";
 import { getSmartLearningOverviewLocal, runControlledDraftLocal, runReverifyLearnLocal } from "./wave11IntelligenceLocal";
 
 type Obj = Record<string, unknown>;
@@ -18,39 +22,6 @@ const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const asStr = (v: unknown, fb = ""): string => (typeof v === "string" ? v : fb);
 const asNum = (v: unknown, fb = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || fb);
 const asStrArr = (v: unknown): string[] => asArr(v).filter((x): x is string => typeof x === "string" && x.trim().length > 0);
-const resolveBaseUrl = (): string | null => process.env.CONTROL_PLANE_URL?.trim().replace(/\/+$/, "") || null;
-
-async function fetchUpstream(baseUrl: string, routePath: string, ctx: StoreIsolationContext, init?: RequestInit) {
-  const resp = await fetch(`${baseUrl}${routePath}`, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "content-type": "application/json",
-      "x-tenant-id": ctx.tenant_id,
-      "x-store-id": ctx.store_id,
-      "x-brand-id": ctx.brand_id,
-      "x-myshopify-domain": ctx.myshopify_domain,
-      ...(init?.headers ?? {}),
-    },
-  });
-  const text = await resp.text();
-  let parsed: Obj | null = null;
-  try {
-    const raw = JSON.parse(text) as unknown;
-    if (raw && typeof raw === "object" && !Array.isArray(raw)) parsed = raw as Obj;
-  } catch {
-    parsed = null;
-  }
-  return { status: resp.status, parsed, text };
-}
-
-function throwUpstream(status: number, parsed: Obj | null, text: string): never {
-  const detail =
-    (parsed && asStr(parsed.detail).trim()) ||
-    (parsed && asStr(parsed.message_plain).trim()) ||
-    (text.trim() ? text.trim().slice(0, 240) : `控制服务异常 (${status})`);
-  throw new ControlPlaneHttpError(status, detail);
-}
 
 function normalizeOverview(raw: Obj, ctx: StoreIsolationContext): SmartLearningOverview {
   const c = asObj(raw.context);
@@ -119,29 +90,42 @@ function normalizeDraftResponse(raw: Obj, status: number): DraftCopyPreviewRespo
 }
 
 export async function fetchSmartLearningOverview(ctx: StoreIsolationContext): Promise<SmartLearningOverview> {
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = resolveControlPlaneBaseUrl();
   if (!baseUrl) return getSmartLearningOverviewLocal(ctx);
-  const { status, parsed, text } = await fetchUpstream(baseUrl, "/api/v2/intelligence/overview", ctx);
-  if (status < 200 || status >= 300 || !parsed) throwUpstream(status, parsed, text);
-  return normalizeOverview(parsed, ctx);
+  const res = await fetchControlPlaneUpstream(baseUrl, "/api/v2/intelligence/overview", ctx);
+  if (!res.ok || !res.parsed) {
+    throwUpstreamControlPlaneError(res.status, res.parsed, res.text, "/api/v2/intelligence/overview", res.operatorRole);
+  }
+  return normalizeOverview(res.parsed, ctx);
 }
 
 export async function submitControlledDraftCopy(
   rawBody: Record<string, unknown>,
   ctx: StoreIsolationContext,
 ): Promise<{ status: number; payload: DraftCopyPreviewResponse }> {
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = resolveControlPlaneBaseUrl();
   if (!baseUrl) return runControlledDraftLocal(rawBody as DraftCopyRequest, ctx);
-  const { status, parsed, text } = await fetchUpstream(baseUrl, "/api/v2/intelligence/draft-copy", ctx, { method: "POST", body: JSON.stringify(rawBody) });
-  if ((status === 200 || status === 422 || status === 429) && parsed) return { status, payload: normalizeDraftResponse(parsed, status) };
-  throwUpstream(status, parsed, text);
+  const res = await fetchControlPlaneUpstream(baseUrl, "/api/v2/intelligence/draft-copy", ctx, {
+    method: "POST",
+    body: JSON.stringify(rawBody),
+  });
+  if ((res.status === 200 || res.status === 422 || res.status === 429) && res.parsed) {
+    return { status: res.status, payload: normalizeDraftResponse(res.parsed, res.status) };
+  }
+  throwUpstreamControlPlaneError(res.status, res.parsed, res.text, "/api/v2/intelligence/draft-copy", res.operatorRole);
 }
 
 export async function submitReverifyLearn(rawBody: Record<string, unknown>, ctx: StoreIsolationContext): Promise<ReverifyLearnResponse> {
-  const baseUrl = resolveBaseUrl();
+  const baseUrl = resolveControlPlaneBaseUrl();
   if (!baseUrl) return runReverifyLearnLocal(rawBody as ReverifyLearnRequest, ctx);
-  const { status, parsed, text } = await fetchUpstream(baseUrl, "/api/v2/intelligence/reverify-learn", ctx, { method: "POST", body: JSON.stringify(rawBody) });
-  if (status < 200 || status >= 300 || !parsed) throwUpstream(status, parsed, text);
+  const res = await fetchControlPlaneUpstream(baseUrl, "/api/v2/intelligence/reverify-learn", ctx, {
+    method: "POST",
+    body: JSON.stringify(rawBody),
+  });
+  if (!res.ok || !res.parsed) {
+    throwUpstreamControlPlaneError(res.status, res.parsed, res.text, "/api/v2/intelligence/reverify-learn", res.operatorRole);
+  }
+  const parsed = res.parsed;
   const entry = parsed.learned_entry ? asObj(parsed.learned_entry) : null;
   const rollback = parsed.rollback_proposal ? asObj(parsed.rollback_proposal) : null;
   const isLesson = entry !== null && asStr(entry.actionable_rule).length > 0 && asStr(entry.avoid_rule).length === 0;

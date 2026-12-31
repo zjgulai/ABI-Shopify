@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   FulfillmentOverviewPayload,
   ReverifyTickResponse,
@@ -30,7 +31,7 @@ export function RoutinesView({
   initialRoutines,
   initialFulfillment,
 }: RoutinesViewProps) {
-  const { activeStoreId, storeHeaders, setPendingCounts } = useWorkbenchState();
+  const { activeStoreId, storeHeaders, setPendingCounts, sessionRevision } = useWorkbenchState();
   const [routinesData, setRoutinesData] = useState<RoutinesOverviewPayload>(initialRoutines);
   const [fulfillmentData, setFulfillmentData] =
     useState<FulfillmentOverviewPayload>(initialFulfillment);
@@ -57,7 +58,7 @@ export function RoutinesView({
 
   useEffect(() => {
     void reloadAll();
-  }, [activeStoreId, reloadAll]);
+  }, [activeStoreId, sessionRevision, reloadAll]);
 
   const realtimeRoutines = useMemo(
     () => routinesData.routines.filter((item) => item.tier === "REALTIME"),
@@ -86,10 +87,11 @@ export function RoutinesView({
       );
       const payload = (await res.json()) as RoutineToggleResponse & { detail?: string };
       if (!res.ok) {
+        const plain = formatPlainActionError(res.status, payload.detail, "巡检开关切换失败，请稍后重试。", "config");
         setNotice({
           tone: "error",
-          title: "切换失败",
-          detail: payload.detail ?? `操作未完成（${res.status}）`,
+          title: plain.title,
+          detail: plain.detail,
         });
         return;
       }
@@ -120,10 +122,11 @@ export function RoutinesView({
       );
       const payload = (await res.json()) as RoutineDryRunResponse & { detail?: string };
       if (!res.ok) {
+        const plain = formatPlainActionError(res.status, payload.detail, "试跑未完成，请稍后重试。", "submit");
         setNotice({
           tone: "error",
-          title: "试跑未完成",
-          detail: payload.detail ?? `操作失败（${res.status}）`,
+          title: plain.title,
+          detail: plain.detail,
         });
         return;
       }
@@ -153,10 +156,11 @@ export function RoutinesView({
       });
       const payload = (await res.json()) as ReverifyTickResponse & { detail?: string };
       if (!res.ok) {
+        const plain = formatPlainActionError(res.status, payload.detail, "推进复查未完成，请稍后重试。", "reject");
         setNotice({
           tone: "error",
-          title: "推进失败",
-          detail: payload.detail ?? `操作失败（${res.status}）`,
+          title: plain.title,
+          detail: plain.detail,
         });
         return;
       }

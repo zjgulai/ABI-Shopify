@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type { CsvColdStartResponse, NumLike, SampleCsvBundle } from "@/lib/wave10Types";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
@@ -46,7 +47,8 @@ export function CsvColdStartCard({ onStatusNotice }: CsvColdStartCardProps) {
       });
       const payload = (await res.json()) as CsvColdStartResponse & { detail?: string };
       if (!res.ok) {
-        setErrorText(payload.detail ?? `示例表格载入失败（${res.status}）`);
+        const plain = formatPlainActionError(res.status, payload.detail, "示例表格载入失败，请稍后重试。");
+        setErrorText(plain.detail);
         return;
       }
       setSampleBundle(payload.sample_csv_preview ?? null);
@@ -85,7 +87,8 @@ export function CsvColdStartCard({ onStatusNotice }: CsvColdStartCardProps) {
       });
       const payload = (await res.json()) as CsvColdStartResponse & { detail?: string };
       if (!res.ok) {
-        setErrorText(payload.detail ?? `离线体检未能完成（${res.status}）`);
+        const plain = formatPlainActionError(res.status, payload.detail, "离线体检未能完成，请稍后重试。");
+        setErrorText(plain.detail);
         return;
       }
       if (!trimmed && payload.sample_csv_preview?.orders_csv) {

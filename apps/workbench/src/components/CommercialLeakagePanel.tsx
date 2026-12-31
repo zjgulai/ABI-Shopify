@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   CommercialLeaksResponse,
   CreatorEconomicsRow,
@@ -34,7 +35,15 @@ function creatorBadgeClass(verdict: CreatorEconomicsRow["verdict"]): string {
 }
 
 export function CommercialLeakagePanel({ onNotice }: CommercialLeakagePanelProps) {
-  const { activeStoreId, storeHeaders, setPendingCounts, activeBrand, activeStore } = useWorkbenchState();
+  const {
+    activeStoreId,
+    storeHeaders,
+    setPendingCounts,
+    activeBrand,
+    activeStore,
+    currentOperator,
+    sessionRevision,
+  } = useWorkbenchState();
   const [data, setData] = useState<CommercialLeaksResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyCode, setBusyCode] = useState<string | null>(null);
@@ -61,7 +70,7 @@ export function CommercialLeakagePanel({ onNotice }: CommercialLeakagePanelProps
   useEffect(() => {
     setLastProposalId(null);
     void loadCommercialLeaks();
-  }, [activeStoreId, loadCommercialLeaks]);
+  }, [activeStoreId, sessionRevision, loadCommercialLeaks]);
 
   const handleDisableCode = async (row: LeakedDiscountFinding) => {
     setBusyCode(row.code);
@@ -69,11 +78,16 @@ export function CommercialLeakagePanel({ onNotice }: CommercialLeakagePanelProps
       const res = await fetch("/api/v2/growth/proposals/disable-leaked-code", {
         method: "POST",
         headers: { "content-type": "application/json", ...storeHeaders },
-        body: JSON.stringify({ code: row.code, reason: row.reason_plain, actor_id: activeBrand.operator_handle }),
+        body: JSON.stringify({
+          code: row.code,
+          reason: row.reason_plain,
+          actor_id: currentOperator.operator_id,
+        }),
       });
       const payload = (await res.json()) as DisableLeakedCodeResponse & { detail?: string };
       if (!res.ok) {
-        onNotice?.({ tone: "error", title: `停用申请未提交（${res.status}）`, detail: payload.detail ?? "请稍后重试。" });
+        const plain = formatPlainActionError(res.status, payload.detail, "请稍后重试。", "submit");
+        onNotice?.({ tone: "error", title: plain.title, detail: plain.detail });
         return;
       }
       setData(payload.commercial_leaks);

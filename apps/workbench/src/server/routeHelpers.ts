@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
-import { ControlPlaneHttpError } from "./controlPlaneClient";
+import { translateUpstreamErrorDetail } from "./controlPlaneHttp";
+import { ControlPlaneHttpError } from "./httpError";
 
 export function handleRouteError(error: unknown): NextResponse {
   if (error instanceof ControlPlaneHttpError) {
-    return NextResponse.json({ detail: error.message }, { status: error.status });
+    const detail =
+      error.status === 403
+        ? translateUpstreamErrorDetail(403, error.message, undefined, "")
+        : error.message;
+    return NextResponse.json({ detail }, { status: error.status });
   }
-  const message = error instanceof Error ? error.message : "Internal BFF error";
+  const message = error instanceof Error ? error.message : "服务处理异常，请稍后重试";
   return NextResponse.json({ detail: message }, { status: 500 });
 }
 

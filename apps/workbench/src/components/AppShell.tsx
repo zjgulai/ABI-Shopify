@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BrandSummary } from "@/lib/types";
+import type { OperatorProfile } from "@/lib/operatorTypes";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { OperatorSwitcher } from "./OperatorSwitcher";
 import { StitchIcon, type StitchIconName } from "./StitchIcon";
 import { useWorkbenchState, WorkbenchProvider } from "./WorkbenchContext";
 
@@ -30,6 +32,9 @@ interface AppShellProps {
   initialPendingCount?: number;
   initialPendingL2Count?: number;
   initialUrgentStopCount?: number;
+  initialOperator?: OperatorProfile;
+  initialOperators?: OperatorProfile[];
+  initialCanSwitchOperator?: boolean;
   children: ReactNode;
 }
 
@@ -39,6 +44,9 @@ export function AppShell({
   initialPendingCount = 5,
   initialPendingL2Count = 4,
   initialUrgentStopCount = 1,
+  initialOperator,
+  initialOperators,
+  initialCanSwitchOperator = true,
   children,
 }: AppShellProps) {
   return (
@@ -48,6 +56,9 @@ export function AppShell({
       initialPendingCount={initialPendingCount}
       initialPendingL2Count={initialPendingL2Count}
       initialUrgentStopCount={initialUrgentStopCount}
+      initialOperator={initialOperator}
+      initialOperators={initialOperators}
+      initialCanSwitchOperator={initialCanSwitchOperator}
     >
       <AppShellFrame>{children}</AppShellFrame>
     </WorkbenchProvider>
@@ -72,6 +83,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     storeHeaders,
     theme,
     toggleTheme,
+    sessionRevision,
   } = useWorkbenchState();
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const storeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -114,7 +126,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [isStandaloneLaunchpad, pathname, setPendingCounts, storeHeaders]);
+  }, [isStandaloneLaunchpad, pathname, setPendingCounts, storeHeaders, sessionRevision]);
 
   useEffect(() => {
     if (!storeMenuOpen) {
@@ -393,14 +405,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
                 <span className="whitespace-nowrap">系统正常</span>
               </span>
 
-              <div className="hidden sm:inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-pill bg-store-green text-on-store-green border border-hairline text-xs whitespace-nowrap">
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold font-mono text-[11px] font-bold">
-                  {activeBrand.operator_initials}
-                </span>
-                <span className="font-medium whitespace-nowrap">
-                  {activeBrand.operator_display_name}
-                </span>
-              </div>
+              <OperatorSwitcher />
             </div>
           </div>
         </header>

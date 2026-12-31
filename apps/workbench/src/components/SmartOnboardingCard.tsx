@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   AutonomyPreference,
   BusinessModel,
@@ -107,7 +108,8 @@ export function SmartOnboardingCard({
       });
       const payload = (await res.json()) as OnboardingApplyResponse & { detail?: string };
       if (!res.ok) {
-        setErrorText(payload.detail ?? `应用失败（${res.status}）`);
+        const plain = formatPlainActionError(res.status, payload.detail, "应用画像方案失败，请稍后重试。", "config");
+        setErrorText(plain.detail);
         return;
       }
       setAppliedResult(payload);

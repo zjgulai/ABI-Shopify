@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   AdActionProposalResponse,
   AdGroupProfitRow,
@@ -38,8 +39,14 @@ function verdictPillStyle(tone: AdGroupProfitRow["verdict_tone"]): string {
 }
 
 export function GrowthView({ initialData }: GrowthViewProps) {
-  const { marketFilter, setPendingCounts, activeStoreId, storeHeaders, activeBrand } =
-    useWorkbenchState();
+  const {
+    marketFilter,
+    setPendingCounts,
+    activeStoreId,
+    storeHeaders,
+    currentOperator,
+    sessionRevision,
+  } = useWorkbenchState();
   const [data, setData] = useState<GrowthOverviewPayload>(initialData);
   const [activeTab, setActiveTab] = useState<GrowthTab>("ads");
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -62,7 +69,7 @@ export function GrowthView({ initialData }: GrowthViewProps) {
     return () => {
       active = false;
     };
-  }, [activeStoreId, storeHeaders, setPendingCounts]);
+  }, [activeStoreId, sessionRevision, storeHeaders, setPendingCounts]);
 
   const visibleAdGroups = useMemo(() => {
     if (marketFilter === "ALL") {
@@ -81,15 +88,16 @@ export function GrowthView({ initialData }: GrowthViewProps) {
         body: JSON.stringify({
           ad_group_id: group.ad_group_id,
           action: group.recommended_action,
-          actor_id: activeBrand.operator_handle,
+          actor_id: currentOperator.operator_id,
         }),
       });
       const payload = (await res.json()) as AdActionProposalResponse & { detail?: string };
       if (!res.ok) {
+        const plain = formatPlainActionError(res.status, payload.detail, "请稍后重试。", "submit");
         setNotice({
           tone: "error",
-          title: `申请未提交（${res.status}）`,
-          detail: payload.detail ?? "请稍后重试。",
+          title: plain.title,
+          detail: plain.detail,
         });
         return;
       }
@@ -120,15 +128,16 @@ export function GrowthView({ initialData }: GrowthViewProps) {
         headers: { "content-type": "application/json", ...storeHeaders },
         body: JSON.stringify({
           cluster_id: cluster.cluster_id,
-          actor_id: activeBrand.operator_handle,
+          actor_id: currentOperator.operator_id,
         }),
       });
       const payload = (await res.json()) as VocRewriteProposalResponse & { detail?: string };
       if (!res.ok) {
+        const plain = formatPlainActionError(res.status, payload.detail, "请稍后重试。", "submit");
         setNotice({
           tone: "error",
-          title: `改稿未生成（${res.status}）`,
-          detail: payload.detail ?? "请稍后重试。",
+          title: plain.title,
+          detail: plain.detail,
         });
         return;
       }

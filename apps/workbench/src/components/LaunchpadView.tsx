@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   LaunchpadCompleteResponse,
   LaunchpadMode,
@@ -10,6 +11,7 @@ import type {
   OnboardingActivationPlan,
 } from "@/lib/types";
 import { CsvColdStartCard } from "./CsvColdStartCard";
+import { OperatorSwitcher } from "./OperatorSwitcher";
 import { SmartOnboardingCard } from "./SmartOnboardingCard";
 import { E2EReplayDrawer } from "./StateFeedbackCards";
 import { StitchIcon } from "./StitchIcon";
@@ -24,7 +26,7 @@ export function LaunchpadView({
   initialState,
   initialOnboardingPlan,
 }: LaunchpadViewProps) {
-  const { activeStoreId, storeHeaders, refreshStores } = useWorkbenchState();
+  const { activeStoreId, storeHeaders, refreshStores, sessionRevision } = useWorkbenchState();
   const [state, setState] = useState<LaunchpadStatePayload>(initialState);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -51,7 +53,7 @@ export function LaunchpadView({
 
   useEffect(() => {
     void loadState();
-  }, [activeStoreId, loadState]);
+  }, [activeStoreId, sessionRevision, loadState]);
 
   const handleModeSwitch = async (mode: LaunchpadMode) => {
     setBusyKey(`mode:${mode}`);
@@ -64,7 +66,8 @@ export function LaunchpadView({
       });
       const payload = (await res.json()) as LaunchpadStatePayload & { detail?: string };
       if (!res.ok) {
-        setNotice({ tone: "error", text: payload.detail ?? "模式切换失败。" });
+        const plain = formatPlainActionError(res.status, payload.detail, "模式切换失败。", "config");
+        setNotice({ tone: "error", text: plain.detail });
         return;
       }
       setState(payload);
@@ -93,7 +96,8 @@ export function LaunchpadView({
       });
       const payload = (await res.json()) as LaunchpadRunE2EResponse & { detail?: string };
       if (!res.ok) {
-        setNotice({ tone: "error", text: payload.detail ?? "模拟下单压测失败。" });
+        const plain = formatPlainActionError(res.status, payload.detail, "模拟下单压测失败。", "submit");
+        setNotice({ tone: "error", text: plain.detail });
         return;
       }
       setState(payload.state);
@@ -117,7 +121,8 @@ export function LaunchpadView({
       });
       const payload = (await res.json()) as LaunchpadCompleteResponse & { detail?: string };
       if (!res.ok) {
-        setNotice({ tone: "error", text: payload.detail ?? `暂不可开站（${res.status}）` });
+        const plain = formatPlainActionError(res.status, payload.detail, "暂不可开站，请检查权限与前置步骤。", "config");
+        setNotice({ tone: "error", text: plain.detail });
         return;
       }
       setState(payload.state);
@@ -160,37 +165,40 @@ export function LaunchpadView({
             </div>
           </div>
 
-          <div
-            role="group"
-            aria-label="开站模式切换"
-            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-pill bg-cream-soft border border-hairline-cream"
-          >
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={() => void handleModeSwitch("new_store")}
-              className={[
-                "px-3.5 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
-                state.mode === "new_store"
-                  ? "bg-store-green text-on-store-green"
-                  : "text-on-cream-muted hover:text-on-cream",
-              ].join(" ")}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="开站模式切换"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-pill bg-cream-soft border border-hairline-cream"
             >
-              从零开新站
-            </button>
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={() => void handleModeSwitch("migration")}
-              className={[
-                "px-3.5 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
-                state.mode === "migration"
-                  ? "bg-store-green text-on-store-green"
-                  : "text-on-cream-muted hover:text-on-cream",
-              ].join(" ")}
-            >
-              老站迁移到 Shopify（含 301 跳转）
-            </button>
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={() => void handleModeSwitch("new_store")}
+                className={[
+                  "px-3.5 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
+                  state.mode === "new_store"
+                    ? "bg-store-green text-on-store-green"
+                    : "text-on-cream-muted hover:text-on-cream",
+                ].join(" ")}
+              >
+                从零开新站
+              </button>
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={() => void handleModeSwitch("migration")}
+                className={[
+                  "px-3.5 py-1.5 rounded-pill text-xs font-semibold cursor-pointer transition-colors motion-fast whitespace-nowrap",
+                  state.mode === "migration"
+                    ? "bg-store-green text-on-store-green"
+                    : "text-on-cream-muted hover:text-on-cream",
+                ].join(" ")}
+              >
+                老站迁移到 Shopify（含 301 跳转）
+              </button>
+            </div>
+            <OperatorSwitcher />
           </div>
         </div>
       </header>

@@ -13,7 +13,7 @@ import type {
   PoReplenishProposalResponse,
   SupplyDefenseResponse,
 } from "@/lib/wave10Types";
-import { ControlPlaneHttpError } from "./httpError";
+import { proxyControlPlaneJson } from "./controlPlaneHttp";
 import {
   buildAeoProductEntityLocal,
   evaluateAbExperimentLocal,
@@ -31,40 +31,6 @@ function resolveControlPlaneBaseUrl(): string | null {
   return raw.replace(/\/+$/, "");
 }
 
-async function proxyWave10Json<T>(
-  baseUrl: string,
-  routePath: string,
-  ctx: StoreIsolationContext,
-  init?: RequestInit,
-): Promise<T> {
-  const resp = await fetch(`${baseUrl}${routePath}`, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "content-type": "application/json",
-      "x-tenant-id": ctx.tenant_id,
-      "x-store-id": ctx.store_id,
-      "x-brand-id": ctx.brand_id,
-      "x-myshopify-domain": ctx.myshopify_domain,
-      ...(init?.headers ?? {}),
-    },
-  });
-  const text = await resp.text();
-  if (!resp.ok) {
-    let detail = `控制服务异常 (${resp.status})`;
-    try {
-      const parsed = JSON.parse(text) as { detail?: unknown };
-      if (typeof parsed.detail === "string" && parsed.detail.trim()) {
-        detail = parsed.detail;
-      }
-    } catch {
-      if (text.trim()) detail = text.trim().slice(0, 240);
-    }
-    throw new ControlPlaneHttpError(resp.status, detail);
-  }
-  return JSON.parse(text) as T;
-}
-
 function attachCartonAlias(payload: SupplyDefenseResponse): SupplyDefenseResponse {
   return {
     ...payload,
@@ -78,7 +44,7 @@ export async function submitCsvDiagnose(
 ): Promise<CsvColdStartResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    return proxyWave10Json<CsvColdStartResponse>(
+    return proxyControlPlaneJson<CsvColdStartResponse>(
       baseUrl,
       "/api/v2/launchpad/csv-diagnose",
       ctx,
@@ -93,7 +59,7 @@ export async function fetchCommercialLeaks(
 ): Promise<CommercialLeaksResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    return proxyWave10Json<CommercialLeaksResponse>(
+    return proxyControlPlaneJson<CommercialLeaksResponse>(
       baseUrl,
       "/api/v2/growth/commercial-leaks",
       ctx,
@@ -111,7 +77,7 @@ export async function submitDisableLeakedCode(
     const cleanPayload: Record<string, string> = { code: body.code };
     if (body.reason !== undefined) cleanPayload.reason = body.reason;
     if (body.actor_id !== undefined) cleanPayload.actor_id = body.actor_id;
-    return proxyWave10Json<DisableLeakedCodeResponse>(
+    return proxyControlPlaneJson<DisableLeakedCodeResponse>(
       baseUrl,
       "/api/v2/growth/proposals/disable-leaked-code",
       ctx,
@@ -126,7 +92,7 @@ export async function fetchSupplyDefense(
 ): Promise<SupplyDefenseResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    const raw = await proxyWave10Json<SupplyDefenseResponse>(
+    const raw = await proxyControlPlaneJson<SupplyDefenseResponse>(
       baseUrl,
       "/api/v2/fulfillment/supply-defense",
       ctx,
@@ -145,7 +111,7 @@ export async function submitAddressFixProposal(
     const cleanPayload: Record<string, string | null> = { order_id: body.order_id };
     if (body.suggested_address !== undefined) cleanPayload.suggested_address = body.suggested_address;
     if (body.actor_id !== undefined) cleanPayload.actor_id = body.actor_id;
-    const raw = await proxyWave10Json<AddressFixProposalResponse>(
+    const raw = await proxyControlPlaneJson<AddressFixProposalResponse>(
       baseUrl,
       "/api/v2/fulfillment/proposals/address-fix",
       ctx,
@@ -166,7 +132,7 @@ export async function submitPoReplenishProposal(
     const cleanPayload: Record<string, string | number> = { sku: body.sku };
     if (body.po_qty !== undefined) cleanPayload.po_qty = body.po_qty;
     if (body.actor_id !== undefined) cleanPayload.actor_id = body.actor_id;
-    const raw = await proxyWave10Json<PoReplenishProposalResponse>(
+    const raw = await proxyControlPlaneJson<PoReplenishProposalResponse>(
       baseUrl,
       "/api/v2/fulfillment/proposals/po-replenish",
       ctx,
@@ -184,7 +150,7 @@ export async function submitAbEvaluate(
 ): Promise<AbEvaluateResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    return proxyWave10Json<AbEvaluateResponse>(
+    return proxyControlPlaneJson<AbEvaluateResponse>(
       baseUrl,
       "/api/v2/cro/ab-evaluate",
       ctx,
@@ -200,7 +166,7 @@ export async function submitAeoEntity(
 ): Promise<AeoEntityResponse> {
   const baseUrl = resolveControlPlaneBaseUrl();
   if (baseUrl) {
-    return proxyWave10Json<AeoEntityResponse>(
+    return proxyControlPlaneJson<AeoEntityResponse>(
       baseUrl,
       "/api/v2/cro/aeo-entity",
       ctx,

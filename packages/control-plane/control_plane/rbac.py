@@ -38,7 +38,12 @@ ROLE_LEVELS: dict[OperatorRole, int] = {
 }
 RBAC_EXEMPT_PATHS: frozenset[str] = frozenset({"/healthz", "/api/v2/webhooks/shopify"})
 _READ_ONLY_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
-_VIEWER_POST_PATHS: frozenset[str] = frozenset({"/api/v2/onboarding/recommend"})
+_VIEWER_POST_PATHS: frozenset[str] = frozenset({
+    "/api/v2/onboarding/recommend",
+    "/api/v2/launchpad/csv-diagnose",
+    "/api/v2/cro/ab-evaluate",
+    "/api/v2/cro/aeo-entity",
+})
 _ADMIN_EXACT_PATHS: frozenset[str] = frozenset({
     "/api/v2/governance/exceptions", "/api/v2/onboarding/apply",
     "/api/v2/proposals/l3-auto-execute", "/api/v2/launchpad/mode",
@@ -54,7 +59,19 @@ _APPROVER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^/api/v2/ledger/[^/]+/rollback$"),
 )
 _MAX_AUDIT_PER_STORE = 1000
-_STRICT_MISSING_DETAIL = "RBAC_FORBIDDEN: x-operator-role and x-operator-id required in strict mode"
+_STRICT_MISSING_DETAIL = "未识别到有效的操作员身份，请先选择或切换操作员账号后再试"
+_INVALID_ROLE_DETAIL = "当前操作员身份无效，请重新切换有效身份后再试"
+_SOD_SELF_APPROVAL_DETAIL = "不能审批自己提交的申请，请切换审批主管账号复核"
+
+
+def _insufficient_role_detail(required: OperatorRole) -> str:
+    if required == OperatorRole.OPERATOR:
+        return "当前身份为只读视角，请切换运营专员后再提交修改申请"
+    if required == OperatorRole.APPROVER:
+        return "当前身份无权执行上线或撤回，仅审批主管可执行"
+    if required == OperatorRole.ADMIN:
+        return "当前身份无权修改该项系统配置，仅站点管理员可执行"
+    return "当前身份无权执行该操作，请切换具备相应权限的账号"
 
 
 @dataclass(frozen=True)
@@ -88,7 +105,8 @@ def resolve_required_role(method: str, path: str) -> OperatorRole | None:
     norm_path = path.rstrip("/") or "/"
     if norm_path in RBAC_EXEMPT_PATHS:
         return None
-    if (method or "GET").strip().upper() in _READ_ONLY_METHODS or norm_path in _VIEWER_POST_PATHS:
+    norm_method = (method or "GET").strip().upper()
+    if norm_method in _READ_ONLY_METHODS or (norm_method == "POST" and norm_path in _VIEWER_POST_PATHS):
         return OperatorRole.VIEWER
     if norm_path in _ADMIN_EXACT_PATHS or any(p.match(norm_path) for p in _ADMIN_PATTERNS):
         return OperatorRole.ADMIN
@@ -196,7 +214,7 @@ class RbacGuard:
         approver_id = _clean_opt_str(ident.operator_id) if ident else None
         allow_self = os.getenv("ALLOW_SOD_SELF_APPROVAL", "").strip().lower() in {"1", "true", "yes"}
         if approver_id and created_by and approver_id == created_by and not allow_self:
-            msg = f"SOD_SELF_APPROVAL_FORBIDDEN: operator '{approver_id}' cannot approve own proposal '{proposal_id}'"
+            msg = _SOD_SELF_APPROVAL_DETAIL
             self.record_audit(
                 ctx, action="APPROVE_PROPOSAL", decision="DENIED_SOD_SELF_APPROVAL",
                 method="POST", path=f"/api/v2/proposals/{proposal_id}/approve",
@@ -300,14 +318,13 @@ class RbacOperatorMiddleware:
         if raw_role:
             parsed = parse_operator_role(raw_role)
             if parsed is None:
-                msg = f"RBAC_FORBIDDEN: invalid x-operator-role '{raw_role}'"
-                await self._deny(send, ctx, "DENIED_INVALID_ROLE", method, path, required, op_id, raw_role, msg)
+                await self._deny(send, ctx, "DENIED_INVALID_ROLE", method, path, required, op_id, raw_role, _INVALID_ROLE_DETAIL)
                 return
             if strict_mode and required != OperatorRole.VIEWER and not op_id:
                 await self._deny(send, ctx, "DENIED_STRICT_MISSING_OPERATOR_ID", method, path, required, None, parsed.value, _STRICT_MISSING_DETAIL)
                 return
             if ROLE_LEVELS[parsed] < ROLE_LEVELS[required]:
-                msg = f"RBAC_FORBIDDEN: role '{parsed.value}' lacks required role '{required.value}' for {method} {path}"
+                msg = _insufficient_role_detail(required)
                 await self._deny(send, ctx, "DENIED_INSUFFICIENT_ROLE", method, path, required, op_id, parsed.value, msg)
                 return
             identity = OperatorIdentity(operator_id=op_id, role=parsed, explicit_role=True)

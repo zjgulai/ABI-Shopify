@@ -16,6 +16,43 @@ import type {
   PacksListResponse,
   StoreSummary,
 } from "@/lib/types";
+import type {
+  OperatorProfile,
+  OperatorSessionResponse,
+} from "@/lib/operatorTypes";
+
+const FALLBACK_OPERATORS: OperatorProfile[] = [
+  {
+    operator_id: "op_lin",
+    role: "OPERATOR",
+    name_zh: "林晨",
+    title_zh: "运营专员",
+    display_label: "运营专员（林晨）",
+    compact_label: "林晨 · 运营专员",
+    initials: "LC",
+    permissions_summary: "可查看经营数据、运行离线体检与起草送审；确认上线需由审批主管复核",
+  },
+  {
+    operator_id: "appr_zhou",
+    role: "APPROVER",
+    name_zh: "周明",
+    title_zh: "审批主管",
+    display_label: "审批主管（周明）",
+    compact_label: "周明 · 审批主管",
+    initials: "ZM",
+    permissions_summary: "可审批他人提交的提案并执行撤回；不能审批自己提交的申请",
+  },
+  {
+    operator_id: "admin_chen",
+    role: "ADMIN",
+    name_zh: "陈岚",
+    title_zh: "站点管理员",
+    display_label: "站点管理员（陈岚）",
+    compact_label: "陈岚 · 站点管理员",
+    initials: "CL",
+    permissions_summary: "可配置特殊商品白名单、应用店铺画像与启停巡检开关",
+  },
+];
 
 export type WorkbenchTheme = "light" | "dark";
 
@@ -96,6 +133,12 @@ interface WorkbenchContextValue {
   theme: WorkbenchTheme;
   toggleTheme: () => void;
   refreshStores: () => Promise<void>;
+  currentOperator: OperatorProfile;
+  operatorOptions: OperatorProfile[];
+  canSwitchOperator: boolean;
+  operatorSwitching: boolean;
+  sessionRevision: number;
+  switchOperator: (operatorId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const WorkbenchContext = createContext<WorkbenchContextValue | null>(null);
@@ -106,6 +149,9 @@ interface WorkbenchProviderProps {
   initialPendingCount: number;
   initialPendingL2Count: number;
   initialUrgentStopCount: number;
+  initialOperator?: OperatorProfile;
+  initialOperators?: OperatorProfile[];
+  initialCanSwitchOperator?: boolean;
   children: ReactNode;
 }
 
@@ -115,6 +161,9 @@ export function WorkbenchProvider({
   initialPendingCount,
   initialPendingL2Count,
   initialUrgentStopCount,
+  initialOperator,
+  initialOperators,
+  initialCanSwitchOperator = true,
   children,
 }: WorkbenchProviderProps) {
   const router = useRouter();
@@ -133,6 +182,17 @@ export function WorkbenchProvider({
   );
   const [theme, setTheme] = useState<WorkbenchTheme>("light");
   const [hydrated, setHydrated] = useState(false);
+  const [currentOperator, setCurrentOperator] = useState<OperatorProfile>(
+    initialOperator ?? FALLBACK_OPERATORS[0],
+  );
+  const [operatorOptions, setOperatorOptions] = useState<OperatorProfile[]>(
+    initialOperators && initialOperators.length > 0 ? initialOperators : FALLBACK_OPERATORS,
+  );
+  const [canSwitchOperator, setCanSwitchOperator] = useState<boolean>(
+    initialCanSwitchOperator,
+  );
+  const [operatorSwitching, setOperatorSwitching] = useState(false);
+  const [sessionRevision, setSessionRevision] = useState(0);
 
   const activeBrand = useMemo(() => {
     return (
@@ -342,6 +402,61 @@ export function WorkbenchProvider({
     void refreshStores();
   }, [refreshStores]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v2/session/operator", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: OperatorSessionResponse | null) => {
+        if (!active || !payload?.operator) {
+          return;
+        }
+        setCurrentOperator(payload.operator);
+        if (Array.isArray(payload.operators) && payload.operators.length > 0) {
+          setOperatorOptions(payload.operators);
+        }
+        setCanSwitchOperator(Boolean(payload.can_switch));
+      })
+      .catch(() => {
+        // 离线时保持当前操作员信息
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const switchOperator = useCallback(
+    async (operatorId: string): Promise<{ ok: boolean; error?: string }> => {
+      setOperatorSwitching(true);
+      try {
+        const res = await fetch("/api/v2/session/operator", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ operatorId }),
+        });
+        const payload = (await res.json()) as Partial<OperatorSessionResponse> & {
+          detail?: string;
+        };
+        if (!res.ok || !payload.operator) {
+          return { ok: false, error: payload.detail ?? "切换操作身份失败，请稍后再试" };
+        }
+        setCurrentOperator(payload.operator);
+        if (Array.isArray(payload.operators) && payload.operators.length > 0) {
+          setOperatorOptions(payload.operators);
+        }
+        setCanSwitchOperator(Boolean(payload.can_switch ?? true));
+        setSessionRevision((prev) => prev + 1);
+        router.refresh();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "网络异常，暂时无法切换操作身份" };
+      } finally {
+        setOperatorSwitching(false);
+      }
+    },
+    [router],
+  );
+
   return (
     <WorkbenchContext.Provider
       value={{
@@ -363,6 +478,12 @@ export function WorkbenchProvider({
         theme,
         toggleTheme,
         refreshStores,
+        currentOperator,
+        operatorOptions,
+        canSwitchOperator,
+        operatorSwitching,
+        sessionRevision,
+        switchOperator,
       }}
     >
       {children}

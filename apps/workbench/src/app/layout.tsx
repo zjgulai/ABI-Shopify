@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { fetchProposals } from "@/server/controlPlaneClient";
+import { resolveServerOperatorSession } from "@/server/operatorSession";
 import {
   resolvePackForContext,
   resolveServerPageContext,
@@ -21,7 +22,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const ctx = await resolveServerPageContext();
+  const [ctx, operatorSession] = await Promise.all([
+    resolveServerPageContext(),
+    resolveServerOperatorSession(),
+  ]);
   const { brand } = resolvePackForContext(ctx);
   const initialBrand = toBrandSummary(brand);
 
@@ -46,6 +50,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           initialPendingCount={pendingCount}
           initialPendingL2Count={pendingL2Count}
           initialUrgentStopCount={urgentStopCount}
+          initialOperator={operatorSession.operator}
+          initialOperators={operatorSession.operators}
+          initialCanSwitchOperator={operatorSession.can_switch}
         >
           {children}
         </AppShell>

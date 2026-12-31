@@ -2,115 +2,20 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   ApprovalItemView,
   AutoCompletedItem,
   ChangeRecordView,
   FollowupCheckView,
   ProposalRecord,
-  ProposalStatus,
 } from "@/lib/types";
+import { ApprovalsDialogs, type RollbackTargetState } from "./ApprovalsDialogs";
+import { mapProposalToView, statusPillStyle, statusText } from "./ApprovalsHelpers";
 import { StitchIcon } from "./StitchIcon";
 import { useWorkbenchState } from "./WorkbenchContext";
 
 type ApprovalFilter = "pending" | "auto" | "history";
-
-function mapProposalToView(prop: ProposalRecord): ApprovalItemView {
-  const passedAll =
-    prop.gate_results.length > 0 && prop.gate_results.every((g) => g.passed);
-  const comparisons =
-    prop.plain_comparisons && prop.plain_comparisons.length > 0
-      ? prop.plain_comparisons
-      : prop.diff_entries.map((entry) => ({
-          label: entry.label,
-          before_text: entry.before,
-          after_text: entry.after,
-        }));
-  const checkoutSteps =
-    prop.checkout_check_steps && prop.checkout_check_steps.length > 0
-      ? prop.checkout_check_steps
-      : [
-          {
-            title: "同款不同规格分开两行",
-            passed: true,
-            detail: "模拟将同款不同规格分别加入购物车，系统拆分保留 2 行记录。",
-          },
-          {
-            title: "自动折扣核算准确",
-            passed: true,
-            detail: "促销实付计算准确无偏差。",
-          },
-          {
-            title: "0 元赠品安全不倒贴",
-            passed: true,
-            detail: "赠品随单正常附送，实付金额大于 0。",
-          },
-          {
-            title: "页面与购物车 0 报错",
-            passed: true,
-            detail: "浏览、切换规格及模拟结账全程 0 报错。",
-          },
-        ];
-
-  return {
-    proposal_id: prop.proposal_id,
-    sku_code: prop.sku_code,
-    market: prop.market,
-    title: prop.plain_title ?? prop.title,
-    summary: prop.plain_summary ?? prop.summary,
-    category_label: prop.plain_category_label ?? "店铺修改",
-    impact_label:
-      prop.plain_impact_label ??
-      `预估每月影响 $${prop.cm3_impact.estimated_revenue_impact_usd.toLocaleString("en-US")}`,
-    time_label: prop.plain_time_label ?? prop.updated_at.slice(11, 16),
-    autonomy_level: prop.autonomy_level,
-    status: prop.status,
-    affected_sku_count: prop.affected_sku_count,
-    is_urgent_ad_stop: Boolean(prop.is_urgent_ad_stop),
-    exception_note: prop.plain_exception_note ?? prop.exception_banner_text,
-    comparisons,
-    checkout_check_steps: checkoutSteps,
-    all_checks_passed: passedAll,
-    committed_mutation_id: prop.committed_mutation_id,
-    delay_reverify_expires_at: prop.delay_reverify_expires_at,
-    review_notes: prop.review_notes,
-    updated_at: prop.updated_at,
-    monthly_impact_usd: prop.cm3_impact.estimated_revenue_impact_usd,
-  };
-}
-
-function statusText(status: ProposalStatus): string {
-  switch (status) {
-    case "WAITING_APPROVAL":
-      return "等我确认";
-    case "APPROVED_COMMITTED":
-      return "已上线";
-    case "REJECTED":
-      return "已拒绝";
-    case "RETURNED_FOR_REWRITE":
-      return "已打回重写";
-    case "ROLLED_BACK":
-      return "已撤回";
-  }
-}
-
-function statusPillStyle(status: ProposalStatus, isUrgent: boolean): string {
-  if (status === "WAITING_APPROVAL" && isUrgent) {
-    return "bg-error text-on-error border-error";
-  }
-  switch (status) {
-    case "WAITING_APPROVAL":
-      return "bg-gold text-on-gold border-gold";
-    case "APPROVED_COMMITTED":
-      return "bg-primary-20 text-primary-80 border-primary-40";
-    case "REJECTED":
-      return "bg-error-soft text-error border-error/40";
-    case "RETURNED_FOR_REWRITE":
-      return "bg-secondary-80/35 text-secondary-20 border-gold/40";
-    case "ROLLED_BACK":
-      return "bg-store-green text-secondary-80 border-hairline";
-  }
-}
 
 interface NoticeBanner {
   tone: "success" | "error" | "info";
@@ -135,8 +40,14 @@ export function ApprovalsView({
 }: ApprovalsViewProps) {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("proposal");
-  const { setPendingCounts, activeStoreId, activeStore, activeBrand, storeHeaders } =
-    useWorkbenchState();
+  const {
+    setPendingCounts,
+    activeStoreId,
+    activeStore,
+    storeHeaders,
+    currentOperator,
+    sessionRevision,
+  } = useWorkbenchState();
 
   const [items, setItems] = useState<ApprovalItemView[]>(initialItems);
   const [autoCompleted, setAutoCompleted] = useState<AutoCompletedItem[]>(autoCompletedItems);
@@ -154,11 +65,7 @@ export function ApprovalsView({
   const [notice, setNotice] = useState<NoticeBanner | null>(null);
   const [rewriteNote, setRewriteNote] = useState("");
   const [rewriteError, setRewriteError] = useState<string | null>(null);
-  const [rollbackTarget, setRollbackTarget] = useState<{
-    recordId: string;
-    proposalId: string | null;
-    title: string;
-  } | null>(null);
+  const [rollbackTarget, setRollbackTarget] = useState<RollbackTargetState | null>(null);
 
   const checkoutDialogRef = useRef<HTMLDialogElement | null>(null);
   const rewriteDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -168,11 +75,7 @@ export function ApprovalsView({
     if (requestedId && items.some((item) => item.proposal_id === requestedId)) {
       const target = items.find((item) => item.proposal_id === requestedId);
       setSelectedId(requestedId);
-      if (target && target.status !== "WAITING_APPROVAL") {
-        setActiveFilter("history");
-      } else {
-        setActiveFilter("pending");
-      }
+      setActiveFilter(target && target.status !== "WAITING_APPROVAL" ? "history" : "pending");
     }
   }, [requestedId, items]);
 
@@ -232,7 +135,7 @@ export function ApprovalsView({
 
   useEffect(() => {
     void refreshAll();
-  }, [activeStoreId, refreshAll]);
+  }, [activeStoreId, sessionRevision, refreshAll]);
 
   const pendingList = useMemo(
     () => items.filter((item) => item.status === "WAITING_APPROVAL"),
@@ -242,15 +145,10 @@ export function ApprovalsView({
     () => items.filter((item) => item.status !== "WAITING_APPROVAL"),
     [items],
   );
-
   const visibleList = activeFilter === "pending" ? pendingList : historyList;
 
   const selectedItem = useMemo(() => {
-    const inVisible = visibleList.find((item) => item.proposal_id === selectedId);
-    if (inVisible) {
-      return inVisible;
-    }
-    return visibleList[0] ?? null;
+    return visibleList.find((item) => item.proposal_id === selectedId) ?? visibleList[0] ?? null;
   }, [selectedId, visibleList]);
 
   const rolledBackParents = useMemo(() => {
@@ -263,21 +161,13 @@ export function ApprovalsView({
     return set;
   }, [records]);
 
-  const openCheckoutDialog = () => {
-    checkoutDialogRef.current?.showModal();
-  };
-
+  const openCheckoutDialog = () => checkoutDialogRef.current?.showModal();
   const openRewriteDialog = () => {
     setRewriteNote("");
     setRewriteError(null);
     rewriteDialogRef.current?.showModal();
   };
-
-  const openRollbackDialog = (
-    recordId: string,
-    proposalId: string | null,
-    title: string,
-  ) => {
+  const openRollbackDialog = (recordId: string, proposalId: string | null, title: string) => {
     setRollbackTarget({ recordId, proposalId, title });
     rollbackDialogRef.current?.showModal();
   };
@@ -293,17 +183,19 @@ export function ApprovalsView({
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `approve:${item.proposal_id}:${Date.now()}`,
-            actor_id: activeBrand.operator_handle,
+            actor_id: currentOperator.operator_id,
           }),
         },
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setNotice({
-          tone: "error",
-          title: `暂时无法上线（${res.status}）`,
-          detail: data.detail ?? "请检查三项通过条件后再试。",
-        });
+        const plain = formatPlainActionError(
+          res.status,
+          data.detail,
+          "请检查三项通过条件后再试。",
+          "approve",
+        );
+        setNotice({ tone: "error", title: plain.title, detail: plain.detail });
         return;
       }
       setNotice({
@@ -313,11 +205,7 @@ export function ApprovalsView({
       });
       await refreshAll();
     } catch {
-      setNotice({
-        tone: "error",
-        title: "网络异常",
-        detail: "无法提交确认，请稍后重试。",
-      });
+      setNotice({ tone: "error", title: "网络异常", detail: "无法提交确认，请稍后重试。" });
     } finally {
       setBusyAction(null);
     }
@@ -334,18 +222,15 @@ export function ApprovalsView({
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             mode: "REJECT",
-            comment: "运营负责人在待我确认页选择拒绝。",
-            actor_id: activeBrand.operator_handle,
+            comment: "负责人在待我确认页选择拒绝。",
+            actor_id: currentOperator.operator_id,
           }),
         },
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setNotice({
-          tone: "error",
-          title: `拒绝操作未完成（${res.status}）`,
-          detail: data.detail ?? "请刷新后重试。",
-        });
+        const plain = formatPlainActionError(res.status, data.detail, "请刷新后重试。", "reject");
+        setNotice({ tone: "error", title: plain.title, detail: plain.detail });
         return;
       }
       setNotice({
@@ -355,11 +240,7 @@ export function ApprovalsView({
       });
       await refreshAll();
     } catch {
-      setNotice({
-        tone: "error",
-        title: "网络异常",
-        detail: "无法提交操作，请稍后重试。",
-      });
+      setNotice({ tone: "error", title: "网络异常", detail: "无法提交操作，请稍后重试。" });
     } finally {
       setBusyAction(null);
     }
@@ -382,13 +263,19 @@ export function ApprovalsView({
           body: JSON.stringify({
             mode: "RETURN_FOR_REWRITE",
             comment: trimmed,
-            actor_id: activeBrand.operator_handle,
+            actor_id: currentOperator.operator_id,
           }),
         },
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setRewriteError(data.detail ?? `操作失败（${res.status}）`);
+        const plain = formatPlainActionError(res.status, data.detail, "操作未完成，请重试。", "reject");
+        if (res.status === 403) {
+          rewriteDialogRef.current?.close("forbidden");
+          setNotice({ tone: "error", title: plain.title, detail: plain.detail });
+        } else {
+          setRewriteError(plain.detail);
+        }
         return;
       }
       rewriteDialogRef.current?.close("done");
@@ -406,9 +293,7 @@ export function ApprovalsView({
   };
 
   const handleConfirmRollback = async () => {
-    if (!rollbackTarget) {
-      return;
-    }
+    if (!rollbackTarget) return;
     setBusyAction("rollback");
     setNotice(null);
     try {
@@ -419,19 +304,21 @@ export function ApprovalsView({
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `rollback:${rollbackTarget.recordId}:${Date.now()}`,
-            actor_id: activeBrand.operator_handle,
-            reason: "运营负责人二次确认后撤回本次上线",
+            actor_id: currentOperator.operator_id,
+            reason: "负责人二次确认后撤回本次上线",
           }),
         },
       );
       const data = (await res.json()) as { detail?: string };
       if (!res.ok) {
         rollbackDialogRef.current?.close("error");
-        setNotice({
-          tone: "error",
-          title: `撤回失败（${res.status}）`,
-          detail: data.detail ?? "仅已上线且未撤回的记录可以撤回。",
-        });
+        const plain = formatPlainActionError(
+          res.status,
+          data.detail,
+          "仅已上线且未撤回的记录可以撤回。",
+          "rollback",
+        );
+        setNotice({ tone: "error", title: plain.title, detail: plain.detail });
         return;
       }
       rollbackDialogRef.current?.close("confirmed");
@@ -443,11 +330,7 @@ export function ApprovalsView({
       setRollbackTarget(null);
       await refreshAll();
     } catch {
-      setNotice({
-        tone: "error",
-        title: "网络异常",
-        detail: "无法完成撤回，请重试。",
-      });
+      setNotice({ tone: "error", title: "网络异常", detail: "无法完成撤回，请重试。" });
     } finally {
       setBusyAction(null);
     }
@@ -469,67 +352,49 @@ export function ApprovalsView({
             待我确认
           </h1>
           <p className="text-sm text-on-cream-muted">
-            {activeStore.display_name || storeLabel} · 看清前后对比再决定是否上线
+            {activeStore.display_name || storeLabel} · 当前身份：{currentOperator.title_zh}（
+            {currentOperator.name_zh}）
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="确认列表筛选"
-          className="flex flex-wrap items-center gap-2"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeFilter === "pending"}
-            onClick={() => setActiveFilter("pending")}
-            className={[
-              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
-              activeFilter === "pending"
-                ? "bg-store-green text-on-store-green border-store-green"
-                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
-            ].join(" ")}
-          >
-            等我审批 <span className="font-mono tabular-nums">({pendingList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeFilter === "auto"}
-            onClick={() => setActiveFilter("auto")}
-            className={[
-              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
-              activeFilter === "auto"
-                ? "bg-store-green text-on-store-green border-store-green"
-                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
-            ].join(" ")}
-          >
-            系统自动完成{" "}
-            <span className="font-mono tabular-nums">({autoCompleted.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeFilter === "history"}
-            onClick={() => setActiveFilter("history")}
-            className={[
-              "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
-              activeFilter === "history"
-                ? "bg-store-green text-on-store-green border-store-green"
-                : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
-            ].join(" ")}
-          >
-            历史与撤回记录
-          </button>
+        <div role="tablist" aria-label="确认列表筛选" className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "pending", label: "等我审批", count: pendingList.length },
+              { id: "auto", label: "系统自动完成", count: autoCompleted.length },
+              { id: "history", label: "历史与撤回记录", count: null },
+            ] as Array<{ id: ApprovalFilter; label: string; count: number | null }>
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeFilter === tab.id}
+              onClick={() => setActiveFilter(tab.id)}
+              className={[
+                "px-4 py-2 rounded-pill text-xs font-semibold border cursor-pointer transition-colors motion-fast whitespace-nowrap font-sans",
+                activeFilter === tab.id
+                  ? "bg-store-green text-on-store-green border-store-green"
+                  : "bg-cream-soft text-on-cream-muted border-hairline-cream hover:border-store-green hover:text-on-cream",
+              ].join(" ")}
+            >
+              {tab.label}
+              {tab.count !== null ? (
+                <>
+                  {" "}
+                  <span className="font-mono tabular-nums">({tab.count})</span>
+                </>
+              ) : null}
+            </button>
+          ))}
         </div>
       </header>
 
-      {/* 操作结果提示条 */}
+      {/* 操作结果与权限拦截提示条 */}
       {notice ? (
         <div
-          role="status"
+          role={notice.tone === "error" ? "alert" : "status"}
+          data-testid="approvals-notice-banner"
           className={[
             "rounded-card px-5 py-3.5 border flex items-center justify-between gap-3",
             notice.tone === "success"
@@ -561,7 +426,7 @@ export function ApprovalsView({
         </div>
       ) : null}
 
-      {/* 系统自动完成 (12) */}
+      {/* 系统自动完成 */}
       {activeFilter === "auto" ? (
         <section
           role="tabpanel"
@@ -604,7 +469,6 @@ export function ApprovalsView({
       ) : (
         /* 左 4 / 右 8 主审批分栏 */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* 左侧 4 列：精简 3 行卡片列表 */}
           <aside className="lg:col-span-4 space-y-3" aria-label="方案列表">
             {visibleList.length === 0 ? (
               <div className="rounded-card bg-cream-soft border border-hairline-cream p-6 text-center text-xs text-on-cream-muted">
@@ -627,7 +491,6 @@ export function ApprovalsView({
                         : "bg-cream-soft text-on-cream border-hairline-cream hover:border-store-green",
                     ].join(" ")}
                   >
-                    {/* 第 1 行：时间 / 状态胶囊 */}
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={[
@@ -648,13 +511,9 @@ export function ApprovalsView({
                         {item.time_label}
                       </span>
                     </div>
-
-                    {/* 第 2 行：大白话标题 */}
                     <div className="text-sm font-semibold leading-snug line-clamp-2">
                       {item.title}
                     </div>
-
-                    {/* 第 3 行：预估收益或节省 */}
                     <div
                       className={[
                         "font-mono text-xs tabular-nums",
@@ -669,7 +528,6 @@ export function ApprovalsView({
             )}
           </aside>
 
-          {/* 右侧 8 列：详情对比与决策操作 */}
           <section className="lg:col-span-8 rounded-lg bg-cream-soft border border-hairline-cream overflow-hidden flex flex-col">
             {!selectedItem ? (
               <div className="p-10 text-center text-sm text-on-cream-muted">
@@ -678,7 +536,6 @@ export function ApprovalsView({
             ) : (
               <>
                 <div className="p-6 space-y-5">
-                  {/* 标题与简要说明 */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
@@ -714,7 +571,6 @@ export function ApprovalsView({
                       <StitchIcon name="check" size={13} />
                       <span>违禁词与行业规范通过</span>
                     </span>
-
                     <button
                       type="button"
                       onClick={openCheckoutDialog}
@@ -724,14 +580,12 @@ export function ApprovalsView({
                       <span>模拟下单结账实测通过</span>
                       <span className="underline text-[11px]">查看详情</span>
                     </button>
-
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill bg-primary-20 text-primary-80 border border-primary-40 text-xs font-semibold whitespace-nowrap">
                       <StitchIcon name="check" size={13} />
                       <span>依据：真实差评与实测数据</span>
                     </span>
                   </div>
 
-                  {/* 赠品白名单提示（仅适用时显示） */}
                   {selectedItem.exception_note ? (
                     <div className="rounded-card bg-store-green text-on-store-green border border-gold p-4 flex items-start gap-3">
                       <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-gold text-on-gold">
@@ -743,7 +597,6 @@ export function ApprovalsView({
                     </div>
                   ) : null}
 
-                  {/* 并排暖奶油对比卡（当前线上内容 vs 修改后效果） */}
                   <div className="space-y-3">
                     {selectedItem.comparisons.map((pair) => (
                       <div
@@ -756,7 +609,6 @@ export function ApprovalsView({
                             <span className="text-xs text-on-cream-muted">{pair.note}</span>
                           ) : null}
                         </div>
-
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div className="rounded-card bg-cream-soft border border-hairline-cream p-3.5 space-y-1.5">
                             <div className="text-xs font-semibold text-on-cream-muted">
@@ -766,11 +618,8 @@ export function ApprovalsView({
                               {pair.before_text}
                             </p>
                           </div>
-
                           <div className="rounded-card bg-neutral-90/40 border border-primary/40 p-3.5 space-y-1.5">
-                            <div className="text-xs font-semibold text-primary">
-                              修改后效果
-                            </div>
+                            <div className="text-xs font-semibold text-primary">修改后效果</div>
                             <p className="text-sm text-store-green font-medium leading-relaxed">
                               {pair.after_text}
                             </p>
@@ -780,7 +629,6 @@ export function ApprovalsView({
                     ))}
                   </div>
 
-                  {/* 审核批注记录（若有） */}
                   {selectedItem.review_notes.length > 0 ? (
                     <div className="rounded-card bg-cream border border-hairline-cream p-4 space-y-2">
                       <div className="text-xs font-semibold text-on-cream">处理记录</div>
@@ -795,7 +643,6 @@ export function ApprovalsView({
                     </div>
                   ) : null}
 
-                  {/* 盯盘提示（历史记录展示） */}
                   {selectedItem.status === "APPROVED_COMMITTED" ? (
                     <div className="rounded-card bg-store-green text-on-store-green border border-primary-40 p-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5 text-xs">
@@ -840,9 +687,7 @@ export function ApprovalsView({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={
-                        busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
-                      }
+                      disabled={busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"}
                       onClick={() => void handleReject(selectedItem)}
                       className="px-4 py-2 rounded-pill bg-cream-soft border border-error/40 text-error text-xs font-semibold hover:border-error cursor-pointer transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
                     >
@@ -851,9 +696,7 @@ export function ApprovalsView({
 
                     <button
                       type="button"
-                      disabled={
-                        busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
-                      }
+                      disabled={busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"}
                       onClick={openRewriteDialog}
                       className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-on-cream text-xs font-semibold hover:border-store-green cursor-pointer transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:border-transparent disabled:cursor-not-allowed"
                     >
@@ -879,10 +722,9 @@ export function ApprovalsView({
                     ) : (
                       <button
                         type="button"
-                        disabled={
-                          busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"
-                        }
+                        disabled={busyAction !== null || selectedItem.status !== "WAITING_APPROVAL"}
                         onClick={() => void handleConfirmOnline(selectedItem)}
+                        data-testid="confirm-online-button"
                         className="inline-flex items-center gap-1.5 px-5 py-2 rounded-pill bg-primary text-on-primary text-xs font-semibold cursor-pointer hover:bg-primary-30 transition-colors motion-fast whitespace-nowrap disabled:bg-hairline-cream disabled:text-on-cream-muted disabled:cursor-not-allowed"
                       >
                         <StitchIcon name="check" size={13} />
@@ -897,191 +739,24 @@ export function ApprovalsView({
         </div>
       )}
 
-      {/* 模拟下单结账实测详情弹窗 */}
-      <dialog
-        ref={checkoutDialogRef}
-        aria-labelledby="checkout-dialog-title"
-        className="m-auto w-full max-w-lg rounded-lg bg-cream text-on-cream border border-store-green p-0 shadow-xl"
-      >
-        <div className="p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3
-                id="checkout-dialog-title"
-                className="font-display text-2xl font-semibold text-on-cream"
-              >
-                模拟下单结账实测详情
-              </h3>
-              <p className="text-xs text-on-cream-muted mt-1">
-                上线前已自动模拟完整加购与结账步骤，以下结果全部通过：
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => checkoutDialogRef.current?.close()}
-              aria-label="关闭弹窗"
-              className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
-            >
-              <StitchIcon name="close" size={16} />
-            </button>
-          </div>
+      <ApprovalsDialogs
+        selectedItem={selectedItem}
+        checkoutDialogRef={checkoutDialogRef}
+        rewriteDialogRef={rewriteDialogRef}
+        rollbackDialogRef={rollbackDialogRef}
+        rewriteNote={rewriteNote}
+        onRewriteNoteChange={(next) => {
+          setRewriteNote(next);
+          if (rewriteError) setRewriteError(null);
+        }}
+        rewriteError={rewriteError}
+        busyAction={busyAction}
+        rollbackTarget={rollbackTarget}
+        onSubmitRewrite={(item) => void handleSubmitRewrite(item)}
+        onConfirmRollback={() => void handleConfirmRollback()}
+      />
 
-          <ul className="space-y-2.5 list-none p-0 m-0">
-            {(selectedItem?.checkout_check_steps ?? []).map((step) => (
-              <li
-                key={step.title}
-                className="rounded-card bg-cream-soft border border-hairline-cream p-3.5 flex items-start gap-3"
-              >
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary mt-0.5">
-                  <StitchIcon name="check" size={11} />
-                </span>
-                <div className="space-y-0.5">
-                  <div className="text-sm font-semibold text-on-cream">{step.title}</div>
-                  <p className="text-xs text-on-cream-muted leading-relaxed">{step.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex justify-end pt-2 border-t border-hairline-cream">
-            <button
-              type="button"
-              onClick={() => checkoutDialogRef.current?.close()}
-              className="px-5 py-2 rounded-pill bg-store-green text-on-store-green text-xs font-semibold cursor-pointer hover:bg-forest-elevated whitespace-nowrap"
-            >
-              知道了
-            </button>
-          </div>
-        </div>
-      </dialog>
-
-      {/* 打回重写弹窗 */}
-      <dialog
-        ref={rewriteDialogRef}
-        aria-labelledby="rewrite-dialog-title"
-        className="m-auto w-full max-w-lg rounded-lg bg-cream text-on-cream border border-store-green p-0 shadow-xl"
-      >
-        <div className="p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3
-                id="rewrite-dialog-title"
-                className="font-display text-2xl font-semibold text-on-cream"
-              >
-                打回重写
-              </h3>
-              <p className="text-xs text-on-cream-muted mt-1">{selectedItem?.title}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => rewriteDialogRef.current?.close()}
-              aria-label="关闭弹窗"
-              className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
-            >
-              <StitchIcon name="close" size={16} />
-            </button>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="rewrite-note-input"
-              className="block text-xs font-semibold text-on-cream"
-            >
-              请说明需要修改的地方（必填）
-            </label>
-            <textarea
-              id="rewrite-note-input"
-              rows={4}
-              autoFocus
-              value={rewriteNote}
-              onChange={(e) => {
-                setRewriteNote(e.target.value);
-                if (rewriteError) {
-                  setRewriteError(null);
-                }
-              }}
-              placeholder="例如：把尺码说明写得更简短一些，再补充洗护注意事项。"
-              className="w-full rounded-card border border-hairline-cream bg-cream-soft p-3 text-sm text-on-cream focus:outline-none focus:border-primary"
-            />
-            {rewriteError ? (
-              <p className="text-xs text-error font-medium">{rewriteError}</p>
-            ) : null}
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline-cream">
-            <button
-              type="button"
-              onClick={() => rewriteDialogRef.current?.close()}
-              className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer whitespace-nowrap"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null || !selectedItem}
-              onClick={() => {
-                if (selectedItem) {
-                  void handleSubmitRewrite(selectedItem);
-                }
-              }}
-              className="px-5 py-2 rounded-pill bg-store-green text-on-store-green text-xs font-semibold cursor-pointer hover:bg-forest-elevated whitespace-nowrap"
-            >
-              {busyAction === "rewrite" ? "提交中..." : "确认打回重写"}
-            </button>
-          </div>
-        </div>
-      </dialog>
-
-      {/* 一键撤回二次确认弹窗 */}
-      <dialog
-        ref={rollbackDialogRef}
-        aria-labelledby="rollback-dialog-title"
-        className="m-auto w-full max-w-md rounded-lg bg-cream text-on-cream border border-error p-0 shadow-xl"
-      >
-        <div className="p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3
-                id="rollback-dialog-title"
-                className="font-display text-2xl font-semibold text-on-cream"
-              >
-                确认撤回这次上线？
-              </h3>
-              <p className="text-xs text-on-cream-muted mt-1 leading-relaxed">
-                撤回后将把「{rollbackTarget?.title}」恢复到修改前的线上版本，并保留本次操作记录。
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => rollbackDialogRef.current?.close()}
-              aria-label="关闭弹窗"
-              className="p-1.5 rounded-pill border border-hairline-cream text-on-cream-muted hover:text-on-cream cursor-pointer"
-            >
-              <StitchIcon name="close" size={16} />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline-cream">
-            <button
-              type="button"
-              onClick={() => rollbackDialogRef.current?.close()}
-              className="px-4 py-2 rounded-pill bg-cream-soft border border-hairline-cream text-xs font-semibold text-on-cream cursor-pointer whitespace-nowrap"
-            >
-              先不撤回
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => void handleConfirmRollback()}
-              className="px-5 py-2 rounded-pill bg-error text-on-error text-xs font-semibold cursor-pointer hover:bg-error/90 whitespace-nowrap"
-            >
-              {busyAction === "rollback" ? "撤回中..." : "确认立即撤回"}
-            </button>
-          </div>
-        </div>
-      </dialog>
-
-      {/* 手机端吸底 50px 胶囊操作栏（Screen 10） */}
+      {/* 手机端吸底 50px 胶囊操作栏 */}
       {selectedItem && selectedItem.status === "WAITING_APPROVAL" ? (
         <div className="fixed inset-x-0 bottom-[68px] z-30 md:hidden px-4 py-2.5 bg-cream border-t border-hairline-cream flex items-center gap-2">
           <button

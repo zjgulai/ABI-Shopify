@@ -450,6 +450,24 @@ def _run_interactive_flows(
             checkout_dlg.locator("button", has_text="知道了").click()
             checkout_dlg.wait_for(state="hidden", timeout=10000)
 
+            # Default OPERATOR (op_lin) clicking approve must be blocked 403 with plain-Chinese alert
+            c_before_403 = len(console_errors)
+            page.locator("footer button:visible", has_text="确认上线").first.click()
+            page.locator('[role="alert"][data-testid="approvals-notice-banner"]', has_text="仅审批主管可执行").wait_for(
+                state="visible", timeout=15000
+            )
+            if console_errors[c_before_403:] and all("403" in m for m in console_errors[c_before_403:]):
+                del console_errors[c_before_403:]
+
+            # Switch via top-bar operator switcher to APPROVER (appr_zhou) and approve op_lin's proposal
+            switcher = page.locator('[data-testid="operator-switcher-button"]')
+            switcher.click()
+            appr_opt = page.locator('[data-testid="operator-option-appr_zhou"]')
+            appr_opt.wait_for(state="visible", timeout=10000)
+            appr_opt.click()
+            page.locator('[data-testid="operator-switcher-button"]', has_text="周明 · 审批主管").wait_for(state="visible", timeout=15000)
+            page.wait_for_load_state("networkidle", timeout=15000)
+
             page.locator("footer button:visible", has_text="确认上线").first.click()
             page.locator('[role="status"]', has_text="已确认上线").wait_for(state="visible", timeout=15000)
             page.locator('button[role="tab"]', has_text="历史与撤回记录").click()
@@ -460,7 +478,14 @@ def _run_interactive_flows(
             rb_dlg.wait_for(state="visible", timeout=10000)
             rb_dlg.locator("button", has_text="先不撤回").click()
             rb_dlg.wait_for(state="hidden", timeout=10000)
-            return "checkout dialog opened/closed, approved proposal, rollback dialog opened/closed"
+
+            # Restore default OPERATOR (op_lin) so downstream flows observe clean default landing identity
+            switcher.click()
+            op_opt = page.locator('[data-testid="operator-option-op_lin"]')
+            op_opt.wait_for(state="visible", timeout=10000)
+            op_opt.click()
+            page.locator('[data-testid="operator-switcher-button"]', has_text="林晨 · 运营专员").wait_for(state="visible", timeout=15000)
+            return "checkout dialog ok, OPERATOR blocked 403 plain-Chinese, switched to APPROVER, approved & rollback dialog ok"
 
         def _flow_brand_switch_nordic() -> tuple[str, dict[str, Any]]:
             page.goto(f"{workbench_url}/cockpit", wait_until="networkidle", timeout=25000)

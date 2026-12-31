@@ -201,7 +201,7 @@ def create_app(
     in_service = intelligence_service or IntelligenceService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
-        version="2.0.0-rc1",
+        version="2.0.0-rc2",
     )
     application.state.repository = repo
     application.state.rbac_guard = rbac_guard

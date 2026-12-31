@@ -32,6 +32,7 @@ services:
       CONTROL_PLANE_URL: http://control-plane:8000
       CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
       SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?required}
+      SHADOW_READONLY_MODE: ${SHADOW_READONLY_MODE:-true}
       HTTP_PROXY: http://egress:3128
       HTTPS_PROXY: http://egress:3128
       NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7

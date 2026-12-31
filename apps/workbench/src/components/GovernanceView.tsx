@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { formatPlainActionError } from "@/lib/plainError";
 import type {
   AddExceptionResponse,
   ComplianceRuleItem,
@@ -26,8 +27,14 @@ interface GovernanceViewProps {
 }
 
 export function GovernanceView({ initialData, initialLedger }: GovernanceViewProps) {
-  const { activeStoreId, setActiveStoreId, storeHeaders, setPendingCounts, activeBrand } =
-    useWorkbenchState();
+  const {
+    activeStoreId,
+    setActiveStoreId,
+    storeHeaders,
+    setPendingCounts,
+    currentOperator,
+    sessionRevision,
+  } = useWorkbenchState();
   const [data, setData] = useState<GovernanceOverviewPayload>(initialData);
   const [ledgerItems, setLedgerItems] = useState<LedgerMutationRecord[]>(initialLedger.items);
   const [activeTab, setActiveTab] = useState<GovernanceTab>("permissions");
@@ -73,7 +80,7 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
 
   useEffect(() => {
     void reloadGovernance();
-  }, [activeStoreId, reloadGovernance]);
+  }, [activeStoreId, sessionRevision, reloadGovernance]);
 
   const runSopSearch = useCallback(
     async (query: string, group: SopGroupFilter) => {
@@ -121,7 +128,8 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
       });
       const payload = (await res.json()) as AddExceptionResponse & { detail?: string };
       if (!res.ok) {
-        setFormError(payload.detail ?? `添加失败（${res.status}）`);
+        const plain = formatPlainActionError(res.status, payload.detail, "新增白名单失败，请稍后重试。", "config");
+        setFormError(plain.detail);
         return;
       }
       if (payload.overview) {
@@ -154,7 +162,8 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
       });
       const payload = (await res.json()) as SyncSourcesResponse & { detail?: string };
       if (!res.ok) {
-        setNotice({ tone: "error", text: payload.detail ?? "同步失败，请稍后重试。" });
+        const plain = formatPlainActionError(res.status, payload.detail, "同步失败，请稍后重试。", "config");
+        setNotice({ tone: "error", text: plain.detail });
         return;
       }
       setData((prev) => ({ ...prev, sources: payload.sources }));
@@ -180,14 +189,15 @@ export function GovernanceView({ initialData, initialLedger }: GovernanceViewPro
           headers: { "content-type": "application/json", ...storeHeaders },
           body: JSON.stringify({
             idempotency_key: `gov-rollback:${rollbackTarget.mutation_id}:${Date.now()}`,
-            actor_id: activeBrand.operator_handle,
+            actor_id: currentOperator.operator_id,
             reason: "安全与规则中心二次确认撤回",
           }),
         },
       );
       const payload = (await res.json()) as { detail?: string };
       if (!res.ok) {
-        setNotice({ tone: "error", text: payload.detail ?? `撤回失败（${res.status}）` });
+        const plain = formatPlainActionError(res.status, payload.detail, "撤回失败，请稍后重试。", "rollback");
+        setNotice({ tone: "error", text: plain.detail });
         setRollbackTarget(null);
         return;
       }
