@@ -49,13 +49,13 @@ async def _send_json_error(send: Send, status_code: int, detail: str) -> None:
 
 
 class TenantStoreContextMiddleware:
-    """除显式豁免健康检查路径外，所有 HTTP 请求必须携带非空隔离头并通过归属核验。"""
+    """除显式豁免健康检查与外部 Webhook 入口路径外，所有 HTTP 请求必须携带非空隔离头并通过归属核验。"""
 
     def __init__(
         self,
         app: ASGIApp,
         *,
-        exempt_paths: tuple[str, ...] = ("/healthz",),
+        exempt_paths: tuple[str, ...] = ("/healthz", "/api/v2/webhooks/shopify"),
     ) -> None:
         self.app = app
         self.exempt_paths = frozenset(exempt_paths)

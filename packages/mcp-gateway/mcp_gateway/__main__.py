@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
+import threading
 from typing import Any
 
 from .server import (
@@ -35,8 +37,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--modules",
-        default=os.environ.get("ABI_MCP_MODULES", "all"),
-        help="Comma-separated module IDs (e.g. m03,m05) or 'all' (default: env ABI_MCP_MODULES or all).",
+        default=os.environ.get("ABI_MCP_MODULES") or os.environ.get("MCP_ENABLED_MODULES") or "all",
+        help=(
+            "Comma-separated module IDs (e.g. m03,m05) or 'all' "
+            "(default: env ABI_MCP_MODULES, MCP_ENABLED_MODULES, or all)."
+        ),
     )
     parser.add_argument(
         "--list-tools-json",
@@ -47,6 +52,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--healthcheck",
         action="store_true",
         help="Verify all 14 modules load and 0 forbidden tools are exposed, print JSON and exit 0.",
+    )
+    parser.add_argument(
+        "--daemon",
+        action="store_true",
+        help="Run healthcheck once, emit startup status JSON, and stay resident until SIGTERM/SIGINT.",
     )
     parser.add_argument(
         "--name",
@@ -117,6 +127,38 @@ def _healthcheck_payload(enabled_modules: list[str] | None) -> tuple[bool, dict[
     return ok, payload
 
 
+def _run_daemon(enabled_modules: list[str] | None) -> int:
+    try:
+        ok, payload = _healthcheck_payload(enabled_modules)
+    except Exception as exc:  # pragma: no cover - defensive CLI guard
+        print(
+            json.dumps({"ok": False, "status": "UNHEALTHY", "daemon": True, "error": str(exc)}, ensure_ascii=False),
+            flush=True,
+        )
+        return 1
+
+    daemon_payload = {**payload, "daemon": True}
+    if not ok:
+        print(json.dumps(daemon_payload, ensure_ascii=False), flush=True)
+        return 1
+
+    stop_event = threading.Event()
+
+    def _handle_shutdown(_signum: int, _frame: Any) -> None:
+        stop_event.set()
+
+    prev_sigterm = signal.signal(signal.SIGTERM, _handle_shutdown)
+    prev_sigint = signal.signal(signal.SIGINT, _handle_shutdown)
+    try:
+        print(json.dumps(daemon_payload, ensure_ascii=False), flush=True)
+        while not stop_event.is_set():
+            stop_event.wait(timeout=1.0)
+    finally:
+        signal.signal(signal.SIGTERM, prev_sigterm)
+        signal.signal(signal.SIGINT, prev_sigint)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -134,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0 if ok else 1
+
+    if args.daemon:
+        return _run_daemon(enabled_modules)
 
     try:
         gw = NarrowMcpGateway(enabled_modules=enabled_modules)

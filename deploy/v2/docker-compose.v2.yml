@@ -77,6 +77,8 @@ services:
       CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
       CREDENTIAL_KEK_ID: ${CREDENTIAL_KEK_ID:?required}
       CREDENTIAL_KEK_REF: ${CREDENTIAL_KEK_REF:?required}
+      ENFORCE_STRICT_RBAC: ${ENFORCE_STRICT_RBAC:-true}
+      SHOPIFY_WEBHOOK_SECRET: ${SHOPIFY_WEBHOOK_SECRET:-}
       HTTP_PROXY: http://egress:3128
       HTTPS_PROXY: http://egress:3128
       NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7

@@ -36,7 +36,6 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 USER 10001:10001
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD ["python", "-m", "mcp_gateway", "--healthcheck"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 CMD ["python", "-m", "mcp_gateway", "--healthcheck"]
 
-CMD ["python", "-m", "mcp_gateway", "--list-tools-json"]
+CMD ["python", "-m", "mcp_gateway", "--daemon"]

@@ -7,6 +7,7 @@ import os
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .catalog_growth_service import CatalogGrowthService
@@ -17,11 +18,12 @@ from .intelligence_routes import register_intelligence_routes
 from .intelligence_service import IntelligenceService
 from .lifecycle_service import LifecycleService
 from .middleware import TenantStoreContextMiddleware
-from .repository import (
-    ControlPlaneError,
-    ControlPlaneRepository,
-    create_repository,
+from .rbac import (
+    RbacGuard, RbacOperatorMiddleware, RbacRepositoryProxy,
+    SodForbiddenError, resolve_audit_actor_id,
 )
+from .repository import ControlPlaneError, ControlPlaneRepository, create_repository
+from .webhook_ingress import register_webhook_routes
 
 
 class ApproveProposalRequest(BaseModel):
@@ -186,24 +188,35 @@ def create_app(
     lifecycle_service: LifecycleService | None = None,
     commercial_service: CommercialBlindspotsService | None = None,
     intelligence_service: IntelligenceService | None = None,
+    webhook_secret: str | None = None,
+    enforce_strict_rbac: bool | None = None,
+    redis_url: str | None = None,
 ) -> FastAPI:
-    repo = repository or create_repository(database_url or os.getenv("DATABASE_URL"))
+    raw_repo = repository or create_repository(database_url or os.getenv("DATABASE_URL"))
+    rbac_guard = RbacGuard()
+    repo: Any = RbacRepositoryProxy(raw_repo, rbac_guard)
     cg_service = catalog_growth_service or CatalogGrowthService()
     lc_service = lifecycle_service or LifecycleService()
     cm_service = commercial_service or CommercialBlindspotsService()
     in_service = intelligence_service or IntelligenceService()
     application = FastAPI(
         title="ABI-Shopify Control Plane",
-        version="2.0.0-alpha.4",
+        version="2.0.0-rc1",
     )
     application.state.repository = repo
+    application.state.rbac_guard = rbac_guard
     application.state.catalog_growth_service = cg_service
     application.state.lifecycle_service = lc_service
     application.state.commercial_blindspots_service = cm_service
     application.state.intelligence_service = in_service
+    application.add_middleware(RbacOperatorMiddleware, guard=rbac_guard, enforce_strict_rbac=enforce_strict_rbac)
     application.add_middleware(TenantStoreContextMiddleware)
     register_commercial_routes(application, repo=repo, service=cm_service)
     register_intelligence_routes(application, repo=repo, service=in_service)
+    register_webhook_routes(
+        application, repo=repo, lifecycle_service=lc_service,
+        webhook_secret=webhook_secret, redis_url=redis_url,
+    )
 
     def _run_repo(fn: Any) -> Any:
         try:
@@ -304,63 +317,66 @@ def create_app(
     async def l3_auto_execute_proposal(request: Request) -> dict[str, Any]:
         ctx = require_tenant_store_context()
         payload: L3AutoExecuteRequest = await _parse_idempotency_body(request, L3AutoExecuteRequest)
-        return _run_repo(
-            lambda: repo.l3_auto_execute(
-                ctx,
-                idempotency_key=payload.idempotency_key,
-                action_type=payload.action_type,
-                proposal_id=payload.proposal_id,
-                entity_gid=payload.entity_gid,
-                title=payload.title,
-                dry_run_diff=payload.dry_run_diff,
-                gate_results=payload.gate_results,
-                evidences=payload.evidences,
-                before_snapshot=payload.before_snapshot,
-                after_snapshot=payload.after_snapshot,
-                cm3_impact=payload.cm3_impact,
-                actor_id=payload.actor_id,
+        actor_id = resolve_audit_actor_id(payload.actor_id)
+
+        def _exec_l3() -> dict[str, Any]:
+            result = repo.l3_auto_execute(
+                ctx, idempotency_key=payload.idempotency_key, action_type=payload.action_type,
+                proposal_id=payload.proposal_id, entity_gid=payload.entity_gid, title=payload.title,
+                dry_run_diff=payload.dry_run_diff, gate_results=payload.gate_results,
+                evidences=payload.evidences, before_snapshot=payload.before_snapshot,
+                after_snapshot=payload.after_snapshot, cm3_impact=payload.cm3_impact, actor_id=actor_id,
             )
-        )
+            rbac_guard.record_audit(
+                ctx, action="L3_AUTO_EXECUTE", decision="ALLOWED", method="POST",
+                path="/api/v2/proposals/l3-auto-execute", required_role="ADMIN",
+                actor_id=actor_id, proposal_id=payload.proposal_id,
+            )
+            return result
+
+        return _run_repo(_exec_l3)
 
     @application.post("/api/v2/proposals/{proposal_id}/approve")
-    async def approve_proposal(
-        proposal_id: str,
-        request: Request,
-    ) -> dict[str, Any]:
+    async def approve_proposal(proposal_id: str, request: Request) -> Any:
         ctx = require_tenant_store_context()
         payload: ApproveProposalRequest = await _parse_idempotency_body(request, ApproveProposalRequest)
-        return _run_repo(
-            lambda: repo.approve_proposal(
-                ctx,
-                proposal_id,
-                idempotency_key=payload.idempotency_key,
-                actor_id=payload.actor_id,
-                comment=payload.comment,
+        actor_id = resolve_audit_actor_id(payload.actor_id)
+        try:
+            _run_repo(lambda: rbac_guard.enforce_sod_on_approve(ctx, repo, proposal_id))
+        except SodForbiddenError as exc:
+            return JSONResponse(status_code=403, content={"detail": exc.detail, "error_code": exc.error_code})
+
+        def _approve() -> dict[str, Any]:
+            result = repo.approve_proposal(
+                ctx, proposal_id, idempotency_key=payload.idempotency_key,
+                actor_id=actor_id, comment=payload.comment,
             )
-        )
+            rbac_guard.record_audit(
+                ctx, action="APPROVE_PROPOSAL", decision="ALLOWED", method="POST",
+                path=f"/api/v2/proposals/{proposal_id}/approve", required_role="APPROVER",
+                actor_id=actor_id, proposal_id=proposal_id,
+            )
+            return result
+
+        return _run_repo(_approve)
 
     @application.post("/api/v2/proposals/{proposal_id}/reject")
-    async def reject_proposal(
-        proposal_id: str,
-        payload: RejectProposalRequest,
-    ) -> dict[str, Any]:
+    async def reject_proposal(proposal_id: str, payload: RejectProposalRequest) -> dict[str, Any]:
         ctx = require_tenant_store_context()
+        actor_id = resolve_audit_actor_id(payload.actor_id)
 
         def _reject_and_record() -> dict[str, Any]:
             result = repo.reject_proposal(
-                ctx,
-                proposal_id,
-                mode=payload.mode,
-                comment=payload.comment,
-                actor_id=payload.actor_id,
+                ctx, proposal_id, mode=payload.mode, comment=payload.comment, actor_id=actor_id,
             )
             result["intelligence_override"] = in_service.record_human_override_from_reject(
-                ctx,
-                repo,
-                proposal=result["proposal"],
-                mode=payload.mode,
-                comment=payload.comment,
-                actor_id=payload.actor_id,
+                ctx, repo, proposal=result["proposal"], mode=payload.mode,
+                comment=payload.comment, actor_id=actor_id,
+            )
+            rbac_guard.record_audit(
+                ctx, action="REJECT_PROPOSAL", decision="ALLOWED", method="POST",
+                path=f"/api/v2/proposals/{proposal_id}/reject", required_role="APPROVER",
+                actor_id=actor_id, proposal_id=proposal_id,
             )
             return result
 
@@ -378,21 +394,24 @@ def create_app(
         return {"items": items, "total": len(items)}
 
     @application.post("/api/v2/ledger/{mutation_id}/rollback")
-    async def rollback_mutation(
-        mutation_id: str,
-        request: Request,
-    ) -> dict[str, Any]:
+    async def rollback_mutation(mutation_id: str, request: Request) -> dict[str, Any]:
         ctx = require_tenant_store_context()
         payload: RollbackMutationRequest = await _parse_idempotency_body(request, RollbackMutationRequest)
-        return _run_repo(
-            lambda: repo.rollback_mutation(
-                ctx,
-                mutation_id,
-                idempotency_key=payload.idempotency_key,
-                actor_id=payload.actor_id,
-                reason=payload.reason,
+        actor_id = resolve_audit_actor_id(payload.actor_id)
+
+        def _rollback() -> dict[str, Any]:
+            result = repo.rollback_mutation(
+                ctx, mutation_id, idempotency_key=payload.idempotency_key,
+                actor_id=actor_id, reason=payload.reason,
             )
-        )
+            rbac_guard.record_audit(
+                ctx, action="ROLLBACK_MUTATION", decision="ALLOWED", method="POST",
+                path=f"/api/v2/ledger/{mutation_id}/rollback", required_role="APPROVER",
+                actor_id=actor_id, proposal_id=mutation_id,
+            )
+            return result
+
+        return _run_repo(_rollback)
 
     @application.get("/api/v2/catalog/overview")
     async def catalog_overview() -> dict[str, Any]:
@@ -612,6 +631,12 @@ def create_app(
     ) -> dict[str, Any]:
         ctx = require_tenant_store_context()
         return _run_repo(lambda: lc_service.search_governance_sop(ctx, q=q, group=group))
+
+    @application.get("/api/v2/governance/rbac-audit")
+    async def governance_rbac_audit() -> dict[str, Any]:
+        ctx = require_tenant_store_context()
+        items = rbac_guard.list_audit(ctx)
+        return {"context": ctx.model_dump(), "total": len(items), "items": items}
 
     return application
 

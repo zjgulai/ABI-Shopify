@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ABI-Shopify OS Wave 11 unified 5-gate single-brain release verifier (honest engines, JSON output)."""
+"""ABI-Shopify OS Wave 12 (v2.0.0-rc1) unified 5-gate single-brain release verifier (honest engines, JSON output)."""
 
 from __future__ import annotations
 
@@ -937,8 +937,8 @@ def _run_gate2(engines: dict[str, str]) -> GateResult:
     checks: list[CheckResult] = []
     counts: dict[str, int] = {}
 
-    # tests/v2 grouped by wave (Wave 1-11 single-brain suite)
-    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11")
+    # tests/v2 grouped by wave (Wave 1-12 single-brain suite)
+    wave_groups = ("wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10", "wave11", "wave12")
     for wave in wave_groups:
         t0 = time.monotonic()
         mods = [
@@ -2132,7 +2132,7 @@ def _run_gate5() -> GateResult:
 
 def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: float) -> None:
     print("=" * 84)
-    print("ABI-Shopify OS Wave 11 Release Gates Summary")
+    print("ABI-Shopify OS Wave 12 (v2.0.0-rc1) Release Gates Summary")
     print("=" * 84)
     print(f"{'Gate':<10} {'Title':<42} {'Status':<8} {'Time':>10}")
     print("-" * 84)
@@ -2151,7 +2151,7 @@ def _print_summary(gates: list[GateResult], engines: dict[str, str], total_ms: f
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 11 single-brain release gates (1-5).")
+    parser = argparse.ArgumentParser(description="Run ABI-Shopify OS Wave 12 (v2.0.0-rc1) single-brain release gates (1-5).")
     parser.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     parser.add_argument("--report-json", type=Path, default=None, help="Optionally write JSON report to a file.")
     parser.add_argument(
