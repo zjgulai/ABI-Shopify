@@ -58,7 +58,7 @@ jobs:
 
       - name: Install Python v2 dependencies and Playwright Chromium
         run: |
-          python3 -m pip install --disable-pip-version-check -r requirements-v2.txt playwright mcp
+          python3 -m pip install --disable-pip-version-check -r requirements-v2.txt playwright "mcp>=1.0,<2"
           python3 -m playwright install --with-deps chromium
 
       - name: Install Workbench Node dependencies
