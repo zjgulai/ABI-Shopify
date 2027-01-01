@@ -1,0 +1,670 @@
+{
+  "allowed_modes": [
+    "READ",
+    "PROPOSE"
+  ],
+  "clients": {
+    "claude": {
+      "mcpServers": {
+        "abi-shopify": {
+          "args": [
+            "-m",
+            "mcp_gateway",
+            "--modules",
+            "all"
+          ],
+          "command": "python3",
+          "env": {
+            "ABI_MCP_MODULES": "all",
+            "PYTHONPATH": ".:packages/control-plane:packages/operators:packages/sandbox:packages/orchestrator:packages/connectors:packages/mcp-gateway:packages/modules"
+          }
+        }
+      }
+    },
+    "codex": {
+      "mcp_servers": {
+        "abi-shopify": {
+          "args": [
+            "-m",
+            "mcp_gateway",
+            "--modules",
+            "all"
+          ],
+          "command": "python3",
+          "env": {
+            "ABI_MCP_MODULES": "all",
+            "PYTHONPATH": ".:packages/control-plane:packages/operators:packages/sandbox:packages/orchestrator:packages/connectors:packages/mcp-gateway:packages/modules"
+          }
+        }
+      }
+    },
+    "cursor": {
+      "mcpServers": {
+        "abi-shopify": {
+          "args": [
+            "-m",
+            "mcp_gateway",
+            "--modules",
+            "all"
+          ],
+          "command": "python3",
+          "env": {
+            "ABI_MCP_MODULES": "all",
+            "PYTHONPATH": ".:packages/control-plane:packages/operators:packages/sandbox:packages/orchestrator:packages/connectors:packages/mcp-gateway:packages/modules"
+          }
+        }
+      }
+    },
+    "gemini": {
+      "mcpServers": {
+        "abi-shopify": {
+          "args": [
+            "-m",
+            "mcp_gateway",
+            "--modules",
+            "all"
+          ],
+          "command": "python3",
+          "env": {
+            "ABI_MCP_MODULES": "all",
+            "PYTHONPATH": ".:packages/control-plane:packages/operators:packages/sandbox:packages/orchestrator:packages/connectors:packages/mcp-gateway:packages/modules"
+          }
+        }
+      }
+    }
+  },
+  "forbidden_modes": [
+    "DIRECT_WRITE"
+  ],
+  "forbidden_tools": [
+    "bulk_delete_variants",
+    "create_refund",
+    "delete_product",
+    "modify_payment_gateway",
+    "publish_product",
+    "publish_theme",
+    "update_ledger",
+    "write_orders"
+  ],
+  "gateway_entrypoint": "python3 -m mcp_gateway",
+  "module_count": 14,
+  "modules": [
+    {
+      "autonomy_default": "L1",
+      "kb_node": "00-战略与定位",
+      "module_id": "m00",
+      "propose_tools": [
+        "m00_propose_onboarding_activation"
+      ],
+      "read_tools": [
+        "m00_evaluate_onboarding_profile"
+      ],
+      "routine_ids": [],
+      "skill_name": "abi-shopify-m00-strategy-onboarding",
+      "slug": "strategy-onboarding",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate 3-question onboarding profile and routine plan",
+          "summary_zh": "评估三问冷启动画像与巡检推荐矩阵",
+          "tool_name": "m00_evaluate_onboarding_profile"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose 4-gate onboarding routine activation plan",
+          "summary_zh": "起草冷启动巡检激活四门禁提案",
+          "tool_name": "m00_propose_onboarding_activation"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "01-选品与市场调研",
+      "module_id": "m01",
+      "propose_tools": [
+        "m01_propose_pricing_strategy"
+      ],
+      "read_tools": [
+        "m01_evaluate_pricing_matrix",
+        "m01_compute_landed_cost_and_po"
+      ],
+      "routine_ids": [
+        "WK-06"
+      ],
+      "skill_name": "abi-shopify-m01-product-pricing",
+      "slug": "product-pricing",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate 4-role pricing matrix against dynamic brand CM3 floor",
+          "summary_zh": "按品牌净利底线测算选品四角色定价矩阵",
+          "tool_name": "m01_evaluate_pricing_matrix"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enforce brand CM3 floor and enqueue pricing strategy proposal",
+          "summary_zh": "校验品牌 CM3 红线并提交定价策略草稿提案",
+          "tool_name": "m01_propose_pricing_strategy"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Compute landed cost surges, stockout risk, and MOQ PO quantities",
+          "summary_zh": "核算到岸成本波动、断货风险与起订量补货建议",
+          "tool_name": "m01_compute_landed_cost_and_po"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "02-建站与基础设施",
+      "module_id": "m02",
+      "propose_tools": [
+        "m02_propose_migration_redirects"
+      ],
+      "read_tools": [
+        "m02_audit_launchpad_and_liquid"
+      ],
+      "routine_ids": [
+        "RT-04",
+        "MQ-04"
+      ],
+      "skill_name": "abi-shopify-m02-storefront-launchpad",
+      "slug": "storefront-launchpad",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Audit launchpad steps, Liquid strict2 sandbox, and 17 readiness checks",
+          "summary_zh": "体检建站步骤、Liquid strict2 沙箱与 17 项上线就绪度",
+          "tool_name": "m02_audit_launchpad_and_liquid"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Validate 301 migration redirects and enqueue WAL proposal",
+          "summary_zh": "校验 301 重定向并提交迁移跳转提案",
+          "tool_name": "m02_propose_migration_redirects"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "03-商品上架与Listing",
+      "module_id": "m03",
+      "propose_tools": [
+        "propose_draft_product",
+        "m03_propose_attribute_recipe"
+      ],
+      "read_tools": [
+        "m03_audit_catalog_compliance"
+      ],
+      "routine_ids": [
+        "DL-05",
+        "DL-07",
+        "WK-02"
+      ],
+      "skill_name": "abi-shopify-m03-catalog-compliance",
+      "slug": "catalog-compliance",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Audit catalog compliance with vertical certs, 84 rules, and dedup",
+          "summary_zh": "按行业包资质与 84 条规则体检商品及重复项",
+          "tool_name": "m03_audit_catalog_compliance"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose DRAFT-only product listing (Wave 5 compatible)",
+          "summary_zh": "起草强制 DRAFT 状态商品上架提案（兼容 Wave 5）",
+          "tool_name": "propose_draft_product"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose reversible attribute normalization recipe",
+          "summary_zh": "生成可原样撤销的商品属性归一化提案",
+          "tool_name": "m03_propose_attribute_recipe"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "04-内容与素材生产",
+      "module_id": "m04",
+      "propose_tools": [
+        "m04_propose_media_bundle_draft"
+      ],
+      "read_tools": [
+        "m04_audit_media_and_storyboard"
+      ],
+      "routine_ids": [
+        "WK-03"
+      ],
+      "skill_name": "abi-shopify-m04-creative-media-factory",
+      "slug": "creative-media-factory",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Audit 9 main images and 15s video storyboard compliance",
+          "summary_zh": "审校 9 张主图像素合规性与 15s 分镜脚本文案",
+          "tool_name": "m04_audit_media_and_storyboard"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose DRAFT media bundle with 9 images and 3x15s videos",
+          "summary_zh": "打包图文与 15s 短视频生成 DRAFT 提案",
+          "tool_name": "m04_propose_media_bundle_draft"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "05-营销与引流",
+      "module_id": "m05",
+      "propose_tools": [
+        "propose_ad_action",
+        "m05_propose_disable_leaked_code"
+      ],
+      "read_tools": [
+        "m05_evaluate_ad_and_funnel_health",
+        "m05_detect_leaked_discounts"
+      ],
+      "routine_ids": [
+        "RT-03",
+        "DL-02",
+        "DL-03",
+        "DL-06"
+      ],
+      "skill_name": "abi-shopify-m05-growth-ad-stop-loss",
+      "slug": "growth-ad-stop-loss",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate ad CM3 tiers (P0/P1/P2) and 5-step funnel drop",
+          "summary_zh": "按品牌净利底线评估广告 P0/P1/P2 与 5 步漏斗",
+          "tool_name": "m05_evaluate_ad_and_funnel_health"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose ad budget/pause action (Wave 5 compatible)",
+          "summary_zh": "提交广告暂停/降额/放量审批提案（兼容 Wave 5）",
+          "tool_name": "propose_ad_action"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Detect leaked discount codes, scraping spikes, and profit bleed",
+          "summary_zh": "检测私密折扣码外泄、高频抓取与利润失血额",
+          "tool_name": "m05_detect_leaked_discounts"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate proposal to disable a leaked discount code",
+          "summary_zh": "起草泄露折扣码停用四门禁审批提案",
+          "tool_name": "m05_propose_disable_leaked_code"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "06-转化优化CRO",
+      "module_id": "m06",
+      "propose_tools": [
+        "propose_voc_rewrite"
+      ],
+      "read_tools": [
+        "get_cockpit_overview",
+        "m06_audit_cro_geo_and_webmcp",
+        "m06_evaluate_ab_experiment",
+        "m06_generate_aeo_product_entity"
+      ],
+      "routine_ids": [
+        "WK-01",
+        "MQ-02"
+      ],
+      "skill_name": "abi-shopify-m06-cro-aeo-geo",
+      "slug": "cro-aeo-geo",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Read store cockpit overview (Wave 5 compatible)",
+          "summary_zh": "读取站点经营驾驶舱总览（兼容 Wave 5）",
+          "tool_name": "get_cockpit_overview"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Audit 10 views/30 metrics, SEO/quality, WebMCP, and checkout E2E",
+          "summary_zh": "执行 10 视图 30 指标、SEO/质量、WebMCP 与结账 E2E 体检",
+          "tool_name": "m06_audit_cro_geo_and_webmcp"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose PDP copy rewrite for VOC cluster (Wave 5 compatible)",
+          "summary_zh": "基于误解差评聚类起草详情页改稿提案（兼容 Wave 5）",
+          "tool_name": "propose_voc_rewrite"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate A/B experiment with SRM guard, Z-test, and sample power",
+          "summary_zh": "执行 A/B 实验分流偏差守护与双比例显著性检验",
+          "tool_name": "m06_evaluate_ab_experiment"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Generate verified AEO Product JSON-LD entity (fail-closed on missing specs)",
+          "summary_zh": "基于核验规格生成结构化商品实体（缺参先 HOLD）",
+          "tool_name": "m06_generate_aeo_product_entity"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "07-数据与归因",
+      "module_id": "m07",
+      "propose_tools": [
+        "m07_propose_promo_guardrail_patch"
+      ],
+      "read_tools": [
+        "m07_evaluate_cm_waterfall_and_reconcile",
+        "m07_evaluate_creator_economics"
+      ],
+      "routine_ids": [
+        "RT-01",
+        "DL-01",
+        "DL-08"
+      ],
+      "skill_name": "abi-shopify-m07-finance-attribution",
+      "slug": "finance-attribution",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate CM1-CM3 waterfall, promo stacking, payment reconciliation, and lakehouse",
+          "summary_zh": "核算 CM1-CM3 瀑布流、叠券防穿透、双支付对账与湖仓状态",
+          "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Simulate brand CM3 floor and enqueue promo guardrail patch proposal",
+          "summary_zh": "校验品牌 CM3 红线并提交促销叠券上限补丁提案",
+          "tool_name": "m07_propose_promo_guardrail_patch"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Evaluate all-in creator unit economics against dynamic brand CM3 floor",
+          "summary_zh": "全口径核算达人寄样、坑位费、阶梯佣金与真实净利",
+          "tool_name": "m07_evaluate_creator_economics"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "08-订单履约与供应链",
+      "module_id": "m08",
+      "propose_tools": [
+        "m08_propose_clearance_or_return_route",
+        "m08_propose_po_replenish",
+        "m08_propose_address_fix"
+      ],
+      "read_tools": [
+        "m08_inspect_fulfillment_and_returns",
+        "m08_verify_bom_and_addresses"
+      ],
+      "routine_ids": [
+        "RT-02",
+        "DL-04",
+        "WK-04",
+        "MQ-01"
+      ],
+      "skill_name": "abi-shopify-m08-fulfillment-returns",
+      "slug": "fulfillment-returns",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Inspect fraud orders, 3PL SLA breaches, aging clearance, and 3-way returns",
+          "summary_zh": "扫描欺诈订单、3PL 48h 履约超时、库龄清仓与退货三分归因",
+          "tool_name": "m08_inspect_fulfillment_and_returns"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose 90d breakeven clearance or 3-way return routing",
+          "summary_zh": "生成超 90 天保本清仓或退货三分派单提案",
+          "tool_name": "m08_propose_clearance_or_return_route"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Verify multi-carton bundle BOM completeness and unfulfilled addresses",
+          "summary_zh": "核验多箱套装齐套与发货前异常收货地址",
+          "tool_name": "m08_verify_bom_and_addresses"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate PO replenishment proposal",
+          "summary_zh": "起草起订量补货采购四门禁审批提案",
+          "tool_name": "m08_propose_po_replenish"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Enqueue 4-gate pre-shipment address fix proposal",
+          "summary_zh": "起草发货前地址纠错挂起四门禁审批提案",
+          "tool_name": "m08_propose_address_fix"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "09-客户与会员运营",
+      "module_id": "m09",
+      "propose_tools": [
+        "m09_propose_retention_recall"
+      ],
+      "read_tools": [
+        "m09_analyze_lifecycle_cohorts",
+        "m09_build_chargeback_defense_pack"
+      ],
+      "routine_ids": [
+        "WK-05",
+        "WK-07"
+      ],
+      "skill_name": "abi-shopify-m09-retention-lifecycle",
+      "slug": "retention-lifecycle",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Analyze vertical lifecycle repurchase cohorts and retention flows",
+          "summary_zh": "按行业包生命周期模板分群复购耗材并审计挽回自动化流",
+          "tool_name": "m09_analyze_lifecycle_cohorts"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Propose opt-out-safe consumable recall or retention action",
+          "summary_zh": "过滤退订人群并起草耗材换新或订阅挽留提案",
+          "tool_name": "m09_propose_retention_recall"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Assemble anti-fabrication chargeback defense pack and readiness score",
+          "summary_zh": "组装防编造拒付抗辩证据包并评估就绪度",
+          "tool_name": "m09_build_chargeback_defense_pack"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L2",
+      "kb_node": "10-自动化编排",
+      "module_id": "m10",
+      "propose_tools": [
+        "m10_propose_routine_dry_run"
+      ],
+      "read_tools": [
+        "list_pending_proposals",
+        "m10_inspect_routines_and_freshness",
+        "m10_run_csv_cold_start"
+      ],
+      "routine_ids": [
+        "DL-09"
+      ],
+      "skill_name": "abi-shopify-m10-orchestration-vigil",
+      "slug": "orchestration-vigil",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "List pending store proposals (Wave 5 compatible)",
+          "summary_zh": "查询当前站点待审批提案列表（兼容 Wave 5）",
+          "tool_name": "list_pending_proposals"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Inspect 24 routines, 5-source freshness, 48h/7d reverify, and Lark card",
+          "summary_zh": "巡检 24 项常驻任务、5 源新鲜度、48h/7d 复核与飞书卡预览",
+          "tool_name": "m10_inspect_routines_and_freshness"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Dry-run a routine and enqueue 4-gate approval proposal",
+          "summary_zh": "离线预演指定巡检任务并写入四门禁审批提案",
+          "tool_name": "m10_propose_routine_dry_run"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Run Day-1 zero-token offline CSV cold-start diagnostic report",
+          "summary_zh": "运行零凭据离线表格冷启动体检与多算子诊断",
+          "tool_name": "m10_run_csv_cold_start"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L1",
+      "kb_node": "90-AI能力地图",
+      "module_id": "m90",
+      "propose_tools": [],
+      "read_tools": [
+        "m90_discover_module_capabilities",
+        "m90_validate_rem_and_trace_contract",
+        "m90_run_controlled_copy_draft",
+        "m90_get_intelligence_trace_summary"
+      ],
+      "routine_ids": [],
+      "skill_name": "abi-shopify-m90-ai-capability-contract",
+      "slug": "ai-capability-contract",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Discover all 14 module capabilities, tool modes, and 24 routines",
+          "summary_zh": "发现全部 14 模块能力目录、工具模式与 24 巡检映射",
+          "tool_name": "m90_discover_module_capabilities"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Validate R>E>M evidence gate and AICallTrace telemetry contract",
+          "summary_zh": "校验 R>E>M 证据门禁与 AICallTrace 审计契约",
+          "tool_name": "m90_validate_rem_and_trace_contract"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Run 4-guardrail controlled copy draft with trace logging",
+          "summary_zh": "运行四护栏受控文案起草并记录调用轨迹",
+          "tool_name": "m90_run_controlled_copy_draft"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Get store AI trace summary, acceptance rate, and budget spend",
+          "summary_zh": "查询本店智能调用轨迹、采纳率与预算耗用",
+          "tool_name": "m90_get_intelligence_trace_summary"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L1",
+      "kb_node": "91-合规与风控",
+      "module_id": "m91",
+      "propose_tools": [
+        "m91_propose_scoped_field_exception"
+      ],
+      "read_tools": [
+        "m91_audit_graphql_and_security_baseline"
+      ],
+      "routine_ids": [
+        "MQ-03"
+      ],
+      "skill_name": "abi-shopify-m91-security-gatekeeper",
+      "slug": "security-gatekeeper",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Audit GraphQL 10 forbidden mutations, domain lock, and RLS/egress baseline",
+          "summary_zh": "校验 GraphQL 10 项禁写变异、域名双锁与 RLS/Egress 安全基线",
+          "tool_name": "m91_audit_graphql_and_security_baseline"
+        },
+        {
+          "mode": "PROPOSE",
+          "summary_en": "Validate FieldExceptionRule and propose time-bounded single-field exception",
+          "summary_zh": "经 FieldExceptionRule 严审后提交四维限时单字段豁免提案",
+          "tool_name": "m91_propose_scoped_field_exception"
+        }
+      ]
+    },
+    {
+      "autonomy_default": "L0",
+      "kb_node": "92-组织与SOP",
+      "module_id": "m92",
+      "propose_tools": [],
+      "read_tools": [
+        "search_sop_and_compliance",
+        "m92_query_rag_kg_and_rework_rate",
+        "m92_query_empirical_knowledge",
+        "m92_export_override_eval_pack"
+      ],
+      "routine_ids": [],
+      "skill_name": "abi-shopify-m92-sop-knowledge-base",
+      "slug": "sop-knowledge-base",
+      "tools": [
+        {
+          "mode": "READ",
+          "summary_en": "Search 14-node 73 SOP docs and compliance cards (Wave 5 compatible)",
+          "summary_zh": "检索 14 节点 73 篇 SOP 与合规依据卡（兼容 Wave 5）",
+          "tool_name": "search_sop_and_compliance"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Query offline KB RAG/KG slices and compute 14d rework attribution",
+          "summary_zh": "离线检索 KB RAG/KG 知识切片并计算 14 天可信返工率",
+          "tool_name": "m92_query_rag_kg_and_rework_rate"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Query store empirical SOP lessons and human override rules",
+          "summary_zh": "检索本店实测有效经验与人工打回规矩",
+          "tool_name": "m92_query_empirical_knowledge"
+        },
+        {
+          "mode": "READ",
+          "summary_en": "Export brand-scoped human override regression eval pack",
+          "summary_zh": "按品牌导出人工打回归因回归评测用例包",
+          "tool_name": "m92_export_override_eval_pack"
+        }
+      ]
+    }
+  ],
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "schema_version": "2.0.0",
+  "selective_examples": {
+    "catalog_and_growth_only": {
+      "cli": "python3 -m mcp_gateway --modules m03,m05",
+      "server": {
+        "args": [
+          "-m",
+          "mcp_gateway",
+          "--modules",
+          "m03,m05"
+        ],
+        "command": "python3",
+        "env": {
+          "ABI_MCP_MODULES": "m03,m05",
+          "PYTHONPATH": ".:packages/control-plane:packages/operators:packages/sandbox:packages/orchestrator:packages/connectors:packages/mcp-gateway:packages/modules"
+        }
+      }
+    },
+    "healthcheck": "python3 -m mcp_gateway --healthcheck",
+    "list_tools_json": "python3 -m mcp_gateway --modules m03,m05 --list-tools-json"
+  }
+}

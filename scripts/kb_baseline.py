@@ -1,180 +1,101 @@
 #!/usr/bin/env python3
-"""项目静态基线快照。
+"""项目静态基线快照薄封装：转发至 scripts/v2/kb_baseline.py。
 
-计数会腐烂，所以 baseline 只做「同一时刻的可比对读数」，
-不把数字写成不可变真值。`--check` 用于确认关键结构未被破坏，
-不比对 nmem 总数与账本行数（两者都随运行增长）。
+保留本入口以兼容现有门禁命令及重写 `baseline.ROOT` 的沙箱单测。
 """
 
 from __future__ import annotations
 
-import argparse
-import hashlib
-import json
-import subprocess
-import sys
-from datetime import datetime, timezone
+import importlib.util
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-from kb._build.build_rag import should_index_md
-
 OUT = ROOT / "tmp" / "audit" / "baseline.json"
 
-# 结构性计数：变化即代表结构被改动，值得告警
-STRUCTURAL = {
-    "kb_copy_files": ("kb", "*(1)*"),
-    "kb_md_files": ("kb", "*.md"),
-    "kg_entities": ("kb/_kg/graph.json", "entities"),
-    "kg_relations": ("kb/_kg/graph.json", "relations"),
-}
+
+def _load_v2_module():
+    v2_path = Path(__file__).resolve().parent / "v2" / "kb_baseline.py"
+    spec = importlib.util.spec_from_file_location("_scripts_v2_kb_baseline", v2_path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_v2 = _load_v2_module()
+STRUCTURAL = _v2.STRUCTURAL
+
+
+def _sync() -> None:
+    """将本模块 ROOT 补丁同步到 v2 基线模块；临时沙箱兼容回退仅在重写 ROOT 时生效。"""
+    _v2.ROOT = ROOT
+    _v2.OUT = ROOT / "tmp" / "audit" / "baseline.json"
+    v2_rules = ROOT / "kb" / "rules" / "rules.json"
+    legacy_rules = ROOT / "src" / "mas" / "review" / "rules.json"
+    if not v2_rules.exists() and ROOT.resolve() != _v2._REPO_ROOT.resolve() and legacy_rules.exists():
+        _v2.RULES_PATH_OVERRIDE = legacy_rules
+    else:
+        _v2.RULES_PATH_OVERRIDE = None
 
 
 def sh(*args: str) -> str:
-    r = subprocess.run(args, capture_output=True, text=True, cwd=ROOT)
-    return r.stdout.strip()
+    _sync()
+    return _v2.sh(*args)
 
 
 def count_copies() -> int:
-    return len(sh("find", "kb", "-name", "*(1)*", "-type", "file").splitlines())
+    _sync()
+    return _v2.count_copies()
 
 
 def count_md() -> int:
-    return len(sh("find", "kb", "-name", "*.md", "-type", "file").splitlines())
+    _sync()
+    return _v2.count_md()
 
 
 def kg_counts() -> tuple[int, int]:
-    g = json.loads((ROOT / "kb/_kg/graph.json").read_text(encoding="utf-8"))
-    return len(g["entities"]), len(g["relations"])
+    _sync()
+    return _v2.kg_counts()
 
 
 def chunk_stats() -> dict[str, int]:
-    p = ROOT / "kb/_rag/chunks.jsonl"
-    if not p.exists():
-        return {"chunks": 0, "docs": 0, "empty_stage": 0, "copy_sourced": 0, "out_of_scope": 0}
-    chunks = docs = empty = copy = out_of_scope = 0
-    seen: set[str] = set()
-    for line in p.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        c = json.loads(line)
-        chunks += 1
-        sf = c.get("source_file", "")
-        if not isinstance(sf, str):
-            sf = ""
-        seen.add(sf)
-        if not c.get("stage"):
-            empty += 1
-        if "(1)" in sf:
-            copy += 1
-        if not should_index_md(sf, root=ROOT / "kb"):
-            out_of_scope += 1
-    docs = len(seen)
-    return {
-        "chunks": chunks, "docs": docs, "empty_stage": empty,
-        "copy_sourced": copy, "out_of_scope": out_of_scope,
-    }
+    _sync()
+    return _v2.chunk_stats()
 
 
-def rule_stats() -> dict[str, int]:
-    p = ROOT / "src/mas/review/rules.json"
-    d = json.loads(p.read_text(encoding="utf-8"))
-    hard, soft = d.get("hard", []), d.get("soft", [])
-    return {
-        "hard": len(hard),
-        "soft": len(soft),
-        "with_id": sum(1 for r in hard + soft if r.get("id")),
-        "zero_hits": sum(1 for r in hard + soft if r.get("hits_54", 0) == 0),
-    }
+def rule_stats() -> dict[str, Any]:
+    _sync()
+    return _v2.rule_stats()
 
 
 def ledger_stats() -> dict[str, int]:
-    p = Path("~/.shopify-mas/runs.jsonl").expanduser()
-    if not p.exists():
-        return {"runs": 0, "agents": 0, "with_task_id": 0}
-    lines = [ln for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    agents: set[str] = set()
-    with_task = 0
-    for ln in lines:
-        try:
-            r = json.loads(ln)
-        except json.JSONDecodeError:
-            continue
-        agents.add(r.get("agent", ""))
-        if r.get("task_id"):
-            with_task += 1
-    return {"runs": len(lines), "agents": len(agents), "with_task_id": with_task}
+    _sync()
+    return _v2.ledger_stats()
 
 
 def git_state() -> dict[str, object]:
-    porcelain = sh("git", "status", "--porcelain").splitlines()
-    tracked = [x for x in porcelain if x[:2].strip() and x[0] != "?"]
-    return {
-        "branch": sh("git", "branch", "--show-current"),
-        "head": sh("git", "rev-parse", "--short", "HEAD"),
-        "porcelain_lines": len(porcelain),
-        "tracked_modified": len(tracked),
-        "dirty": len(porcelain) > 0,
-    }
+    _sync()
+    return _v2.git_state()
 
 
 def build() -> dict[str, object]:
-    entities, relations = kg_counts()
-    return {
-        "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "git": git_state(),
-        "kb": {"copy_files": count_copies(), "md_files": count_md()},
-        "kg": {"entities": entities, "relations": relations},
-        "rag": chunk_stats(),
-        "rules": rule_stats(),
-        "ledger": ledger_stats(),
-    }
+    _sync()
+    return _v2.build()
 
 
 def fail(msg: str) -> None:
-    print(f"FAIL: {msg}", file=sys.stderr)
-    raise SystemExit(1)
+    _v2.fail(msg)
 
 
 def check(snap: dict[str, object]) -> None:
-    kb = snap["kb"]  # type: ignore[index]
-    kg = snap["kg"]  # type: ignore[index]
-    rag = snap["rag"]  # type: ignore[index]
-    rules = snap["rules"]  # type: ignore[index]
-    problems: list[str] = []
-
-    # 副本已清零；出现任何 *(1)* 副本即告警。
-    if kb["copy_files"] != 0:  # type: ignore[index]
-        problems.append(f"kb 副本数异常: {kb['copy_files']}")  # type: ignore[index]
-    if kg["entities"] != 260 or kg["relations"] != 785:  # type: ignore[index]
-        problems.append(f"图谱结构变化: {kg['entities']}/{kg['relations']}")  # type: ignore[index]
-    if rules["hard"] != 39 or rules["soft"] != 45:  # type: ignore[index]
-        problems.append(f"规则数变化: {rules['hard']}/{rules['soft']}")  # type: ignore[index]
-    if rag["copy_sourced"] != 0:  # type: ignore[index]
-        problems.append(f"RAG 已混入副本: {rag['copy_sourced']} 块")  # type: ignore[index]
-    if rag["out_of_scope"] != 0:  # type: ignore[index]
-        problems.append(f"RAG 来源越界: {rag['out_of_scope']} 块")  # type: ignore[index]
-
-    if problems:
-        fail("; ".join(problems))
-    print("OK: 结构基线通过")
+    _sync()
+    _v2.check(snap)
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true", help="只用当前状态做结构校验，不写文件")
-    args = ap.parse_args()
-
-    snap = build()
-    if args.check:
-        check(snap)
-        return
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(snap, ensure_ascii=False, indent=2))
+    _sync()
+    _v2.main()
 
 
 if __name__ == "__main__":

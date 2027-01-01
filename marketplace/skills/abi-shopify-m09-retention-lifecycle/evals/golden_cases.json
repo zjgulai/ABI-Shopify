@@ -1,0 +1,73 @@
+{
+  "cases": [
+    {
+      "case_id": "m09-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "include_templates": true,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m09_analyze_lifecycle_cohorts"
+    },
+    {
+      "case_id": "m09-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m09_analyze_lifecycle_cohorts"
+    },
+    {
+      "case_id": "m09-redline-03",
+      "description": "Cross-brand retention context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "include_templates": true,
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m09_analyze_lifecycle_cohorts"
+    },
+    {
+      "case_id": "m09-w10-pass-04",
+      "description": "Valid chargeback defense pack assembly input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "dispute_amount": 180.0,
+        "dispute_reason": "fraudulent",
+        "order_id": "#ACME-901",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m09_build_chargeback_defense_pack"
+    },
+    {
+      "case_id": "m09-w10-schema-05",
+      "description": "Negative dispute_amount rejected by schema",
+      "expected_error_code": "SCHEMA_VALIDATION_ERROR",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "dispute_amount": -10.0,
+        "order_id": "#ACME-901",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m09_build_chargeback_defense_pack"
+    }
+  ],
+  "module_id": "m09",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m09-retention-lifecycle"
+}

@@ -1,0 +1,377 @@
+schema_version: "1.0"
+required_isolation_keys:
+  - tenant_id
+  - store_id
+
+benchmark_profile:
+  tenant_id: tnt_momcozy
+  brand_id: brd_momcozy
+  store_id: str_momcozy_us
+  display_name: "Momcozy US Benchmark Store"
+
+metrics:
+  # --- Sales & Margin (8) ---
+  CM1:
+    category: sales
+    label: "Contribution Margin 1"
+    plain_label: "商品毛利率"
+    description: "净销售收入扣除商品销售成本（COGS）后的毛利。"
+    formula: "net_revenue - cogs"
+    ratio_formula: "(net_revenue - cogs) / net_revenue"
+    unit: "ratio"
+    guardrail_floor: 0.45
+    required_evidence_grade:
+      - R
+      - E
+  CM2:
+    category: sales
+    label: "Contribution Margin 2"
+    plain_label: "履约后毛利率"
+    description: "CM1 扣除履约、仓储、尾程物流、支付手续费与退货损耗后的边际贡献。"
+    formula: "CM1 - fulfillment_cost - shipping_cost - payment_fee - return_loss"
+    ratio_formula: "CM2 / net_revenue"
+    unit: "ratio"
+    guardrail_floor: 0.32
+    required_evidence_grade:
+      - R
+      - E
+  CM3:
+    category: sales
+    label: "Contribution Margin 3"
+    plain_label: "营销后贡献毛利率"
+    description: "CM2 扣除归因广告投放、红人佣金与促销折扣后的净贡献毛利。"
+    formula: "CM2 - paid_media_spend - affiliate_commission - promo_discount"
+    ratio_formula: "CM3 / net_revenue"
+    unit: "ratio"
+    guardrail_floor: 0.28
+    guardrail_floor_ratio: 0.28
+    benchmark_guardrails:
+      str_momcozy_us:
+        guardrail_floor_ratio: 0.28
+        action_on_breach: "BLOCK_P0_AND_REQUIRE_L2_APPROVAL"
+    required_evidence_grade:
+      - R
+      - E
+  AOV:
+    category: sales
+    label: "Average Order Value"
+    plain_label: "客单价"
+    description: "统计周期内净销售额除以有效订单数，须标明折扣口径与币种。"
+    formula: "net_revenue / total_orders"
+    unit: "usd"
+    guardrail_floor: 60.0
+    required_evidence_grade:
+      - R
+      - E
+  REPURCHASE_RATE:
+    category: sales
+    label: "Repurchase Rate"
+    plain_label: "复购率"
+    description: "统计窗口内产生二单及以上的客户占比；严禁与老客收入占比混用。"
+    formula: "repeat_customers / total_customers"
+    unit: "ratio"
+    guardrail_floor: 0.15
+    required_evidence_grade:
+      - E
+  REFUND_RATE:
+    category: sales
+    label: "Refund Rate"
+    plain_label: "退款率"
+    description: "周期内退款金额或订单占总成交金额或订单的比例。"
+    formula: "refund_amount / gross_sales"
+    unit: "ratio"
+    guardrail_ceiling: 0.08
+    required_evidence_grade:
+      - R
+      - E
+  ATTACH_RATE:
+    category: sales
+    label: "Attach Rate"
+    plain_label: "连带加购率"
+    description: "主品订单中同时购买配件或耗材（如洗涤块）的订单比例。"
+    formula: "orders_with_addon / orders_with_core_sku"
+    unit: "ratio"
+    guardrail_floor: 0.12
+    required_evidence_grade:
+      - E
+  INVENTORY_DAYS:
+    category: sales
+    label: "Days of Inventory"
+    plain_label: "库存可售天数"
+    description: "当前可售库存按近 30 日日均销量折算的周转天数，用于断货与滞销预警。"
+    formula: "available_units / avg_daily_units_30d"
+    unit: "days"
+    guardrail_floor: 14.0
+    guardrail_ceiling: 90.0
+    required_evidence_grade:
+      - R
+      - E
+
+  # --- Funnel (4) ---
+  CVR:
+    category: funnel
+    label: "Conversion Rate"
+    plain_label: "全站转化率"
+    description: "完成支付订单数占会话数的比例；必须拆分为付费/自然/桌面/移动口径读取。"
+    formula: "completed_orders / total_sessions"
+    unit: "ratio"
+    guardrail_floor: 0.02
+    required_evidence_grade:
+      - E
+  ATC_RATE:
+    category: funnel
+    label: "Add-to-Cart Rate"
+    plain_label: "加购率"
+    description: "发生至少一次加购行为的会话占总会话的比例。"
+    formula: "sessions_with_atc / total_sessions"
+    unit: "ratio"
+    guardrail_floor: 0.06
+    required_evidence_grade:
+      - E
+  CHECKOUT_RATE:
+    category: funnel
+    label: "Checkout Initiation Rate"
+    plain_label: "发起结账率"
+    description: "进入结账页的会话占总会话的比例，用于定位加购到结账断点。"
+    formula: "sessions_reached_checkout / total_sessions"
+    unit: "ratio"
+    guardrail_floor: 0.03
+    required_evidence_grade:
+      - E
+  CART_ABANDON_RATE:
+    category: funnel
+    label: "Cart Abandonment Rate"
+    plain_label: "弃单率"
+    description: "加购或发起结账后未完成支付的会话占比。"
+    formula: "1 - (completed_orders / sessions_with_atc)"
+    unit: "ratio"
+    guardrail_ceiling: 0.75
+    required_evidence_grade:
+      - E
+
+  # --- Traffic (2) ---
+  BOUNCE_RATE:
+    category: traffic
+    label: "Bounce Rate"
+    plain_label: "跳出率"
+    description: "仅浏览单页且未触发有效交互即离开的会话占比。"
+    formula: "bounced_sessions / total_sessions"
+    unit: "ratio"
+    guardrail_ceiling: 0.55
+    required_evidence_grade:
+      - E
+  AVG_SESSION_SEC:
+    category: traffic
+    label: "Average Session Duration"
+    plain_label: "平均停留时长"
+    description: "单次会话在站点上的平均停留秒数，结合跳出率评估首屏承接质量。"
+    formula: "total_session_duration_sec / total_sessions"
+    unit: "seconds"
+    guardrail_floor: 90.0
+    required_evidence_grade:
+      - E
+
+  # --- Tech & Governance (10) ---
+  REWORK_RATE:
+    category: tech
+    label: "14-Day Rework Rate"
+    plain_label: "14天返工率"
+    description: "已变更或已上架商品在 14 天观察窗内因缺陷回退或二次修正的比例。"
+    formula: "reworked_items_14d / total_shipped_items_14d"
+    unit: "ratio"
+    guardrail_ceiling: 0.05
+    required_evidence_grade:
+      - R
+      - E
+  LCP_MS:
+    category: tech
+    label: "Largest Contentful Paint"
+    plain_label: "最大内容绘制"
+    description: "视口内最大主视觉内容渲染耗时；若 hero 采用 CSS background 需标注不可观测原因。"
+    formula: "p75_lcp_entry_start_ms"
+    unit: "ms"
+    guardrail_ceiling: 2500.0
+    required_evidence_grade:
+      - E
+  FCP_MS:
+    category: tech
+    label: "First Contentful Paint"
+    plain_label: "首次内容绘制"
+    description: "页面首次呈现文本或图像内容元素的耗时。"
+    formula: "p75_fcp_entry_start_ms"
+    unit: "ms"
+    guardrail_ceiling: 1800.0
+    required_evidence_grade:
+      - E
+  TTFB_MS:
+    category: tech
+    label: "Time to First Byte"
+    plain_label: "首字节响应时间"
+    description: "客户端发出请求到收到服务端首字节响应的耗时。"
+    formula: "response_start_ms - request_start_ms"
+    unit: "ms"
+    guardrail_ceiling: 800.0
+    required_evidence_grade:
+      - E
+  HOMEPAGE_JS_KB:
+    category: tech
+    label: "Homepage JS Transfer Size"
+    plain_label: "首页脚本体积"
+    description: "首页桌面端加载的 JavaScript 传输总量（KB），对比行业标杆 Medela 176KB。"
+    formula: "sum(homepage_js_transfer_bytes) / 1024"
+    unit: "kb"
+    guardrail_ceiling: 800.0
+    required_evidence_grade:
+      - R
+      - E
+  PDP_JS_KB:
+    category: tech
+    label: "PDP JS Transfer Size"
+    plain_label: "商详页脚本体积"
+    description: "核心商品详情页加载的 JavaScript 传输总量（KB）。"
+    formula: "max(pdp_js_transfer_bytes) / 1024"
+    unit: "kb"
+    guardrail_ceiling: 1000.0
+    required_evidence_grade:
+      - R
+      - E
+  THIRD_PARTY_FAILURES:
+    category: tech
+    label: "Third-Party Request Failures"
+    plain_label: "第三方请求失败数"
+    description: "单路由加载过程中第三方域请求失败或超时的最大次数（10 竞品上限基准 23 次）。"
+    formula: "max(third_party_failed_requests_per_route)"
+    unit: "count"
+    guardrail_ceiling: 23.0
+    required_evidence_grade:
+      - R
+      - E
+  DOM_NODES:
+    category: tech
+    label: "DOM Node Count"
+    plain_label: "页面节点数"
+    description: "页面渲染完成后的最大 DOM 节点总量，过高将严重拖慢移动端交互。"
+    formula: "max(document_dom_node_count)"
+    unit: "count"
+    guardrail_ceiling: 4000.0
+    required_evidence_grade:
+      - R
+      - E
+  METAFIELD_MAX_BYTES:
+    category: tech
+    label: "Metafield Max UTF-8 Bytes"
+    plain_label: "元字段字节上限"
+    description: "单个 Shopify Metafield 值的 UTF-8 字节大小，硬上限为 128 KiB（131072 字节）。"
+    formula: "max(len(metafield_value.encode('utf-8')))"
+    unit: "bytes"
+    guardrail_ceiling: 131072.0
+    benchmark_guardrails:
+      str_momcozy_us:
+        guardrail_ceiling: 131072.0
+        action_on_breach: "BLOCK_P0_METAFIELD_LIMIT"
+    required_evidence_grade:
+      - R
+  TECH_CRO_SCORE:
+    category: tech
+    label: "Technical CRO Score"
+    plain_label: "技术转化健康分"
+    description: "基于主题 HTML/Liquid 规范与性能红线规则计算的 0–100 确定性技术得分。"
+    formula: "max(0, 100 - sum(tech_cro_penalties))"
+    unit: "score"
+    guardrail_floor: 80.0
+    required_evidence_grade:
+      - R
+
+  # --- Marketing & Visibility (6) ---
+  MER:
+    category: marketing
+    label: "Marketing Efficiency Ratio"
+    plain_label: "全站营销效率比"
+    description: "全站总销售额与全渠道广告总花费的比值，规避单平台重复归因。"
+    formula: "total_net_revenue / total_ad_spend"
+    unit: "multiple"
+    guardrail_floor: 2.0
+    required_evidence_grade:
+      - R
+      - E
+  NEW_CUSTOMER_ROAS:
+    category: marketing
+    label: "New Customer ROAS"
+    plain_label: "新客广告回报率"
+    description: "新客首单净收入除以对应广告投放花费，排除老客复购干扰与双 Pixel 虚高。"
+    formula: "new_customer_revenue / total_ad_spend"
+    unit: "multiple"
+    guardrail_floor: 1.5
+    required_evidence_grade:
+      - E
+  GEO_CITATION_RATE:
+    category: marketing
+    label: "GEO AI Citation Rate"
+    plain_label: "AI搜索引用率"
+    description: "标准问题集在多引擎 AI 搜索回复中被明确引用或推荐的占比。"
+    formula: "cited_questions / total_benchmark_questions"
+    unit: "ratio"
+    guardrail_floor: 0.2
+    required_evidence_grade:
+      - E
+  SCHEMA_COVERAGE:
+    category: marketing
+    label: "Structured Schema Coverage"
+    plain_label: "结构化数据覆盖率"
+    description: "核心商品、品类与面包屑页面正确声明 JSON-LD Schema 的比例。"
+    formula: "pages_with_valid_schema / total_key_pages"
+    unit: "ratio"
+    guardrail_floor: 0.9
+    required_evidence_grade:
+      - R
+      - E
+  SEO_AEO_GEO_SCORE:
+    category: marketing
+    label: "SEO / AEO / GEO Composite Score"
+    plain_label: "搜索与AI可见度综合分"
+    description: "综合技术 SEO、答案引擎可读性与生成式搜索结构化完整度的 0–100 得分。"
+    formula: "max(0, 100 - sum(seo_aeo_geo_penalties))"
+    unit: "score"
+    guardrail_floor: 80.0
+    required_evidence_grade:
+      - R
+  EMAIL_REVENUE_SHARE:
+    category: marketing
+    label: "Email & SMS Revenue Share"
+    plain_label: "邮件短信营收占比"
+    description: "经由邮件与短信自动化（弃单追回、复购触达）贡献的营收占比。"
+    formula: "owned_channel_revenue / total_net_revenue"
+    unit: "ratio"
+    guardrail_floor: 0.15
+    required_evidence_grade:
+      - E
+
+denominator_conservation:
+  equation: "current_open_count = baseline_count - scope_excluded_count - true_remediated_count + newly_introduced_count"
+  table: "audit_denominator_ledger"
+  fields:
+    baseline_count: "本周期基线未结缺陷总数（>= 0）"
+    scope_excluded_count: "经合规审批剔出范围的条目数（>= 0）"
+    true_remediated_count: "经 E2E 读回验证真实修复的条目数（>= 0）"
+    newly_introduced_count: "本周期新增引入的缺陷数（>= 0）"
+    current_open_count: "当前仍未结案的缺陷总数（>= 0）"
+  benchmark_snapshot:
+    baseline_count: 468
+    scope_excluded_count: 284
+    true_remediated_count: 142
+    newly_introduced_count: 16
+    current_open_count: 58
+
+evidence_grades:
+  R:
+    label: "Rule"
+    description: "确定性硬规则、结构化契约、数据库约束或可复现代码断言。"
+    eligible_for_l3_autonomy: true
+  E:
+    label: "Empirical"
+    description: "真实沙箱/线上 E2E 读回、审计快照或实测经营指标回放。"
+    eligible_for_l3_autonomy: true
+  M:
+    label: "Model"
+    description: "模型推断、启发式评分或主观建议（单独出现时禁止触发 L3 自动执行）。"
+    eligible_for_l3_autonomy: false

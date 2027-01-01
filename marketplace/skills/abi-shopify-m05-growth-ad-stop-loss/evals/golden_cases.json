@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "case_id": "m05-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_evaluate_ad_and_funnel_health"
+    },
+    {
+      "case_id": "m05-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_ad_action"
+    },
+    {
+      "case_id": "m05-redline-03",
+      "description": "Cross-brand ad evaluation context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_evaluate_ad_and_funnel_health"
+    },
+    {
+      "case_id": "m05-w10-pass-04",
+      "description": "Valid brand-neutral leaked discount scan",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "non_target_share_threshold": 0.2,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_detect_leaked_discounts"
+    },
+    {
+      "case_id": "m05-w10-iso-05",
+      "description": "Cross-brand leaked discount scan rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_detect_leaked_discounts"
+    },
+    {
+      "case_id": "m05-w10-pass-06",
+      "description": "Valid leaked discount disable proposal",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "code": "ACME-VIP25",
+        "reason": "Scraped code profit bleed",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_propose_disable_leaked_code"
+    },
+    {
+      "case_id": "m05-w10-hold-07",
+      "description": "Missing required discount code triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m05_propose_disable_leaked_code"
+    }
+  ],
+  "module_id": "m05",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m05-growth-ad-stop-loss"
+}

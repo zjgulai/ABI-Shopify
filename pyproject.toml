@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-os"
+version = "2.0.0a2"
+description = "ABI-Shopify OS v2 single-brain dependency manifest (control-plane, operators, sandbox, orchestrator, connectors, mcp-gateway, and schemas)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn>=0.30,<1.0",
+  "pydantic>=2.7,<3.0",
+  "pyyaml>=6.0,<7.0",
+  "psycopg[binary]>=3.1,<4.0",
+  "pillow>=10.3,<12.0",
+  "duckdb>=1.0,<2.0",
+  "httpx>=0.27,<1.0",
+]
+
+[project.optional-dependencies]
+psycopg2 = [
+  "psycopg2-binary>=2.9,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = [
+  "packages/control-plane",
+  "packages/operators",
+  "packages/sandbox",
+  "packages/orchestrator",
+  "packages/connectors",
+  "packages/mcp-gateway",
+  "packages/modules",
+  ".",
+]
+include = [
+  "control_plane*",
+  "compliance_ops*",
+  "diagnostics_distill*",
+  "finance_ops*",
+  "fulfillment_returns_ops*",
+  "growth_inv_ops*",
+  "launchpad_ops*",
+  "refine_ops*",
+  "retention_sub_ops*",
+  "sop_catalog*",
+  "strategy_media_ops*",
+  "visual_theme_ops*",
+  "voc_audit_ops*",
+  "sandbox*",
+  "orchestrator*",
+  "connectors*",
+  "mcp_gateway*",
+  "modules*",
+  "schemas*",
+]

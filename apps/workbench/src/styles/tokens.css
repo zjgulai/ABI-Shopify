@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+/*
+ * ABI-Shopify OS — 智能化设计系统（Stitch Exact Token Mapping）
+ * 严格合规约束：全局禁用纯白与渐变，仅使用暖奶油、深林绿、森林绿与克制语义色。
+ */
+
+@theme {
+  /* Core Brand & Surface Colors */
+  --color-primary: #006241;
+  --color-on-primary: #F2F0EB;
+  --color-store-green: #1E3932;
+  --color-on-store-green: #F2F0EB;
+  --color-forest-elevated: #27473F;
+  --color-cream: #F2F0EB;
+  --color-cream-soft: #EAE7E0;
+  --color-on-cream: #1E3932;
+  --color-on-cream-muted: #314C44;
+  --color-gold: #CBA258;
+  --color-on-gold: #1E3932;
+
+  /* Hairlines */
+  --color-hairline: #2A4A41;
+  --color-hairline-cream: #D8D4CC;
+
+  /* Primary Tonal Scale */
+  --color-primary-20: #003824;
+  --color-primary-30: #005235;
+  --color-primary-40: #146B4A;
+  --color-primary-80: #87D7AD;
+
+  /* Secondary Tonal Scale */
+  --color-secondary-20: #422D00;
+  --color-secondary-80: #ECC073;
+
+  /* Neutral Tonal Scale */
+  --color-neutral-10: #04201A;
+  --color-neutral-20: #1A352E;
+  --color-neutral-30: #314C44;
+  --color-neutral-70: #94B1A8;
+  --color-neutral-90: #CBE9DF;
+
+  /* Semantic Status */
+  --color-error: #BA1A1A;
+  --color-error-soft: #F3E2DF;
+  --color-on-error: #F2F0EB;
+
+  /* Typography */
+  --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
+  --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Corner Radii */
+  --radius-sm: 8px;
+  --radius-card: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-pill: 50px;
+  --radius-full: 9999px;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Explicit CSS custom properties mirror for deterministic token lookup */
+  --color-primary: #006241;
+  --color-on-primary: #F2F0EB;
+  --color-store-green: #1E3932;
+  --color-on-store-green: #F2F0EB;
+  --color-forest-elevated: #27473F;
+  --color-cream: #F2F0EB;
+  --color-cream-soft: #EAE7E0;
+  --color-on-cream: #1E3932;
+  --color-on-cream-muted: #314C44;
+  --color-gold: #CBA258;
+  --color-on-gold: #1E3932;
+
+  --color-hairline: #2A4A41;
+  --color-hairline-cream: #D8D4CC;
+
+  --color-primary-20: #003824;
+  --color-primary-30: #005235;
+  --color-primary-40: #146B4A;
+  --color-primary-80: #87D7AD;
+
+  --color-secondary-20: #422D00;
+  --color-secondary-80: #ECC073;
+
+  --color-neutral-10: #04201A;
+  --color-neutral-20: #1A352E;
+  --color-neutral-30: #314C44;
+  --color-neutral-70: #94B1A8;
+  --color-neutral-90: #CBE9DF;
+
+  --color-error: #BA1A1A;
+  --color-error-soft: #F3E2DF;
+  --color-on-error: #F2F0EB;
+
+  --surface-bg: #F2F0EB;
+  --surface-panel: #EAE7E0;
+  --surface-elevated: #F2F0EB;
+  --border-subtle: #D8D4CC;
+  --text-primary: #1E3932;
+  --text-muted: #314C44;
+
+  --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
+  --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Spacing Scale (4 / 8 / 12 / 16 / 24 / 48) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-12: 48px;
+
+  /* Corner Radii */
+  --radius-sm: 8px;
+  --radius-card: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-pill: 50px;
+  --radius-full: 9999px;
+
+  /* Restrained Motion Tokens */
+  --motion-fast: 140ms ease-out;
+  --motion-standard: 240ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-exit: 160ms cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* 夜间暗色模式（Screen 09 & 12）：深墨绿底 + 门店绿表面 + 禁用纯白与渐变 */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #006241;
+  --color-on-primary: #F2F0EB;
+  --color-store-green: #1E3932;
+  --color-on-store-green: #F2F0EB;
+  --color-forest-elevated: #27473F;
+  --color-cream: #04201A;
+  --color-cream-soft: #1E3932;
+  --color-on-cream: #F2F0EB;
+  --color-on-cream-muted: #94B1A8;
+  --color-gold: #CBA258;
+  --color-on-gold: #1E3932;
+
+  --color-hairline: #2A4A41;
+  --color-hairline-cream: #2A4A41;
+
+  --color-primary-20: #003824;
+  --color-primary-30: #146B4A;
+  --color-primary-40: #2A6E53;
+  --color-primary-80: #87D7AD;
+
+  --color-secondary-20: #422D00;
+  --color-secondary-80: #ECC073;
+
+  --color-neutral-10: #04201A;
+  --color-neutral-20: #1A352E;
+  --color-neutral-30: #314C44;
+  --color-neutral-70: #94B1A8;
+  --color-neutral-90: #CBE9DF;
+
+  --color-error: #BA1A1A;
+  --color-error-soft: #3D1A18;
+  --color-on-error: #F2F0EB;
+
+  --surface-bg: #04201A;
+  --surface-panel: #1E3932;
+  --surface-elevated: #27473F;
+  --border-subtle: #2A4A41;
+  --text-primary: #F2F0EB;
+  --text-muted: #94B1A8;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-cream);
+    color: var(--color-on-cream);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    background-color: rgba(4, 32, 26, 0.56);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* 暗色模式下保持链接文字与状态徽章具备高对比度 */
+[data-theme="dark"] .text-primary {
+  color: #87D7AD;
+}
+
+[data-theme="dark"] .text-store-green {
+  color: #CBE9DF;
+}
+
+[data-theme="dark"] .text-error {
+  color: #F2B8B5;
+}
+
+[data-theme="dark"] .bg-error {
+  background-color: #BA1A1A;
+  color: #F2F0EB;
+}
+
+[data-theme="dark"] .bg-error-soft {
+  background-color: #3D1A18;
+  color: #F2B8B5;
+}
+
+[data-theme="dark"] .text-secondary-20 {
+  color: #ECC073;
+}
+
+[data-theme="dark"] .bg-neutral-90\/40 {
+  background-color: #27473F;
+  border-color: #2A4A41;
+}
+
+[data-theme="dark"] .border-store-green {
+  border-color: #87D7AD;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.motion-fast {
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+
+.motion-standard {
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.motion-exit {
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.3, 0, 1, 1);
+}
+
+.workbench-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline-cream) var(--color-cream);
+}
+
+.workbench-scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline) var(--color-store-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

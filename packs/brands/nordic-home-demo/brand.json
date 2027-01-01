@@ -1,0 +1,1476 @@
+{
+  "brand_id": "nordic-home-demo",
+  "legacy_brand_ids": ["brd_nordic_home"],
+  "vertical_id": "home-appliances",
+  "tenant_id": "tnt_nordic_home",
+  "brand_name": "NordicAir 北欧净居",
+  "short_brand_name": "NordicAir",
+  "workbench_title": "NordicAir 运营台",
+  "operator_handle": "s.lind@nordicair.ops",
+  "operator_display_name": "S. Lind",
+  "operator_initials": "SL",
+  "cm3_floor": 0.32,
+  "default_store_id": "str_nordic_us",
+  "launchpad_default_store_id": "str_nordic_eu",
+  "stores": [
+    {
+      "store_id": "str_nordic_us",
+      "slug": "nordicair-us",
+      "display_name": "NordicAir 美国站",
+      "myshopify_domain": "nordicair-us.myshopify.com",
+      "currency_code": "USD",
+      "currency_symbol": "$",
+      "fx_rate_from_usd": "1.00",
+      "tax_regime": "US_SALES_TAX",
+      "tax_note": "美国州税口径",
+      "store_status": "ACTIVE",
+      "status_label": "运行中",
+      "market_code": "US",
+      "market_label": "美国",
+      "market_pill": "美国 · USD ($)",
+      "markets": ["US"],
+      "locales": ["en-US"],
+      "compliance_tags": ["UL", "FCC", "AHAM"],
+      "is_benchmark_store": true,
+      "product_count": 186,
+      "sku_count_label": "186 个在售",
+      "isolation_note": "权限：允许草拟修改，上线需人工确认 · 数据隔离：已开启",
+      "summary_note": "北欧静音净居北美主站，严格执行 UL/FCC 电气合规与 32.0% 净利底线",
+      "timezone": "America/New_York",
+      "primary_route": "/cockpit"
+    },
+    {
+      "store_id": "str_nordic_eu",
+      "slug": "nordicair-eu",
+      "display_name": "NordicAir 欧洲站",
+      "myshopify_domain": "nordicair-eu.myshopify.com",
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "fx_rate_from_usd": "0.92",
+      "tax_regime": "EU_VAT_IOSS",
+      "tax_note": "含 VAT / IOSS 税率",
+      "store_status": "READY",
+      "status_label": "准备就绪",
+      "market_code": "EU",
+      "market_label": "欧洲",
+      "market_pill": "欧洲 · EUR (€)",
+      "markets": ["EU", "DE", "SE", "FR"],
+      "locales": ["de-DE", "sv-SE", "fr-FR"],
+      "compliance_tags": ["CE", "ROHS", "WEEE", "VAT/IOSS"],
+      "is_benchmark_store": false,
+      "product_count": 124,
+      "sku_count_label": "124 个在售",
+      "isolation_note": "权限：独立欧元与 VAT 税率口径 · 德/瑞/法三语隔离",
+      "summary_note": "覆盖德/瑞/法三语欧洲站点，已接入 CE/RoHS 电气核验与欧盟含税标价",
+      "timezone": "Europe/Stockholm",
+      "primary_route": "/launchpad"
+    }
+  ],
+  "competitors": [
+    {
+      "rank": 1,
+      "brand": "Dyson",
+      "domain": "dyson.com",
+      "is_self": false,
+      "geo_citation_share_pct": 36.4,
+      "ai_answer_presence_pct": 69.5,
+      "schema_readiness": "完整",
+      "webmcp_status": "就绪",
+      "avg_mention_position": 1.3,
+      "delta_vs_self_pp": 4.6,
+      "price_segment": "高端旗舰 $450+"
+    },
+    {
+      "rank": 2,
+      "brand": "NordicAir",
+      "domain": "nordicair.home",
+      "is_self": true,
+      "geo_citation_share_pct": 31.8,
+      "ai_answer_presence_pct": 64.2,
+      "schema_readiness": "良好",
+      "webmcp_status": "就绪",
+      "avg_mention_position": 1.8,
+      "delta_vs_self_pp": 0.0,
+      "price_segment": "北欧静音中高端 $199-$299"
+    },
+    {
+      "rank": 3,
+      "brand": "Blueair",
+      "domain": "blueair.com",
+      "is_self": false,
+      "geo_citation_share_pct": 29.2,
+      "ai_answer_presence_pct": 61.0,
+      "schema_readiness": "完整",
+      "webmcp_status": "灰度",
+      "avg_mention_position": 1.9,
+      "delta_vs_self_pp": -2.6,
+      "price_segment": "北欧中高端 $220-$380"
+    },
+    {
+      "rank": 4,
+      "brand": "Levoit",
+      "domain": "levoit.com",
+      "is_self": false,
+      "geo_citation_share_pct": 27.5,
+      "ai_answer_presence_pct": 59.4,
+      "schema_readiness": "良好",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 2.1,
+      "delta_vs_self_pp": -4.3,
+      "price_segment": "大众性价比 $99-$199"
+    },
+    {
+      "rank": 5,
+      "brand": "Coway",
+      "domain": "cowaymega.com",
+      "is_self": false,
+      "geo_citation_share_pct": 25.1,
+      "ai_answer_presence_pct": 54.8,
+      "schema_readiness": "良好",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 2.3,
+      "delta_vs_self_pp": -6.7,
+      "price_segment": "专业净化 $180-$320"
+    },
+    {
+      "rank": 6,
+      "brand": "Winix",
+      "domain": "winixamerica.com",
+      "is_self": false,
+      "geo_citation_share_pct": 21.4,
+      "ai_answer_presence_pct": 47.2,
+      "schema_readiness": "一般",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 2.7,
+      "delta_vs_self_pp": -10.4,
+      "price_segment": "中端实用 $149-$249"
+    },
+    {
+      "rank": 7,
+      "brand": "Shark",
+      "domain": "sharkclean.com",
+      "is_self": false,
+      "geo_citation_share_pct": 19.8,
+      "ai_answer_presence_pct": 44.6,
+      "schema_readiness": "一般",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 2.9,
+      "delta_vs_self_pp": -12.0,
+      "price_segment": "中端家居 $169-$299"
+    },
+    {
+      "rank": 8,
+      "brand": "Philips",
+      "domain": "philips.com",
+      "is_self": false,
+      "geo_citation_share_pct": 18.2,
+      "ai_answer_presence_pct": 42.1,
+      "schema_readiness": "良好",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 3.0,
+      "delta_vs_self_pp": -13.6,
+      "price_segment": "综合家电 $179-$349"
+    },
+    {
+      "rank": 9,
+      "brand": "Honeywell",
+      "domain": "honeywellpluggedin.com",
+      "is_self": false,
+      "geo_citation_share_pct": 15.9,
+      "ai_answer_presence_pct": 36.5,
+      "schema_readiness": "待补齐",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 3.4,
+      "delta_vs_self_pp": -15.9,
+      "price_segment": "基础实用 $119-$229"
+    },
+    {
+      "rank": 10,
+      "brand": "Molekule",
+      "domain": "molekule.com",
+      "is_self": false,
+      "geo_citation_share_pct": 14.7,
+      "ai_answer_presence_pct": 32.8,
+      "schema_readiness": "待补齐",
+      "webmcp_status": "未接入",
+      "avg_mention_position": 3.8,
+      "delta_vs_self_pp": -17.1,
+      "price_segment": "设计旗舰 $399+"
+    }
+  ],
+  "default_exceptions": [
+    {
+      "rule_ref": "#R-108",
+      "store_id": "str_nordic_us",
+      "entity_selector": { "sku": "SKU-NA-G01" },
+      "rule_code": "PRICE_NON_POSITIVE",
+      "target_field": "price",
+      "reason_code": "GIFT_WITH_PURCHASE",
+      "approved_by": "s.lind@nordicair.ops",
+      "plain_summary": "4D 例外规则 #R-108：仅豁免香薰棉片赠品包（SKU-NA-G01）0 元定价提示，负库存与家电违禁词红线照常强制拦截"
+    }
+  ],
+  "demo_fixtures": {
+    "snapshot_version": "Ledger Snapshot v2.4.1",
+    "snapshot_timestamp": "2026-12-30T15:00:00Z",
+    "workbench_snapshot_timestamp": "2026-12-30T14:42:00Z",
+    "cockpit": {
+      "by_store": {
+        "str_nordic_us": {
+          "display_name_cockpit": "NordicAir · US Store",
+          "net_revenue_amount": 162480.0,
+          "net_revenue_display": "$162,480.00",
+          "gmv_amount": 176900.0,
+          "gmv_display": "$176,900",
+          "delta_pct": "+11.8%",
+          "cm1_pct": "68.5%",
+          "cm2_pct": "51.2%",
+          "cm3_pct": "35.4%",
+          "cm3_value": 0.354,
+          "cm1_num": 68.5,
+          "cm2_num": 51.2,
+          "cm3_num": 35.4,
+          "tech_cro_score": 88,
+          "seo_aeo_geo_score": 79,
+          "webmcp_ready": true,
+          "webmcp_label": "WebMCP 就绪",
+          "rework_rate_pct": "0.5%",
+          "rework_rate_num": 0.5,
+          "denominator": {
+            "baseline_count": 260,
+            "scope_excluded_count": 148,
+            "true_remediated_count": 84,
+            "newly_introduced_count": 10,
+            "current_open_count": 38
+          },
+          "scqa_overview": [
+            {
+              "id": "P1",
+              "title": "AirPure H13 主力净化器首屏缺 CADR 实测摘要与 FAQ",
+              "situation": "AI 导购对卧室静音空气净化器问答流量月增 38%",
+              "complication": "AirPure H13 详情首段缺 420 m3/h CADR 与 21dB 实测结构化问答",
+              "question": "如何在不加投广告的前提下缩小与 Dyson 的自然曝光差距？",
+              "answer": "补齐经实验室溯源的 CADR/HEPA 首段定义与 FAQ，关联 PROP-NA-2026-0102",
+              "impact_usd": 21600,
+              "impact_label": "$21,600",
+              "evidence_grade": "R",
+              "horizon": "Now",
+              "linked_proposal_id": "PROP-NA-2026-0102"
+            },
+            {
+              "id": "P2",
+              "title": "香薰棉片随单礼 #R-108 0 元放行与库存防超卖",
+              "situation": "SKU-NA-G01 作为 AirPure H13 随单赠品长期附送",
+              "complication": "需定向放行 $0 价格并锁死缺货自动停售，避免超卖赔付",
+              "question": "如何做到定向放行赠品且不放松任何家电安全门禁？",
+              "answer": "启用 4D 字段例外 #R-108 仅豁免 price=0，关联 PROP-NA-2026-0101",
+              "impact_usd": 9800,
+              "impact_label": "$9,800",
+              "evidence_grade": "R",
+              "horizon": "Now",
+              "linked_proposal_id": "PROP-NA-2026-0101"
+            },
+            {
+              "id": "P3",
+              "title": "冬季大促叠券导致部分订单净利跌破 32.0% 红线",
+              "situation": "NordicAir 财务底线设定为 32.0%，当前全站 CM3 维持 35.4%",
+              "complication": "便携加湿器活动券与满减叠加后实测净利降至 30.4%",
+              "question": "如何在保住大促转化的同时守死 32.0% 毛利底线？",
+              "answer": "关闭二次叠券并封顶 12% 单层折扣，关联 PROP-NA-2026-0103",
+              "impact_usd": 13400,
+              "impact_label": "$13,400",
+              "evidence_grade": "E",
+              "horizon": "Now",
+              "linked_proposal_id": "PROP-NA-2026-0103"
+            },
+            {
+              "id": "P4",
+              "title": "HEPA 滤芯拆封撕膜首屏提示缺失引发误退",
+              "situation": "近 14 天 39% 买家差评指向“风量小/无风”",
+              "complication": "复盘确认买家开机前未撕除滤芯密封塑料袋",
+              "question": "如何用零硬件成本把误解退货压低 3 个百分点？",
+              "answer": "在首屏与开箱指导流置顶撕膜三步图，关联 PROP-NA-2026-0104",
+              "impact_usd": 11200,
+              "impact_label": "$11,200",
+              "evidence_grade": "E",
+              "horizon": "Now",
+              "linked_proposal_id": "PROP-NA-2026-0104"
+            },
+            {
+              "id": "P5",
+              "title": "滤芯规格写法不统一影响老客复购搜索",
+              "situation": "HEPA-13 替换滤芯贡献 24% 复购营收",
+              "complication": "H13/True HEPA 13/HEPA-13 混写导致筛选分散",
+              "question": "如何零风险统一滤芯规格标签并保留历史回滚？",
+              "answer": "通过可逆属性清洗配方归并为 HEPA-13，关联 PROP-NA-2026-0105",
+              "impact_usd": 7900,
+              "impact_label": "$7,900",
+              "evidence_grade": "R",
+              "horizon": "Next",
+              "linked_proposal_id": "PROP-NA-2026-0105"
+            },
+            {
+              "id": "P6",
+              "title": "AI 曝光占比距榜首 Dyson 仅差 4.6pp",
+              "situation": "NordicAir 当前以 31.8% 位居静音净居类目 #2",
+              "complication": "对比问答缺少噪音分贝实测曲线与能耗年费核算",
+              "question": "如何快速提升静音净化器细分词引用率？",
+              "answer": "补充 21dB 卧室实测对比卡与滤芯年耗材透明成本",
+              "impact_usd": 8400,
+              "impact_label": "$8,400",
+              "evidence_grade": "E",
+              "horizon": "Next",
+              "linked_proposal_id": "PROP-NA-2026-0102"
+            }
+          ],
+          "competitor_geo": [
+            { "rank": 1, "brand": "Dyson", "geo_share_pct": 36.4, "schema_score": 92, "webmcp_ready": true, "is_self": false, "delta_vs_self_pp": 4.6 },
+            { "rank": 2, "brand": "NordicAir", "geo_share_pct": 31.8, "schema_score": 81, "webmcp_ready": true, "is_self": true, "delta_vs_self_pp": 0.0 },
+            { "rank": 3, "brand": "Blueair", "geo_share_pct": 29.2, "schema_score": 86, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -2.6 },
+            { "rank": 4, "brand": "Levoit", "geo_share_pct": 27.5, "schema_score": 78, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -4.3 },
+            { "rank": 5, "brand": "Coway", "geo_share_pct": 25.1, "schema_score": 77, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -6.7 },
+            { "rank": 6, "brand": "Winix", "geo_share_pct": 21.4, "schema_score": 70, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -10.4 },
+            { "rank": 7, "brand": "Shark", "geo_share_pct": 19.8, "schema_score": 68, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -12.0 },
+            { "rank": 8, "brand": "Philips", "geo_share_pct": 18.2, "schema_score": 75, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -13.6 },
+            { "rank": 9, "brand": "Honeywell", "geo_share_pct": 15.9, "schema_score": 64, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -15.9 },
+            { "rank": 10, "brand": "Molekule", "geo_share_pct": 14.7, "schema_score": 62, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -17.1 }
+          ],
+          "today_events": [
+            {
+              "event_id": "EVT-NA-2026-1230-01",
+              "severity": "P0",
+              "category": "MARGIN_GUARD",
+              "title": "已拦截便携加湿器叠券方案（30.4% < 32.0% 底线）",
+              "detail": "NordicMist 冬季折扣与联盟码叠加后击穿 32.0% 真实净利红线，已起草收紧提案。",
+              "timestamp": "2026-12-30T14:35:00Z"
+            },
+            {
+              "event_id": "EVT-NA-2026-1230-02",
+              "severity": "ROUTINE",
+              "category": "EXCEPTION_REVIEW",
+              "title": "#R-108 香薰棉片赠品白名单复核通过",
+              "detail": "SKU-NA-G01 仅豁免 price=0，UL/FCC 电气合规与负库存红线仍 100% 阻断。",
+              "timestamp": "2026-12-30T11:20:00Z"
+            },
+            {
+              "event_id": "EVT-NA-2026-1230-03",
+              "severity": "ROUTINE",
+              "category": "GEO_RADAR",
+              "title": "竞品曝光周报更新：NordicAir 稳居 #2 (31.8%)",
+              "detail": "10 家空气净化品牌均值 24.0%，距 Dyson 差距 4.6pp，主要增量在 CADR 问答结构化。",
+              "timestamp": "2026-12-30T08:15:00Z"
+            }
+          ],
+          "workbench_today_events": [
+            {
+              "event_id": "EVT-NA-20261230-01",
+              "severity": "P0",
+              "timestamp": "14:35",
+              "title": "已拦下 1 个击穿 32.0% 底线的叠券活动",
+              "plain_title": "已拦下 1 个击穿 32.0% 底线的叠券活动，等您确认收紧",
+              "detail": "NordicMist 加湿器叠加优惠后真实净利 30.4%，低于 32.0% 安全底线。",
+              "actor": "finance_ops",
+              "linked_proposal_id": "PROP-NA-2026-0103"
+            },
+            {
+              "event_id": "EVT-NA-20261230-02",
+              "severity": "ROUTINE",
+              "timestamp": "13:15",
+              "title": "全店 186 款家电商品巡检完成",
+              "plain_title": "全店 186 款商品巡检完成，现存 38 项待处理问题已核对",
+              "detail": "UL/FCC 证书有效期全部正常，近 14 天返工率 0.5%。",
+              "actor": "routine_watch"
+            },
+            {
+              "event_id": "EVT-NA-20261230-03",
+              "severity": "HEAL",
+              "timestamp": "11:40",
+              "title": "滤芯拆封提示改稿方案已测通",
+              "plain_title": "AirPure H13 滤芯防拆封提示方案已通过模拟下单",
+              "detail": "预计减少 3.4% 误解退货，结账流程 0 报错。",
+              "actor": "voc_audit_ops",
+              "linked_proposal_id": "PROP-NA-2026-0104"
+            }
+          ],
+          "auto_completed_items": [
+            { "item_id": "AUTO-NA-01", "completed_at": "14:05", "title": "核对 186 款净化器与滤芯库存同步", "result_summary": "线上与美东/美西仓差异为 0", "category_label": "库存核对" },
+            { "item_id": "AUTO-NA-02", "completed_at": "13:30", "title": "自动放行香薰棉片赠品包 0 元检查", "result_summary": "按 #R-108 白名单定向放行", "category_label": "白名单" },
+            { "item_id": "AUTO-NA-03", "completed_at": "12:45", "title": "核验全站 UL 与 FCC 证书有效期", "result_summary": "全部在效，最近到期日 218 天后", "category_label": "资质巡检" },
+            { "item_id": "AUTO-NA-04", "completed_at": "11:50", "title": "标记异常大单 #NA-77310 挂起人工核实", "result_summary": "同设备高频下单 5 次且发卡地不符", "category_label": "订单风控" },
+            { "item_id": "AUTO-NA-05", "completed_at": "11:00", "title": "汇总近 14 天 34 条买家评价主题", "result_summary": "提取滤芯塑料膜与睡眠档指示灯两类改进点", "category_label": "评价整理" },
+            { "item_id": "AUTO-NA-06", "completed_at": "10:15", "title": "更新 10 家空气净化品牌曝光周报", "result_summary": "NordicAir 稳居第 2 名（31.8%）", "category_label": "竞品对比" }
+          ]
+        },
+        "str_nordic_eu": {
+          "display_name_cockpit": "NordicAir 欧洲站",
+          "net_revenue_amount": 88640.0,
+          "net_revenue_display": "€88,640.00",
+          "gmv_amount": 99400.0,
+          "gmv_display": "€99,400",
+          "delta_pct": "+10.4%",
+          "cm1_pct": "67.2%",
+          "cm2_pct": "49.8%",
+          "cm3_pct": "34.8%",
+          "cm3_value": 0.348,
+          "cm1_num": 67.2,
+          "cm2_num": 49.8,
+          "cm3_num": 34.8,
+          "tech_cro_score": 86,
+          "seo_aeo_geo_score": 77,
+          "webmcp_ready": true,
+          "webmcp_label": "WebMCP 就绪",
+          "rework_rate_pct": "0.4%",
+          "rework_rate_num": 0.4,
+          "denominator": {
+            "baseline_count": 140,
+            "scope_excluded_count": 72,
+            "true_remediated_count": 48,
+            "newly_introduced_count": 6,
+            "current_open_count": 26
+          },
+          "scqa_overview": [
+            {
+              "id": "P1",
+              "title": "德国/瑞典站 NordicMist 加湿器补齐 RoHS 检测编号",
+              "situation": "欧洲站覆盖德/瑞/法三语市场（124 款在管商品）",
+              "complication": "SKU-NA-EU-M08（€89.00）尚缺 RoHS 声明编号与 WEEE 标志",
+              "question": "如何确保欧洲站全部电器零合规风险上线？",
+              "answer": "补齐 CE + RoHS 编号与 220V 欧标插头说明后提交审批",
+              "impact_usd": 11800,
+              "impact_label": "€11,800",
+              "evidence_grade": "R",
+              "horizon": "Now",
+              "linked_proposal_id": null
+            },
+            {
+              "id": "P2",
+              "title": "欧盟含税标价与 VAT/IOSS 结账口径核验",
+              "situation": "欧盟订单需默认展示含税欧元价格",
+              "complication": "法语站 3 处配件套装页未标注 TVA incluse 说明",
+              "question": "如何减少结账页税费落差带来的弃购？",
+              "answer": "统一德/瑞/法含税标识并联动回款对账校验",
+              "impact_usd": 6200,
+              "impact_label": "€6,200",
+              "evidence_grade": "R",
+              "horizon": "Next",
+              "linked_proposal_id": null
+            }
+          ],
+          "competitor_geo": [
+            { "rank": 1, "brand": "Blueair EU", "geo_share_pct": 34.2, "schema_score": 89, "webmcp_ready": true, "is_self": false, "delta_vs_self_pp": 3.6 },
+            { "rank": 2, "brand": "NordicAir EU", "geo_share_pct": 30.6, "schema_score": 80, "webmcp_ready": true, "is_self": true, "delta_vs_self_pp": 0.0 },
+            { "rank": 3, "brand": "Philips EU", "geo_share_pct": 27.4, "schema_score": 82, "webmcp_ready": false, "is_self": false, "delta_vs_self_pp": -3.2 }
+          ],
+          "today_events": [
+            {
+              "event_id": "EVT-NA-EU-1230-01",
+              "severity": "P0",
+              "category": "COMPLIANCE_BLOCK",
+              "title": "欧洲站 SKU-NA-EU-M08 缺 RoHS 声明已拦截",
+              "detail": "欧盟家电门禁要求 CE 与 RoHS 双证齐全及 220V 欧标插头说明。",
+              "timestamp": "2026-12-30T14:20:00Z"
+            },
+            {
+              "event_id": "EVT-NA-EU-1230-02",
+              "severity": "ROUTINE",
+              "category": "LOCALIZATION",
+              "title": "瑞典与德国站 VAT/IOSS 含税价格核对一致",
+              "detail": "全站欧元含税价与结账税额零偏差。",
+              "timestamp": "2026-12-30T10:50:00Z"
+            }
+          ],
+          "workbench_today_events": [
+            {
+              "event_id": "EVT-NA-EU-1230-01",
+              "severity": "P0",
+              "timestamp": "14:20",
+              "title": "欧洲站加湿器缺 RoHS 声明已拦截",
+              "plain_title": "欧洲站 SKU-NA-EU-M08 缺 RoHS 声明已拦截，待补上传",
+              "detail": "需补齐 CE + RoHS 编号与 220V 欧标插头说明。",
+              "actor": "compliance_ops"
+            }
+          ],
+          "auto_completed_items": []
+        }
+      },
+      "metrics_dictionary": [
+        { "code": "NET_REVENUE", "label": "Net Revenue", "plain_name": "今日净销售额", "domain": "Revenue", "category": "销售收入", "formula": "gmv - discounts - returns", "unit": "USD", "evidence_grade": "R", "current_value": "$162,480.00", "guardrail": "+11.8% WoW", "target_value": ">= $150,000", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "GMV", "label": "Gross Merchandise Value", "plain_name": "总成交额", "domain": "Revenue", "category": "销售收入", "formula": "sum(order_gross_amount)", "unit": "USD", "evidence_grade": "R", "current_value": "$176,900.00", "guardrail": "baseline", "target_value": ">= $165,000", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "CM1", "label": "Contribution Margin 1", "plain_name": "扣除货值后毛利率", "domain": "Margin", "category": "利润分层", "formula": "(net_revenue - cogs) / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "68.5%", "guardrail": ">=65.0%", "target_value": ">= 65.0%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "CM2", "label": "Contribution Margin 2", "plain_name": "扣除履约后毛利率", "domain": "Margin", "category": "利润分层", "formula": "(CM1 - fulfillment - shipping - payment - return_loss) / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "51.2%", "guardrail": ">=48.0%", "target_value": ">= 48.0%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "CM3", "label": "Contribution Margin 3", "plain_name": "广告后真实净利", "domain": "Margin", "category": "利润分层", "formula": "(CM2 - paid_media - affiliate - promo_discount) / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "35.4%", "guardrail": ">=32.0%", "target_value": ">= 32.0%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "DENOM_CONSERVATION", "label": "Denominator Conservation", "plain_name": "现存待处理问题数", "domain": "Governance", "category": "运营质量", "formula": "baseline - excluded - remediated + added = open", "unit": "count", "evidence_grade": "R", "current_value": "38 (balanced)", "guardrail": "exact match", "target_value": "<= 35", "owner_operator": "属性整理", "status": "OK" },
+        { "code": "REWORK_RATE_14D", "label": "14-Day Rework Rate", "plain_name": "近 14 天返工率", "domain": "Quality", "category": "运营质量", "formula": "reworked_commits_14d / total_commits_14d", "unit": "ratio", "evidence_grade": "E", "current_value": "0.5%", "guardrail": "<1.0%", "target_value": "< 1.0%", "owner_operator": "商品规范", "status": "OK" },
+        { "code": "E2E_READBACK_RATE", "label": "E2E Readback Pass Rate", "plain_name": "上线后核对一致率", "domain": "Quality", "category": "运营质量", "formula": "readback_passed / committed_mutations", "unit": "ratio", "evidence_grade": "E", "current_value": "99.7%", "guardrail": ">=99.0%", "target_value": "100.0%", "owner_operator": "商品规范", "status": "OK" },
+        { "code": "TECH_CRO_SCORE", "label": "Tech & CRO 360 Score", "plain_name": "页面体验体检分", "domain": "Storefront", "category": "页面体验", "formula": "100 - sum(weighted_penalties)", "unit": "score", "evidence_grade": "R", "current_value": "88/100", "guardrail": ">=85", "target_value": ">= 85/100", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "SEO_AEO_GEO_SCORE", "label": "SEO / AEO / GEO 360 Score", "plain_name": "搜索与推荐友好度", "domain": "Discovery", "category": "搜索曝光", "formula": "100 - sum(geo_schema_penalties)", "unit": "score", "evidence_grade": "R", "current_value": "79/100", "guardrail": ">=75", "target_value": ">= 82/100", "owner_operator": "页面体验", "status": "WATCH" },
+        { "code": "AI_CITATION_SHARE", "label": "AI Citation Share", "plain_name": "搜索曝光占比", "domain": "Discovery", "category": "搜索曝光", "formula": "brand_citations / total_category_citations", "unit": "ratio", "evidence_grade": "E", "current_value": "31.8%", "guardrail": "Top 2", "target_value": ">= 34.0%", "owner_operator": "增长运营", "status": "WATCH" },
+        { "code": "WEBMCP_READINESS", "label": "WebMCP Readiness", "plain_name": "智能导购兼容状态", "domain": "Discovery", "category": "搜索曝光", "formula": "valid_webmcp_contracts / target_contracts", "unit": "ratio", "evidence_grade": "R", "current_value": "100%", "guardrail": "ready", "target_value": "4/4", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "AOV", "label": "Average Order Value", "plain_name": "客单价", "domain": "Revenue", "category": "转化效率", "formula": "net_revenue / orders", "unit": "USD", "evidence_grade": "R", "current_value": "$248.40", "guardrail": ">=$220", "target_value": ">= $220.00", "owner_operator": "增长运营", "status": "OK" },
+        { "code": "CVR", "label": "Conversion Rate", "plain_name": "下单转化率", "domain": "Storefront", "category": "转化效率", "formula": "orders / sessions", "unit": "ratio", "evidence_grade": "E", "current_value": "2.94%", "guardrail": ">=2.6%", "target_value": ">= 2.80%", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "RETURN_LOSS_RATIO", "label": "Return Loss Ratio", "plain_name": "退货损耗占比", "domain": "Margin", "category": "售后质量", "formula": "return_loss / gmv", "unit": "ratio", "evidence_grade": "R", "current_value": "2.4%", "guardrail": "<=3.5%", "target_value": "<= 3.5%", "owner_operator": "评价分析", "status": "OK" },
+        { "code": "REFUND_RATE", "label": "Refund Rate", "plain_name": "退款率", "domain": "Margin", "category": "售后质量", "formula": "refunded_orders / total_orders", "unit": "ratio", "evidence_grade": "R", "current_value": "3.6%", "guardrail": "<=4.5%", "target_value": "<= 4.5%", "owner_operator": "评价分析", "status": "OK" },
+        { "code": "FULFILLMENT_COST_PCT", "label": "Fulfillment Cost Ratio", "plain_name": "履约成本占比", "domain": "Margin", "category": "利润分层", "formula": "fulfillment_cost / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "7.2%", "guardrail": "<=8.0%", "target_value": "<= 8.0%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "SHIPPING_COST_PCT", "label": "Shipping Cost Ratio", "plain_name": "尾程物流占比", "domain": "Margin", "category": "利润分层", "formula": "shipping_cost / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "6.1%", "guardrail": "<=7.0%", "target_value": "<= 7.0%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "PAYMENT_FEE_PCT", "label": "Payment Fee Ratio", "plain_name": "支付通道费率", "domain": "Margin", "category": "利润分层", "formula": "payment_fee / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "2.9%", "guardrail": "<=3.1%", "target_value": "<= 3.1%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "PAID_MEDIA_PCT", "label": "Paid Media Spend Ratio", "plain_name": "付费广告费占比", "domain": "Acquisition", "category": "广告投放", "formula": "paid_media_spend / net_revenue", "unit": "ratio", "evidence_grade": "E", "current_value": "10.8%", "guardrail": "<=13.0%", "target_value": "<= 13.0%", "owner_operator": "增长运营", "status": "OK" },
+        { "code": "AFFILIATE_PCT", "label": "Affiliate Commission Ratio", "plain_name": "联盟佣金占比", "domain": "Acquisition", "category": "广告投放", "formula": "affiliate_commission / net_revenue", "unit": "ratio", "evidence_grade": "R", "current_value": "2.6%", "guardrail": "<=3.5%", "target_value": "<= 3.5%", "owner_operator": "增长运营", "status": "OK" },
+        { "code": "PROMO_DISCOUNT_PCT", "label": "Promo Discount Ratio", "plain_name": "活动折扣占比", "domain": "Acquisition", "category": "销售收入", "formula": "promo_discount / gmv", "unit": "ratio", "evidence_grade": "R", "current_value": "7.4%", "guardrail": "<=9.5%", "target_value": "<= 9.5%", "owner_operator": "财务核算", "status": "OK" },
+        { "code": "MER", "label": "Marketing Efficiency Ratio", "plain_name": "综合营销效率", "domain": "Acquisition", "category": "广告投放", "formula": "net_revenue / total_marketing_spend", "unit": "ratio", "evidence_grade": "E", "current_value": "6.3x", "guardrail": ">=5.0x", "target_value": ">= 5.0x", "owner_operator": "增长运营", "status": "OK" },
+        { "code": "ROAS", "label": "Paid ROAS", "plain_name": "整体广告回报", "domain": "Acquisition", "category": "广告投放", "formula": "attributed_revenue / paid_media_spend", "unit": "ratio", "evidence_grade": "E", "current_value": "4.2x", "guardrail": ">=3.5x", "target_value": ">= 3.5x", "owner_operator": "增长运营", "status": "OK" },
+        { "code": "CWV_LCP_MS", "label": "Largest Contentful Paint", "plain_name": "手机端首屏打开速度", "domain": "Storefront", "category": "页面体验", "formula": "p75_lcp_ms", "unit": "ms", "evidence_grade": "E", "current_value": "1,920ms", "guardrail": "<=2,200ms", "target_value": "<= 2,200ms", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "CWV_INP_MS", "label": "Interaction to Next Paint", "plain_name": "按钮点击响应速度", "domain": "Storefront", "category": "页面体验", "formula": "p75_inp_ms", "unit": "ms", "evidence_grade": "E", "current_value": "132ms", "guardrail": "<=200ms", "target_value": "<= 200ms", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "CWV_CLS", "label": "Cumulative Layout Shift", "plain_name": "页面跳动稳定性", "domain": "Storefront", "category": "页面体验", "formula": "p75_cls", "unit": "score", "evidence_grade": "E", "current_value": "0.03", "guardrail": "<=0.10", "target_value": "<= 0.10", "owner_operator": "页面体验", "status": "OK" },
+        { "code": "SCHEMA_VALIDITY", "label": "JSON-LD Schema Validity", "plain_name": "商品结构化信息覆盖率", "domain": "Discovery", "category": "搜索曝光", "formula": "valid_schema_pdps / audited_pdps", "unit": "ratio", "evidence_grade": "R", "current_value": "86.0%", "guardrail": ">=95.0%", "target_value": ">= 95.0%", "owner_operator": "商品规范", "status": "WATCH" },
+        { "code": "METAFIELD_128KB_OK", "label": "Metafield 128KB Compliance", "plain_name": "扩展字段 128KB 达标率", "domain": "Governance", "category": "商品规范", "formula": "compliant_metafields / total_metafields", "unit": "ratio", "evidence_grade": "R", "current_value": "100.0%", "guardrail": "100%", "target_value": "100%", "owner_operator": "商品规范", "status": "OK" },
+        { "code": "ACTIVE_FIELD_EXC", "label": "Active Scoped Exceptions", "plain_name": "在效定向白名单数", "domain": "Governance", "category": "商品规范", "formula": "count(revoked_at IS NULL AND expires_at > now())", "unit": "count", "evidence_grade": "R", "current_value": "1 (#R-108)", "guardrail": "<=5", "target_value": "<= 5", "owner_operator": "商品规范", "status": "OK" }
+      ],
+      "g1_g11_matrix": [
+        { "code": "G1", "name": "PG16 双键 RLS 行级隔离", "plain_name": "店铺数据严格隔离", "domain": "账号安全", "owner": "control-plane", "owner_operator": "安全中心", "autonomy_level": "L0", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "强制开启", "status": "ACTIVE", "verification": "ENABLE+FORCE RLS + SET LOCAL" },
+        { "code": "G2", "name": "不可变追加写 WAL 账本", "plain_name": "高危删除与发布拦截", "domain": "操作护栏", "owner": "control-plane", "owner_operator": "安全中心", "autonomy_level": "L0", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "强制拦截", "status": "ACTIVE", "verification": "trg_ledger_mutations_immutable (55000)" },
+        { "code": "G3", "name": "四门禁准入核验", "plain_name": "广告后净利 32.0% 底线保护", "domain": "利润护栏", "owner": "control-plane", "owner_operator": "财务核算", "autonomy_level": "L2", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "低于拦截", "status": "ACTIVE", "verification": "INTAKE/FINANCE/SANDBOX/E2E" },
+        { "code": "G4", "name": "R/E/M 证据分级与 L3 拦截", "plain_name": "违禁词与 UL/FCC/CE/RoHS 检查", "domain": "商品合规", "owner": "schemas", "owner_operator": "商品规范", "autonomy_level": "L2", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "违规拦截", "status": "ACTIVE", "verification": "pure M-grade L3 -> HTTP 422" },
+        { "code": "G5", "name": "4D 字段级例外规则", "plain_name": "0 元赠品定向白名单", "domain": "例外规则", "owner": "compliance_ops", "owner_operator": "商品规范", "autonomy_level": "L2", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "限期有效", "status": "ACTIVE", "verification": "#R-108 仅豁免单一字段" },
+        { "code": "G6", "name": "分母守恒对账方程", "plain_name": "商品说明超长保护", "domain": "平台限制", "owner": "control-plane", "owner_operator": "商品规范", "autonomy_level": "L2", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "超限拦截", "status": "ACTIVE", "verification": "260 - 148 - 84 + 10 = 38" },
+        { "code": "G7", "name": "游标分页全店覆盖", "plain_name": "纯主观建议不自动改店", "domain": "审批边界", "owner": "connectors", "owner_operator": "运营规范", "autonomy_level": "L3", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "必须确认", "status": "ACTIVE", "verification": "paginate_products cursor" },
+        { "code": "G8", "name": "GraphQL 2026-10 离线门禁", "plain_name": "上线前对比预览", "domain": "变更评审", "owner": "sandbox", "owner_operator": "运营规范", "autonomy_level": "L2", "evidence_grade": "E", "coverage_pct": 98, "enforce_mode": "默认开启", "status": "ACTIVE", "verification": "禁用高危突变 + 别名绕过拦截" },
+        { "code": "G9", "name": "零凭据入仓与 BFF 隔离", "plain_name": "修改留档与一键撤回", "domain": "操作留痕", "owner": "platform", "owner_operator": "财务核算", "autonomy_level": "L2", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "不可篡改", "status": "ACTIVE", "verification": "SECRET_SCAN_CLEAN" },
+        { "code": "G10", "name": "48h 延迟回读 Waitpoint", "plain_name": "上线后 7 天效果盯盘", "domain": "复核回访", "owner": "control-plane", "owner_operator": "评价分析", "autonomy_level": "L1", "evidence_grade": "E", "coverage_pct": 95, "enforce_mode": "自动回访", "status": "ACTIVE", "verification": "DELAY_REVERIFY expires_at=+48h" },
+        { "code": "G11", "name": "追加写秒级补偿回滚", "plain_name": "真实问题账目核对", "domain": "经营真实性", "owner": "control-plane", "owner_operator": "运营规范", "autonomy_level": "L1", "evidence_grade": "R", "coverage_pct": 100, "enforce_mode": "实时核验", "status": "ACTIVE", "verification": "after_hash == target.before_state_hash" }
+      ]
+    },
+    "proposals": {
+      "control_plane_by_store": {
+        "str_nordic_us": [
+          {
+            "proposal_id": "PROP-NA-2026-0101",
+            "entity_gid": "gid://shopify/Product/8951041303",
+            "sku_code": "SKU-NA-G01",
+            "market": "US",
+            "title": "香薰棉片赠品包 SKU-NA-G01 0 元字段例外与防超卖收口",
+            "plain_title": "香薰棉片随单赠品 0 元放行与库存防超卖",
+            "plain_gain_label": "预估每月守住 $9,800",
+            "plain_remaining_label": "剩余 16 小时 20 分钟",
+            "autonomy_level": "L2",
+            "status": "WAITING_APPROVAL",
+            "affected_sku_count": 3,
+            "waitpoint_timeout_label": "16h 20m",
+            "exception_rule_ref": "#R-108",
+            "before_snapshot_json": {
+              "sku": "SKU-NA-G01",
+              "aroma_pad_gift.price": 0.0,
+              "inventory_policy": "CONTINUE",
+              "compliance_badge": "pending_review",
+              "faq_jsonld_ready": false
+            },
+            "after_snapshot_json": {
+              "sku": "SKU-NA-G01",
+              "aroma_pad_gift.price": 0.0,
+              "inventory_policy": "DENY",
+              "compliance_badge": "exception_r108_scoped",
+              "faq_jsonld_ready": true
+            },
+            "dry_run_diff_json": {
+              "inventory_policy": { "before": "CONTINUE", "after": "DENY" },
+              "compliance_badge": { "before": "pending_review", "after": "exception_r108_scoped" },
+              "faq_jsonld_ready": { "before": false, "after": true }
+            },
+            "gate_results_json": [
+              { "gate_code": "INTAKE_COMPLIANCE", "passed": true, "detail": "UL/FCC 在效；#R-108 仅豁免 SKU-NA-G01 price=0，其余家电红线保持阻断" },
+              { "gate_code": "FINANCE_BOUNDARY", "passed": true, "detail": "CM3 35.4% -> 35.8%（守住 32.0% 下限）" },
+              { "gate_code": "SANDBOX_DIFF", "passed": true, "detail": "GraphQL 2026-10 离线语法校验通过，无禁用突变" },
+              { "gate_code": "E2E_READBACK", "passed": true, "detail": "沙箱预演回读哈希一致" }
+            ],
+            "evidences_json": [
+              { "evidence_id": "ev-r-108", "grade": "R", "source": "policy_field_exceptions/#R-108", "summary": "4D 例外规则 #R-108：仅豁免香薰棉片赠品 price=0，不豁免负库存与违规宣称" },
+              { "evidence_id": "ev-e-0101", "grade": "E", "source": "sandbox_readback/PROP-NA-2026-0101", "summary": "模拟下单确认主品与 0 元香薰赠品结算正常，0 个页面报错" }
+            ],
+            "cm3_impact_json": {
+              "delta_usd": 9800.0,
+              "delta_label": "+$9,800",
+              "cm3_before": 0.354,
+              "cm3_after": 0.358,
+              "floor": 0.32,
+              "exception_note": "aroma_pad_gift.price=0"
+            },
+            "plain_check_lights": [
+              { "label": "违禁词与家电规范通过", "passed": true, "detail": "仅放行香薰赠品 0 元价格，负库存与夸大除菌宣称仍严格拦截" },
+              { "label": "模拟下单结账实测通过", "passed": true, "detail": "主净化器与滤芯独立分拆，0 元赠品安全结算，0 个页面报错" },
+              { "label": "依据：真实差评与实测数据", "passed": true, "detail": "依据定向白名单 #R-108 及沙箱预演回读确认" }
+            ],
+            "plain_before_items": [
+              "香薰棉片赠品缺货时仍允许下单，存在超卖风险",
+              "0 元赠品未做定向白名单登记，易被低价检查拦截"
+            ],
+            "plain_after_items": [
+              "赠品缺货自动停止下单，避免漏发赔付",
+              "仅放行本款 0 元随单赠品，其余红线照常拦截"
+            ],
+            "e2e_replay_summary": {
+              "headline": "模拟下单结账实测通过（0 个页面报错）",
+              "passed": true,
+              "verified_at": "2026-12-30T14:40:00Z",
+              "checks": [
+                "AirPure H13 主机与 HEPA-13 双装滤芯在购物车独立分行",
+                "满减自动折扣生效后真实净利稳居 32.0% 红线之上",
+                "0 元香薰棉片赠品随主品安全带入，独立下单被拦截",
+                "结账页全程无报错，共检测 0 个页面报错"
+              ]
+            }
+          },
+          {
+            "proposal_id": "PROP-NA-2026-0102",
+            "entity_gid": "gid://shopify/Product/8951041301",
+            "sku_code": "SKU-NA-H13",
+            "market": "US",
+            "title": "AirPure H13 详情首段 CADR/分贝溯源定义与 FAQ JSON-LD 补齐",
+            "plain_title": "AirPure H13 净化器首段实测参数与常见问答补齐",
+            "plain_gain_label": "预估每月多赚 $21,600",
+            "plain_remaining_label": "剩余 19 小时 45 分钟",
+            "autonomy_level": "L2",
+            "status": "WAITING_APPROVAL",
+            "affected_sku_count": 6,
+            "waitpoint_timeout_label": "19h 45m",
+            "exception_rule_ref": null,
+            "before_snapshot_json": {
+              "opening_fact_summary": "",
+              "schema_product_present": false,
+              "schema_faq_present": false,
+              "verified_cadr_m3h": 420
+            },
+            "after_snapshot_json": {
+              "opening_fact_summary": "NordicAir AirPure H13 quiet bedroom air purifier, True HEPA-13, 420 m3/h CADR, 21dB sleep mode, UL & FCC certified.",
+              "schema_product_present": true,
+              "schema_faq_present": true,
+              "verified_cadr_m3h": 420
+            },
+            "dry_run_diff_json": {
+              "opening_fact_summary": { "before": "", "after": "NordicAir AirPure H13 quiet bedroom air purifier, True HEPA-13, 420 m3/h CADR, 21dB sleep mode, UL & FCC certified." },
+              "schema_product_present": { "before": false, "after": true },
+              "schema_faq_present": { "before": false, "after": true }
+            },
+            "gate_results_json": [
+              { "gate_code": "INTAKE_COMPLIANCE", "passed": true, "detail": "CADR 420 m3/h 与 21dB 数据 100% 源自 AHAM 实验室报告，无违规功效词" },
+              { "gate_code": "FINANCE_BOUNDARY", "passed": true, "detail": "零折扣改动，预计拉升自然搜索转化 +$21,600" },
+              { "gate_code": "SANDBOX_DIFF", "passed": true, "detail": "Metafield 单键 3.8KB，远低于 128KB 上限" },
+              { "gate_code": "E2E_READBACK", "passed": true, "detail": "渲染 DOM 结构化参数与问答完整" }
+            ],
+            "evidences_json": [
+              { "evidence_id": "ev-r-0102", "grade": "R", "source": "compliance_ops/cadr_lab_report", "summary": "HEPA-13 与 420 m3/h CADR 参数对齐第三方检测主档" },
+              { "evidence_id": "ev-e-0102", "grade": "E", "source": "geo_benchmark/2026-W52", "summary": "实测空气净化品类问答曝光缺口集中于首段实测参数" }
+            ],
+            "cm3_impact_json": {
+              "delta_usd": 21600.0,
+              "delta_label": "+$21,600",
+              "cm3_before": 0.354,
+              "cm3_after": 0.362,
+              "floor": 0.32
+            },
+            "plain_check_lights": [
+              { "label": "违禁词与家电规范通过", "passed": true, "detail": "全部参数与 UL/FCC 证书一致，无医疗或绝对化宣称" },
+              { "label": "模拟下单结账实测通过", "passed": true, "detail": "主品与滤芯加购分拆正常，0 个页面报错" },
+              { "label": "依据：真实差评与实测数据", "passed": true, "detail": "依据竞品曝光对标数据补齐首段摘要与问答" }
+            ],
+            "plain_before_items": [
+              "详情页首段缺少一句话核心风量与静音分贝总结",
+              "缺少常见滤芯更换与适用面积问答结构"
+            ],
+            "plain_after_items": [
+              "首段明确标出 HEPA-13、420 m3/h CADR、21dB 轻音及 UL/FCC 认证",
+              "补齐 6 条核心问答，提升自然搜索与智能导购推荐率"
+            ],
+            "e2e_replay_summary": {
+              "headline": "模拟下单结账实测通过（0 个页面报错）",
+              "passed": true,
+              "verified_at": "2026-12-30T14:40:00Z",
+              "checks": [
+                "AirPure H13 单机与双机套装切换结算正常",
+                "自动折扣与 0 元香薰赠品核验无误",
+                "手机端首屏参数卡与问答折叠正常，0 个页面报错"
+              ]
+            }
+          },
+          {
+            "proposal_id": "PROP-NA-2026-0103",
+            "entity_gid": "gid://shopify/DiscountAutomaticNode/7109248811",
+            "sku_code": "SKU-NA-M08",
+            "market": "US",
+            "title": "紧急利润止损：NordicMist 便携加湿器关闭叠券并封顶 12%",
+            "plain_title": "紧急止损：收紧 NordicMist 加湿器叠券上限至 12%",
+            "plain_gain_label": "预估每月挽回 $13,400",
+            "plain_remaining_label": "剩余 02 小时 10 分钟",
+            "autonomy_level": "L2",
+            "status": "WAITING_APPROVAL",
+            "affected_sku_count": 4,
+            "waitpoint_timeout_label": "02h 10m",
+            "exception_rule_ref": null,
+            "is_urgent_ad_stop": true,
+            "before_snapshot_json": {
+              "combines_order_discounts": true,
+              "discount_pct": 18,
+              "projected_cm3_pct": 30.4
+            },
+            "after_snapshot_json": {
+              "combines_order_discounts": false,
+              "discount_pct": 12,
+              "projected_cm3_pct": 34.6
+            },
+            "dry_run_diff_json": {
+              "combines_order_discounts": { "before": true, "after": false },
+              "discount_pct": { "before": 18, "after": 12 },
+              "projected_cm3_pct": { "before": 30.4, "after": 34.6 }
+            },
+            "gate_results_json": [
+              { "gate_code": "INTAKE_COMPLIANCE", "passed": true, "detail": "仅调整活动折扣上限，不触碰在售商品状态" },
+              { "gate_code": "FINANCE_BOUNDARY", "passed": true, "detail": "收紧后真实净利 34.6% 回到 32.0% 安全底线之上" },
+              { "gate_code": "SANDBOX_DIFF", "passed": true, "detail": "仅影响便携加湿器冬季促销组 4 个商品" },
+              { "gate_code": "E2E_READBACK", "passed": true, "detail": "结账尝试二次叠券已被准确阻断，0 报错" }
+            ],
+            "evidences_json": [
+              { "evidence_id": "ev-e-0103", "grade": "E", "source": "finance_ops/promo_stacking", "summary": "近 7 天 168 笔叠券订单实测 CM3 仅 30.4%，击穿 32.0% 底线" },
+              { "evidence_id": "ev-r-0103", "grade": "R", "source": "brand_pack/cm3_floor_32pct", "summary": "NordicAir 财务护栏硬性要求券后 CM3 >= 32.0%" }
+            ],
+            "cm3_impact_json": {
+              "delta_usd": 13400.0,
+              "delta_label": "+$13,400",
+              "cm3_before": 0.304,
+              "cm3_after": 0.346,
+              "floor": 0.32
+            },
+            "plain_check_lights": [
+              { "label": "违禁词与家电规范通过", "passed": true, "detail": "仅收紧活动折扣规则，商品主档零改动" },
+              { "label": "模拟下单结账实测通过", "passed": true, "detail": "单层 12% 优惠计算准确，尝试叠券自动提示封顶" },
+              { "label": "依据：真实差评与实测数据", "passed": true, "detail": "基于 168 笔冬季订单真实净利核算" }
+            ],
+            "plain_before_items": [
+              "允许活动折扣与联盟码叠加至 18%",
+              "广告后真实净利 30.4%，低于 32.0% 安全底线"
+            ],
+            "plain_after_items": [
+              "关闭二次叠券，单层封顶 12% 优惠",
+              "广告后真实净利恢复至 34.6%，稳守 32.0% 底线"
+            ],
+            "e2e_replay_summary": {
+              "headline": "模拟下单结账实测通过（0 个页面报错）",
+              "passed": true,
+              "verified_at": "2026-12-30T14:40:00Z",
+              "checks": [
+                "单层 12% 折扣金额准确无误差",
+                "尝试叠加外部折扣码被安全拦截",
+                "结账页全程无报错，共检测 0 个页面报错"
+              ]
+            }
+          },
+          {
+            "proposal_id": "PROP-NA-2026-0104",
+            "entity_gid": "gid://shopify/Product/8951041301",
+            "sku_code": "SKU-NA-H13",
+            "market": "US",
+            "title": "AirPure H13 详情首屏增补滤芯塑料膜拆封三步指引",
+            "plain_title": "AirPure H13 首屏补齐滤芯撕膜说明，降低风量误解退货",
+            "plain_gain_label": "预估每月省下 $11,200",
+            "plain_remaining_label": "剩余 26 小时 15 分钟",
+            "autonomy_level": "L2",
+            "status": "WAITING_APPROVAL",
+            "affected_sku_count": 4,
+            "waitpoint_timeout_label": "26h 15m",
+            "exception_rule_ref": null,
+            "before_snapshot_json": {
+              "filter_unwrap_notice": "buried_in_manual",
+              "return_rate_pct": 4.9
+            },
+            "after_snapshot_json": {
+              "filter_unwrap_notice": "pdp_hero_3_step_card",
+              "return_rate_pct": 2.4
+            },
+            "dry_run_diff_json": {
+              "filter_unwrap_notice": { "before": "buried_in_manual", "after": "pdp_hero_3_step_card" }
+            },
+            "gate_results_json": [
+              { "gate_code": "INTAKE_COMPLIANCE", "passed": true, "detail": "仅新增开机撕膜操作指引，无夸大功效描述" },
+              { "gate_code": "FINANCE_BOUNDARY", "passed": true, "detail": "减少误解退货损耗，预计每月挽回 $11,200" },
+              { "gate_code": "SANDBOX_DIFF", "passed": true, "detail": "仅更新详情页开机指引区块，可秒级撤回" },
+              { "gate_code": "E2E_READBACK", "passed": true, "detail": "手机与桌面端首屏卡片显示清晰，0 报错" }
+            ],
+            "evidences_json": [
+              { "evidence_id": "ev-e-0104", "grade": "E", "source": "voc_audit_ops/filter_plastic_wrap", "summary": "近 14 天 38 条差评反馈风量偏弱，实测均因未拆滤芯密封膜" },
+              { "evidence_id": "ev-r-0104", "grade": "R", "source": "sop_basis/BASIS-HEPA-UNWRAP-GUIDE", "summary": "已验证 1,420 单样本，首屏补指引可降退货率 3.4%" }
+            ],
+            "cm3_impact_json": {
+              "delta_usd": 11200.0,
+              "delta_label": "+$11,200",
+              "cm3_before": 0.354,
+              "cm3_after": 0.361,
+              "floor": 0.32
+            },
+            "plain_check_lights": [
+              { "label": "违禁词与家电规范通过", "passed": true, "detail": "操作说明直观客观，符合 UL/FCC 使用指引" },
+              { "label": "模拟下单结账实测通过", "passed": true, "detail": "主品与滤芯加购正常，0 个页面报错" },
+              { "label": "依据：真实差评与实测数据", "passed": true, "detail": "依据近 14 天 38 条真实评价归因制定" }
+            ],
+            "plain_before_items": [
+              "滤芯塑封膜拆封说明藏在说明书末页",
+              "部分用户未撕膜开机误以为风量不足申请退货"
+            ],
+            "plain_after_items": [
+              "首屏醒目展示“旋开底盖→撕除塑封膜→装回开机”三步图示",
+              "预计将误解退货占比从 39% 压降至 15% 以内"
+            ],
+            "e2e_replay_summary": {
+              "headline": "模拟下单结账实测通过（0 个页面报错）",
+              "passed": true,
+              "verified_at": "2026-12-30T14:40:00Z",
+              "checks": [
+                "首屏三步撕膜提示在手机与桌面端加载正常",
+                "价格、折扣与赠品结算无变化",
+                "全流程 0 个页面报错"
+              ]
+            }
+          },
+          {
+            "proposal_id": "PROP-NA-2026-0105",
+            "entity_gid": "gid://shopify/Product/8951041302",
+            "sku_code": "SKU-NA-FLT2",
+            "market": "US",
+            "title": "HEPA-13 滤芯规格写法统一与 16 张副图语义描述补全",
+            "plain_title": "HEPA-13 滤芯属性写法统一与副图说明补全",
+            "plain_gain_label": "预估每月增收 $7,900",
+            "plain_remaining_label": "剩余 06 小时 30 分钟",
+            "autonomy_level": "L3",
+            "status": "WAITING_APPROVAL",
+            "affected_sku_count": 12,
+            "waitpoint_timeout_label": "06h 30m",
+            "exception_rule_ref": null,
+            "before_snapshot_json": {
+              "filter_grade_variants": ["H13", "True HEPA 13", "HEPA-13"],
+              "missing_alt_images": 16
+            },
+            "after_snapshot_json": {
+              "filter_grade_variants": ["HEPA-13"],
+              "missing_alt_images": 0
+            },
+            "dry_run_diff_json": {
+              "filter_grade_variants": { "before": ["H13", "True HEPA 13", "HEPA-13"], "after": ["HEPA-13"] },
+              "missing_alt_images": { "before": 16, "after": 0 }
+            },
+            "gate_results_json": [
+              { "gate_code": "INTAKE_COMPLIANCE", "passed": true, "detail": "R 级规格标准化校验通过，无禁用词" },
+              { "gate_code": "FINANCE_BOUNDARY", "passed": true, "detail": "零改价，不影响 32.0% CM3 底线" },
+              { "gate_code": "SANDBOX_DIFF", "passed": true, "detail": "可逆清洗配方附完整 SHA-256 回滚快照" },
+              { "gate_code": "E2E_READBACK", "passed": true, "detail": "L3 护栏预检通过，挂入 48h 延迟回读" }
+            ],
+            "evidences_json": [
+              { "evidence_id": "ev-r-0105", "grade": "R", "source": "refine_ops/hepa_attribute_recipe", "summary": "归并 3 组滤芯同义写法并对齐标准配件类目" },
+              { "evidence_id": "ev-e-0105", "grade": "E", "source": "visual_theme_ops/alt_coverage", "summary": "补全 16 张副图描述后无障碍覆盖率达 100%" }
+            ],
+            "cm3_impact_json": {
+              "delta_usd": 7900.0,
+              "delta_label": "+$7,900",
+              "cm3_before": 0.354,
+              "cm3_after": 0.357,
+              "floor": 0.32
+            },
+            "plain_check_lights": [
+              { "label": "违禁词与家电规范通过", "passed": true, "detail": "全部滤芯规格与副图说明核验通过" },
+              { "label": "模拟下单结账实测通过", "passed": true, "detail": "筛选与加购正常，0 个页面报错" },
+              { "label": "依据：真实差评与实测数据", "passed": true, "detail": "依据属性聚类扫描与图片无障碍巡检制定" }
+            ],
+            "plain_before_items": [
+              "同一款 HEPA-13 滤芯混用 H13 / True HEPA 13 等 3 种写法",
+              "16 张配件副图缺少文字说明"
+            ],
+            "plain_after_items": [
+              "统一为 HEPA-13 标准标签，方便老客快速找对替换芯",
+              "补齐 16 张副图文字描述，搜索识别覆盖率 100%"
+            ],
+            "e2e_replay_summary": {
+              "headline": "模拟下单结账实测通过（0 个页面报错）",
+              "passed": true,
+              "verified_at": "2026-12-30T14:40:00Z",
+              "checks": [
+                "滤芯筛选与适配型号匹配准确",
+                "自动折扣与结账流程正常",
+                "全流程 0 个页面报错"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "catalog": {
+      "skus_by_store": {
+        "str_nordic_us": [
+          {
+            "sku": "SKU-NA-H13",
+            "product_name": "AirPure H13 静音空气净化器",
+            "product_type": "空气净化器",
+            "entity_gid": "gid://shopify/Product/8951041301",
+            "price": "239.99",
+            "inventory_quantity": 215,
+            "title": "NordicAir AirPure H13 Quiet Bedroom Air Purifier",
+            "description": "True HEPA-13 bedroom air purifier with 420 m3/h CADR and 21dB sleep mode, UL and FCC certified.",
+            "target_markets": ["US"],
+            "certifications": [
+              { "cert_type": "UL", "certificate_id": "UL-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" },
+              { "cert_type": "FCC", "certificate_id": "FCC-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "H13", "cadr_m3h": 420, "noise_db_sleep": 21 },
+            "verified_spec_source": { "hepa_grade": "H13", "cadr_m3h": 420, "noise_db_sleep": 21 },
+            "required_specs": ["hepa_grade", "cadr_m3h"],
+            "metafields": [{ "namespace": "custom", "key": "lab_report", "value": "AHAM-CADR-420 / UL-2026 / 21dB" }],
+            "exceptions": [],
+            "display_note": "UL/FCC 认证与 CADR 420 实验室参数齐全，正常在售",
+            "suggested_action": "查看详情"
+          },
+          {
+            "sku": "SKU-NA-FLT2",
+            "product_name": "HEPA-13 滤芯 2 件装",
+            "product_type": "原厂替换耗材",
+            "entity_gid": "gid://shopify/Product/8951041302",
+            "price": "59.99",
+            "inventory_quantity": 480,
+            "title": "NordicAir True HEPA-13 Replacement Filter 2-Pack",
+            "description": "Official 3-stage HEPA-13 and activated carbon filter refill pack compatible with AirPure H13.",
+            "target_markets": ["US"],
+            "certifications": [
+              { "cert_type": "UL", "certificate_id": "UL-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" },
+              { "cert_type": "FCC", "certificate_id": "FCC-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "H13", "cadr_m3h": 420, "pack_qty": 2 },
+            "verified_spec_source": { "hepa_grade": "H13", "cadr_m3h": 420, "pack_qty": 2 },
+            "required_specs": ["hepa_grade", "cadr_m3h"],
+            "metafields": [{ "namespace": "custom", "key": "refill_cycle", "value": "60-90 days recommended replacement" }],
+            "exceptions": [],
+            "display_note": "60–90 天高毛利核心耗材，支持一键生成草稿或订阅",
+            "suggested_action": "生成草稿"
+          },
+          {
+            "sku": "SKU-NA-G01",
+            "product_name": "香薰棉片赠品包（#R-108）",
+            "product_type": "随单赠品",
+            "entity_gid": "gid://shopify/Product/8951041303",
+            "price": "0",
+            "inventory_quantity": 520,
+            "title": "NordicAir Natural Aroma Diffuser Cotton Pads Gift Pack",
+            "description": "Complimentary aroma cotton pad gift pack bundled with AirPure H13 purifier orders.",
+            "target_markets": ["US"],
+            "certifications": [
+              { "cert_type": "UL", "certificate_id": "UL-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" },
+              { "cert_type": "FCC", "certificate_id": "FCC-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "N/A-ACCESSORY", "cadr_m3h": 0 },
+            "verified_spec_source": { "hepa_grade": "N/A-ACCESSORY", "cadr_m3h": 0 },
+            "required_specs": ["hepa_grade", "cadr_m3h"],
+            "metafields": [{ "namespace": "custom", "key": "bundle_note", "value": "gift-only #R-108" }],
+            "exceptions": [
+              {
+                "exception_id": "#R-108",
+                "tenant_id": "tnt_nordic_home",
+                "store_id": "str_nordic_us",
+                "entity_selector": { "sku": "SKU-NA-G01" },
+                "rule_code": "PRICE_NON_POSITIVE",
+                "target_field": "price",
+                "reason_code": "GIFT_WITH_PURCHASE",
+                "approved_by": "s.lind@nordicair.ops",
+                "expires_at": "2027-06-28T14:00:00+00:00"
+              }
+            ],
+            "display_note": "0 元香薰棉片赠品已按例外规则 #R-108 定向放行",
+            "suggested_action": "正常在售免检"
+          },
+          {
+            "sku": "SKU-NA-M08",
+            "product_name": "NordicMist 便携加湿器（待补参数）",
+            "product_type": "空气加湿器",
+            "entity_gid": "gid://shopify/Product/8951041304",
+            "price": "89.99",
+            "inventory_quantity": 92,
+            "title": "NordicAir NordicMist Portable Cool Mist Humidifier",
+            "description": "Compact ultrasonic cool mist humidifier with whisper-quiet bedroom operation.",
+            "target_markets": ["US"],
+            "certifications": [
+              { "cert_type": "UL", "certificate_id": "UL-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" },
+              { "cert_type": "FCC", "certificate_id": "FCC-NA-2026-01", "market": "US", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "NONE" },
+            "verified_spec_source": { "hepa_grade": "NONE" },
+            "required_specs": ["hepa_grade", "cadr_m3h", "tank_capacity_ml"],
+            "metafields": [{ "namespace": "custom", "key": "spec_status", "value": "pending-lab-report" }],
+            "exceptions": [],
+            "display_note": "缺少水箱容量与加湿量实验室溯源参数，系统禁止直接上架",
+            "suggested_action": "补全核验参数后再送审"
+          }
+        ],
+        "str_nordic_eu": [
+          {
+            "sku": "SKU-NA-EU-H13",
+            "product_name": "AirPure H13 欧洲静音净化器 (DE/SE)",
+            "product_type": "空气净化器",
+            "entity_gid": "gid://shopify/Product/8952041301",
+            "price": "220.79",
+            "inventory_quantity": 160,
+            "title": "NordicAir AirPure H13 Luftreiniger (220V EU/CE/RoHS)",
+            "description": "Quiet True HEPA-13 purifier with 420 m3/h CADR, EU CEE 7/7 plug, CE and RoHS certified.",
+            "target_markets": ["EU"],
+            "certifications": [
+              { "cert_type": "CE", "certificate_id": "CE-NA-EU-2026-01", "market": "EU", "expires_at": "2027-06-28T14:00:00+00:00" },
+              { "cert_type": "ROHS", "certificate_id": "ROHS-NA-EU-2026-01", "market": "EU", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "H13", "cadr_m3h": 420, "plug_type": "EU CEE 7/7 220V" },
+            "verified_spec_source": { "hepa_grade": "H13", "cadr_m3h": 420, "plug_type": "EU CEE 7/7 220V" },
+            "required_specs": ["hepa_grade", "cadr_m3h", "plug_type"],
+            "metafields": [{ "namespace": "custom", "key": "vat_ioss_note", "value": "DE 19% inkl. MwSt. / SE 25% moms / CE+RoHS ready" }],
+            "exceptions": [],
+            "market_tags": ["DE", "SE", "FR", "CE", "ROHS", "VAT/IOSS"],
+            "display_note": "CE/RoHS 与 220V 欧标插头齐全，€220.79 含税就绪",
+            "suggested_action": "生成草稿"
+          },
+          {
+            "sku": "SKU-NA-EU-M08",
+            "product_name": "NordicMist 欧洲版加湿器 (缺 RoHS)",
+            "product_type": "空气加湿器",
+            "entity_gid": "gid://shopify/Product/8952041302",
+            "price": "89.00",
+            "inventory_quantity": 75,
+            "title": "NordicAir NordicMist Luftbefeuchter (EU)",
+            "description": "Compact bedroom cool mist humidifier prepared for DE/SE/FR awaiting RoHS declaration.",
+            "target_markets": ["EU"],
+            "certifications": [
+              { "cert_type": "CE", "certificate_id": "CE-NA-EU-2026-02", "market": "EU", "expires_at": "2027-06-28T14:00:00+00:00" }
+            ],
+            "specs": { "hepa_grade": "NONE", "cadr_m3h": 180 },
+            "verified_spec_source": { "hepa_grade": "NONE", "cadr_m3h": 180 },
+            "required_specs": ["hepa_grade", "cadr_m3h"],
+            "metafields": [{ "namespace": "custom", "key": "vat_ioss_note", "value": "EU VAT inclusive / RoHS certificate pending" }],
+            "exceptions": [],
+            "market_tags": ["DE", "SE", "缺ROHS", "VAT/IOSS"],
+            "display_note": "欧洲站 €89.00 缺少 RoHS 检测声明编号，已阻断上架",
+            "suggested_action": "上传 RoHS 编号后再审"
+          }
+        ]
+      },
+      "attribute_rows": [
+        { "row_id": "NA-ATTR-001", "sku": "SKU-NA-FLT2-01", "attribute_group": "filter_grade", "attribute_value": "HEPA-13" },
+        { "row_id": "NA-ATTR-002", "sku": "SKU-NA-FLT2-02", "attribute_group": "filter_grade", "attribute_value": "HEPA-13" },
+        { "row_id": "NA-ATTR-003", "sku": "SKU-NA-FLT2-03", "attribute_group": "filter_grade", "attribute_value": "hepa 13" },
+        { "row_id": "NA-ATTR-004", "sku": "SKU-NA-FLT2-04", "attribute_group": "filter_grade", "attribute_value": "hepa 13" },
+        { "row_id": "NA-ATTR-005", "sku": "SKU-NA-FLT2-05", "attribute_group": "filter_grade", "attribute_value": "13 HEPA" },
+        { "row_id": "NA-ATTR-006", "sku": "SKU-NA-FLT2-06", "attribute_group": "filter_grade", "attribute_value": "HEPA_13" },
+        { "row_id": "NA-ATTR-007", "sku": "SKU-NA-PWR-07", "attribute_group": "power_spec", "attribute_value": "220V EU Plug" },
+        { "row_id": "NA-ATTR-008", "sku": "SKU-NA-PWR-08", "attribute_group": "power_spec", "attribute_value": "220V EU Plug" },
+        { "row_id": "NA-ATTR-009", "sku": "SKU-NA-PWR-09", "attribute_group": "power_spec", "attribute_value": "220v eu-plug" },
+        { "row_id": "NA-ATTR-010", "sku": "SKU-NA-PWR-10", "attribute_group": "power_spec", "attribute_value": "EU Plug 220V" }
+      ],
+      "duplicate_recipes": [
+        { "recipe_id": "RCP-NA-01", "attribute_name": "滤芯等级 · HEPA-13", "raw_values": ["HEPA-13", "hepa 13", "13 HEPA", "HEPA_13"], "merged_value": "HEPA-13", "affected_skus": 14, "status": "PENDING" },
+        { "recipe_id": "RCP-NA-02", "attribute_name": "机身配色 · 雾面北欧白", "raw_values": ["Nordic White", "Matte Wht", "Arctic White"], "merged_value": "Nordic Matte White", "affected_skus": 9, "status": "PENDING" },
+        { "recipe_id": "RCP-NA-03", "attribute_name": "插头规格 · 欧标 220V", "raw_values": ["220V EU Plug", "220v eu-plug", "EU Plug 220V"], "merged_value": "EU CEE 7/7 (220V)", "affected_skus": 8, "status": "PENDING" },
+        { "recipe_id": "RCP-NA-04", "attribute_name": "替换装数量 · 2 件装", "raw_values": ["2-Pack", "Twin Pack", "2 Pack"], "merged_value": "2-Pack", "affected_skus": 6, "status": "PENDING" }
+      ],
+      "image_compliance": [
+        { "sku": "SKU-NA-H13", "product_name": "AirPure H13 静音空气净化器", "resolution": "1600×1600", "background_check": "干净无杂物", "text_overlay_check": "无夸大标语", "status": "PASS", "status_label": "合格", "note": "首图与卧室分贝实测图均达标" },
+        { "sku": "SKU-NA-FLT2", "product_name": "HEPA-13 滤芯 2 件装", "resolution": "1500×1500", "background_check": "干净无杂物", "text_overlay_check": "已标拆封撕膜提示", "status": "PASS", "status_label": "合格", "note": "三层滤网剖面清晰无杂物" },
+        { "sku": "SKU-NA-G01", "product_name": "香薰棉片赠品包（#R-108）", "resolution": "1200×1200", "background_check": "干净无杂物", "text_overlay_check": "已标注赠品", "status": "PASS", "status_label": "合格", "note": "赠品标识清晰不误导" },
+        { "sku": "SKU-NA-M08", "product_name": "NordicMist 便携加湿器", "resolution": "820×820", "background_check": "背景偏暗", "text_overlay_check": "需补参数角标", "status": "NEEDS_FIX", "status_label": "待补拍", "note": "清晰度不足 1000px，建议重拍纯白底原图" }
+      ],
+      "eu_localization_items": [
+        { "sku": "SKU-NA-EU-H13", "product_name": "AirPure H13 静音净化器", "price_display": "€220.79", "target_market": "DE", "market_label": "德国 · DE", "compliance_status": "READY", "status_label": "可上架", "issue_note": "CE/RoHS、德语说明书与 220V 欧标插头全部核验通过", "action_label": "查看详情" },
+        { "sku": "SKU-NA-EU-M08", "product_name": "NordicMist 便携加湿器", "price_display": "€89.00", "target_market": "FR", "market_label": "法国 · FR", "compliance_status": "BLOCKED", "status_label": "禁止上架", "issue_note": "缺少 RoHS 检测编号与法语 WEEE 回收说明", "action_label": "补充资质" },
+        { "sku": "SKU-NA-EU-FLT2", "product_name": "HEPA-13 滤芯 2 件装", "price_display": "€55.19", "target_market": "EU", "market_label": "全欧洲", "compliance_status": "READY", "status_label": "可上架", "issue_note": "VAT/IOSS 含税标价与德瑞法三语拆膜提示齐全", "action_label": "查看详情" }
+      ]
+    },
+    "strategy_media": {
+      "hero_sku": "SKU-NA-H13",
+      "product_name": "AirPure H13 静音空气净化器",
+      "entity_gid": "gid://shopify/Product/8951041301",
+      "core_selling_point": "21dB 卧室级轻音 · 真 H13 滤网 12 分钟整屋焕新",
+      "breakeven_est_usd": "141.18",
+      "base_band_edges_usd": ["99", "149", "199", "249", "299", "349"],
+      "base_competitor_prices_usd": [
+        "109", "115", "119", "129", "135", "139",
+        "159", "165", "169", "179", "185", "189",
+        "219",
+        "259", "269", "279", "289",
+        "309", "319", "339"
+      ],
+      "gift_exception_ref": "#R-108",
+      "sku_roles": [
+        {
+          "role": "MAIN",
+          "role_label": "主推单品",
+          "sku": "SKU-NA-H13",
+          "title": "AirPure H13 静音空气净化器（单机）",
+          "unit_cogs": "86.00",
+          "fulfillment_cost": "22.00",
+          "payment_fee_rate": "0.029",
+          "ad_cost_rate": "0.071",
+          "target_price": "239.99",
+          "coupon_discount_pct": "15.0"
+        },
+        {
+          "role": "BUNDLE",
+          "role_label": "全屋套装",
+          "sku": "SKU-NA-H13-BND",
+          "title": "AirPure H13 客厅+卧室双机套装",
+          "unit_cogs": "156.00",
+          "fulfillment_cost": "34.00",
+          "payment_fee_rate": "0.029",
+          "ad_cost_rate": "0.071",
+          "target_price": "419.99",
+          "coupon_discount_pct": "15.0"
+        },
+        {
+          "role": "GIFT",
+          "role_label": "随单赠品",
+          "sku": "SKU-NA-G01",
+          "title": "香薰棉片随单礼（#R-108）",
+          "unit_cogs": "4.80",
+          "fulfillment_cost": "2.40",
+          "payment_fee_rate": "0.029",
+          "ad_cost_rate": "0.071",
+          "target_price": "0.00",
+          "coupon_discount_pct": "0.0"
+        },
+        {
+          "role": "ACCESSORY",
+          "role_label": "高毛利耗材",
+          "sku": "SKU-NA-FLT2",
+          "title": "HEPA-13 原厂滤芯 2 件替换装",
+          "unit_cogs": "14.50",
+          "fulfillment_cost": "6.50",
+          "payment_fee_rate": "0.029",
+          "ad_cost_rate": "0.071",
+          "target_price": "59.99",
+          "coupon_discount_pct": "10.0"
+        }
+      ],
+      "main_image_specs": [
+        { "slot": 1, "title": "主图 01 · 白底全景", "scene_label": "纯白底首图 · 北欧极简圆柱静音机身", "rgb": [30, 57, 50] },
+        { "slot": 2, "title": "主图 02 · 21dB 卧室静音", "scene_label": "床头实测 21 分贝轻音睡眠档曲线", "rgb": [39, 71, 63] },
+        { "slot": 3, "title": "主图 03 · 360° 真 H13 滤网", "scene_label": "初效+H13+活性炭三层环形过滤剖面", "rgb": [0, 98, 65] },
+        { "slot": 4, "title": "主图 04 · 420 CADR 换气", "scene_label": "12 分钟整屋空气循环面积示意", "rgb": [203, 162, 88] },
+        { "slot": 5, "title": "主图 05 · 开机撕膜指引", "scene_label": "三步拆封滤芯塑料保护膜防误用图解", "rgb": [42, 74, 65] },
+        { "slot": 6, "title": "主图 06 · 配件与赠品全家福", "scene_label": "主机+预装滤芯+香薰棉片赠品清单", "rgb": [49, 76, 68] },
+        { "slot": 7, "title": "主图 07 · PM2.5 激光感应", "scene_label": "顶部三色空气质量灯环与自动风速", "rgb": [66, 98, 86] },
+        { "slot": 8, "title": "主图 08 · 60-90 天滤芯换新", "scene_label": "旋钮快拆换芯与低功耗节能参数", "rgb": [28, 66, 56] },
+        { "slot": 9, "title": "主图 09 · UL/FCC/CE 资质", "scene_label": "北美 UL/FCC 与欧盟 CE/RoHS 电气背书", "rgb": [84, 118, 102] }
+      ],
+      "short_videos": [
+        {
+          "video_id": "VID-H13-01",
+          "title": "21dB 卧室睡眠档静音实测",
+          "aspect_ratio": "9:16",
+          "segments": [
+            { "phase": "hook", "time_range_label": "0–3s", "duration_sec": 3.0, "visual_note": "深夜卧室床头分贝仪特写稳定 21dB", "voiceover_script": "净化器半夜嗡嗡响睡不着？" },
+            { "phase": "comparison", "time_range_label": "4–10s", "duration_sec": 7.0, "visual_note": "左侧传统风扇噪音对比右侧 AirPure H13 轻音曲线与灭灯模式", "voiceover_script": "AirPure H13 睡眠档低至二十一分贝，关闭指示灯仍保持整屋轻柔循环。" },
+            { "phase": "cta", "time_range_label": "11–15s", "duration_sec": 5.0, "visual_note": "展示适用面积卡与 UL/FCC 认证标识", "voiceover_script": "点击核对房间面积推荐型号，享原厂滤芯组合。" }
+          ]
+        },
+        {
+          "video_id": "VID-H13-02",
+          "title": "首次开机 10 秒撕膜换芯演示",
+          "aspect_ratio": "9:16",
+          "segments": [
+            { "phase": "hook", "time_range_label": "0–3s", "duration_sec": 3.0, "visual_note": "拆开底座取出带透明密封袋的新滤芯特写", "voiceover_script": "新机开机风量偏小？先检查这一步。" },
+            { "phase": "comparison", "time_range_label": "4–10s", "duration_sec": 7.0, "visual_note": "撕除塑料袋装回后纸巾风力测试立刻强劲", "voiceover_script": "旋开底座撕掉滤芯塑料保护膜，三百六十度进风顺畅，十二分钟整屋焕新。" },
+            { "phase": "cta", "time_range_label": "11–15s", "duration_sec": 5.0, "visual_note": "HEPA-13 双装滤芯替换装与 60-90 天提醒图标", "voiceover_script": "加购双装原厂滤芯更划算，点击查看详情。" }
+          ]
+        },
+        {
+          "video_id": "VID-H13-03",
+          "title": "客厅宠物浮毛与油烟快速净化",
+          "aspect_ratio": "9:16",
+          "segments": [
+            { "phase": "hook", "time_range_label": "0–3s", "duration_sec": 3.0, "visual_note": "阳光下客厅浮毛与激光感应灯环变红自动提速", "voiceover_script": "养宠家庭客厅浮毛异味怎么解决？" },
+            { "phase": "comparison", "time_range_label": "4–10s", "duration_sec": 7.0, "visual_note": "三层滤网吸附浮毛与活性炭去味演示，数值从红转绿", "voiceover_script": "真 H13 复合活性炭滤网配合四百二十大风量，自动识别空气变化快速净味。" },
+            { "phase": "cta", "time_range_label": "11–15s", "duration_sec": 5.0, "visual_note": "双机全屋套装与香薰棉片赠品清单画面", "voiceover_script": "客厅卧室双机套装附送香薰棉片，立即对比配置。" }
+          ]
+        }
+      ]
+    },
+    "growth_voc": {
+      "campaigns_by_store": {
+        "str_nordic_us": [
+          { "campaign_id": "CMP-NA-META-M08", "channel": "Meta", "campaign_name": "Meta · 冬季加湿器宽泛词组 (SKU-NA-M08)", "sku": "SKU-NA-M08", "spend_7d_usd": 8400.0, "platform_roas": 2.45, "real_net_margin_ratio": 0.242, "inventory_days": 1.5, "stock_units": 24 },
+          { "campaign_id": "CMP-NA-GOOGLE-H13", "channel": "Google", "campaign_name": "Google · AirPure H13 卧室静音词", "sku": "SKU-NA-H13", "spend_7d_usd": 9200.0, "platform_roas": 4.35, "real_net_margin_ratio": 0.371, "inventory_days": 24.0, "stock_units": 215 },
+          { "campaign_id": "CMP-NA-TIKTOK-FLT2", "channel": "TikTok", "campaign_name": "TikTok · HEPA-13 换芯实测视频", "sku": "SKU-NA-FLT2", "spend_7d_usd": 4600.0, "platform_roas": 4.82, "real_net_margin_ratio": 0.448, "inventory_days": 38.0, "stock_units": 480 }
+        ],
+        "str_nordic_eu": [
+          { "campaign_id": "CMP-NA-EU-GOOGLE-DE", "channel": "Google", "campaign_name": "Google DE · AirPure H13 德语静音词", "sku": "SKU-NA-EU-H13", "spend_7d_usd": 5100.0, "platform_roas": 4.1, "real_net_margin_ratio": 0.364, "inventory_days": 20.0, "stock_units": 160 },
+          { "campaign_id": "CMP-NA-EU-META-M08", "channel": "Meta", "campaign_name": "Meta FR · NordicMist 加湿器组", "sku": "SKU-NA-EU-M08", "spend_7d_usd": 1900.0, "platform_roas": 2.65, "real_net_margin_ratio": 0.268, "inventory_days": 0.0, "stock_units": 0 }
+        ]
+      },
+      "funnel_steps_by_store": {
+        "str_nordic_us": [
+          { "step_order": 1, "label": "进站流量", "metric_value_label": "+5.6%", "delta_pct": 5.6, "note_plain": "静音空气净化器旺季自然与付费流量稳步提升" },
+          { "step_order": 2, "label": "详情页转化", "metric_value_label": "-14.2%", "delta_pct": -14.2, "note_plain": "买家在适用房间面积与滤芯年耗材成本处停留犹豫最多" },
+          { "step_order": 3, "label": "加购率", "metric_value_label": "-1.8%", "delta_pct": -1.8, "note_plain": "主品加购平稳，连带双装滤芯加购仍有上升空间" },
+          { "step_order": 4, "label": "支付成功率", "metric_value_label": "98.8%", "delta_pct": null, "is_rate_absolute": true, "note_plain": "收款与分期通道稳定" },
+          { "step_order": 5, "label": "客单价", "metric_value_label": "$248.40", "delta_pct": null, "is_rate_absolute": true, "note_plain": "主品搭配原厂滤芯拉高客单价" }
+        ]
+      },
+      "voc_clusters_by_store": {
+        "str_nordic_us": [
+          {
+            "cluster_id": "VOC-NA-UNWRAP",
+            "sku": "SKU-NA-H13",
+            "product_name": "AirPure H13",
+            "issue_phrase": "误以为风量偏弱（未撕滤芯塑料膜）",
+            "review_count": 38,
+            "category": "misunderstanding",
+            "sample_quotes": ["刚开机几乎没有风，拆开底座才发现滤芯套着塑料袋", "撕膜提醒写在说明书背面太不显眼了"],
+            "root_cause_plain": "详情首屏缺少首次开机前拆除滤芯塑料保护膜的显性图示",
+            "current_pdp_copy": "AirPure H13 comes with a pre-installed HEPA-13 filter.",
+            "suggested_pdp_copy": "首次使用前请旋开底座并撕除预装 HEPA-13 滤芯外的密封塑料保护袋，即可释放 420 m3/h 全效风量。",
+            "estimated_monthly_saving_usd": 5400.0
+          },
+          {
+            "cluster_id": "VOC-NA-LED",
+            "sku": "SKU-NA-H13",
+            "product_name": "AirPure H13",
+            "issue_phrase": "夜间不清楚如何熄灭顶部指示灯",
+            "review_count": 19,
+            "category": "misunderstanding",
+            "sample_quotes": ["睡觉觉得顶部绿灯有点亮，后来才知道长按睡眠键 3 秒可以熄屏"],
+            "root_cause_plain": "睡眠档一键息屏操作未放进首屏卖点与常见问答",
+            "current_pdp_copy": "Features sleep mode for quiet nighttime operation.",
+            "suggested_pdp_copy": "支持 21dB 睡眠档与全熄灯模式（长按睡眠键 3 秒即可完全关闭指示灯），整夜无光干扰。",
+            "estimated_monthly_saving_usd": 2200.0
+          },
+          {
+            "cluster_id": "VOC-NA-SENSOR",
+            "sku": "SKU-NA-M08",
+            "product_name": "NordicMist 加湿器",
+            "issue_phrase": "个别湿度传感器读数漂移",
+            "review_count": 7,
+            "category": "hardware_defect",
+            "sample_quotes": ["开机一周后湿度显示一直停在 60%"],
+            "root_cause_plain": "疑似批次湿度传感器元件误差，已转硬件品控复检",
+            "current_pdp_copy": "Built-in smart humidity sensor.",
+            "suggested_pdp_copy": "不适用详情页改稿，需硬件供应链核查传感器批次。",
+            "estimated_monthly_saving_usd": 0.0
+          }
+        ],
+        "str_nordic_eu": [
+          {
+            "cluster_id": "VOC-NA-EU-PLUG",
+            "sku": "SKU-NA-EU-H13",
+            "product_name": "AirPure H13 (EU)",
+            "issue_phrase": "德瑞站买家确认欧标插头与电压",
+            "review_count": 12,
+            "category": "misunderstanding",
+            "sample_quotes": ["Ist ein deutscher Schuko-Stecker (220V) im Lieferumfang enthalten?"],
+            "root_cause_plain": "德国与瑞典站标题未前置标注 220–240V CEE 7/7 欧标插头",
+            "current_pdp_copy": "Standard AC power adapter included.",
+            "suggested_pdp_copy": "Inklusive EU-Netzstecker (CEE 7/7, 220–240V), CE- und RoHS-zertifiziert.",
+            "estimated_monthly_saving_usd": 2600.0
+          }
+        ]
+      }
+    },
+    "finance": {
+      "by_store": {
+        "str_nordic_us": {
+          "base_rev": "162480.00",
+          "base_cogs": "51181.00",
+          "base_fulfill": "23400.00",
+          "base_fee": "4712.00",
+          "base_ads": { "Google": "11400.00", "Meta": "9200.00", "TikTok": "5070.00" },
+          "sp_cap": "131200.00",
+          "sp_set": "126488.00",
+          "sp_fee": "4712.00",
+          "pp_cap": "31280.00",
+          "pp_set": "31040.00",
+          "pp_transit": "240.00",
+          "workbench_scale_factor": 1.0,
+          "discrepancy_orders": [
+            { "order_id": "#NA-77204", "amount": "-150.00", "reason": "在途退款（空气净化器换货差价清算中）", "status": "IN_TRANSIT_REFUND" },
+            { "order_id": "#NA-77219", "amount": "-90.00", "reason": "在途退款（便携加湿器未拆封退回待入账）", "status": "IN_TRANSIT_REFUND" }
+          ],
+          "promo_checks": [
+            { "rule_id": "PRM-NA-01", "name": "AirPure H13 15% 券 + 0 元香薰棉片赠品", "combined_discount_label": "15% 券 + 赠品随单", "estimated_profit_pct": "37.1%", "status": "SAFE", "status_label": "安全放行", "note": "扣除赠品成本后真实净利 37.1%，稳居 32.0% 底线之上" },
+            { "rule_id": "PRM-NA-02", "name": "NordicMist 加湿器活动券 + 联盟码叠加", "combined_discount_label": "叠券最高 18%", "estimated_profit_pct": "30.4%", "status": "BLOCKED", "status_label": "已拦截叠券", "note": "击穿 32.0% 真实净利红线，已推送收紧提案至待我确认" }
+          ]
+        },
+        "str_nordic_eu": {
+          "base_rev": "88640.00",
+          "base_cogs": "29074.00",
+          "base_fulfill": "13030.00",
+          "base_fee": "2393.00",
+          "base_ads": { "Google DE": "6900.00", "Meta SE": "3800.00", "TikTok EU": "2600.00" },
+          "sp_cap": "70400.00",
+          "sp_set": "68007.00",
+          "sp_fee": "2393.00",
+          "pp_cap": "18240.00",
+          "pp_set": "18060.00",
+          "pp_transit": "180.00",
+          "workbench_scale_factor": 0.55,
+          "discrepancy_orders": [
+            { "order_id": "#NA-EU-3108", "amount": "-180.00", "reason": "德国站在途退货退款（含 VAT/IOSS）", "status": "IN_TRANSIT_REFUND" }
+          ],
+          "promo_checks": [
+            { "rule_id": "PRM-NA-EU-01", "name": "欧洲站 AirPure H13 含税 15% 券", "combined_discount_label": "折后 15%（含 VAT）", "estimated_profit_pct": "37.1%", "status": "SAFE", "status_label": "安全放行", "note": "高于 32.0% 真实净利底线" }
+          ]
+        }
+      }
+    },
+    "fulfillment_returns": {
+      "by_store": {
+        "str_nordic_us": {
+          "fraud_orders": [
+            { "order_id": "#NA-77310", "shipping_country": "US", "card_issuer_country": "NG", "device_attempt_count": 5, "order_amount": "2399.90", "billing_avs_mismatch": true },
+            { "order_id": "#NA-77311", "shipping_country": "US", "card_issuer_country": "US", "device_attempt_count": 1, "order_amount": "239.99", "billing_avs_mismatch": false }
+          ],
+          "shipments": [
+            { "order_id": "#NA-55101", "warehouse": "US-East-NJ-3PL", "age_hours": 52, "sla_hours": 48 },
+            { "order_id": "#NA-55102", "warehouse": "US-East-NJ-3PL", "age_hours": 14, "sla_hours": 48 }
+          ],
+          "clearance_items": [
+            { "sku": "SKU-NA-M08", "title": "旧款便携加湿器库存批次", "inventory_age_days": 106, "on_hand_qty": 310, "unit_cogs": "26.00", "unit_fulfillment_cost": "10.50", "current_price": "89.99", "target_discount_rate": "0.45" },
+            { "sku": "SKU-NA-FLT1", "title": "初代单装预过滤棉套组", "inventory_age_days": 124, "on_hand_qty": 420, "unit_cogs": "7.50", "unit_fulfillment_cost": "4.20", "current_price": "29.99", "target_discount_rate": "0.40" }
+          ],
+          "returns": [
+            { "return_id": "RET-NA-1", "order_id": "#NA-201", "sku": "SKU-NA-H13", "reason_text": "filter plastic wrap still on, thought airflow weak misunderstood", "refund_amount": "239.99" },
+            { "return_id": "RET-NA-2", "order_id": "#NA-202", "sku": "SKU-NA-H13", "reason_text": "未撕滤芯塑料膜，买家误以为风量不足", "refund_amount": "239.99" },
+            { "return_id": "RET-NA-3", "order_id": "#NA-203", "sku": "SKU-NA-M08", "reason_text": "humidity sensor broken defect after 1 week", "refund_amount": "89.99" },
+            { "return_id": "RET-NA-4", "order_id": "#NA-204", "sku": "SKU-NA-H13", "reason_text": "empty box returned abuse", "refund_amount": "239.99" },
+            { "return_id": "RET-NA-5", "order_id": "#NA-205", "sku": "SKU-NA-FLT2", "reason_text": "changed mind unopened", "refund_amount": "59.99" }
+          ],
+          "workbench_return_buckets": [
+            { "category_key": "buyer_expectation", "title": "1. 买家预期误解", "share_label": "39% · 34 单", "order_count": 34, "sample_reason": "典型原因：未拆滤芯塑料膜误判风量弱 / 不会关闭睡眠指示灯", "action_label": "转详情页改稿" },
+            { "category_key": "quality_defect", "title": "2. 产品质量缺陷", "share_label": "21% · 18 单", "order_count": 18, "sample_reason": "典型原因：个别批次湿度传感器读数漂移", "action_label": "推送供应链核查" },
+            { "category_key": "suspected_abuse", "title": "3. 疑似恶意退货", "share_label": "7% · 6 单", "order_count": 6, "sample_reason": "典型原因：拆旧滤芯掉包或空箱退回", "action_label": "加入风控名单" }
+          ]
+        },
+        "str_nordic_eu": {
+          "fraud_orders": [
+            { "order_id": "#NA-EU-77310", "shipping_country": "DE", "card_issuer_country": "NG", "device_attempt_count": 4, "order_amount": "1320.00", "billing_avs_mismatch": true },
+            { "order_id": "#NA-EU-77311", "shipping_country": "SE", "card_issuer_country": "SE", "device_attempt_count": 1, "order_amount": "220.79", "billing_avs_mismatch": false }
+          ],
+          "shipments": [
+            { "order_id": "#NA-EU-55101", "warehouse": "EU-SE-3PL", "age_hours": 53, "sla_hours": 48 }
+          ],
+          "clearance_items": [
+            { "sku": "SKU-NA-EU-M08", "title": "欧洲旧批次加湿器套组", "inventory_age_days": 104, "on_hand_qty": 140, "unit_cogs": "24.00", "unit_fulfillment_cost": "9.80", "current_price": "89.00", "target_discount_rate": "0.35" }
+          ],
+          "returns": [
+            { "return_id": "RET-NA-EU-1", "order_id": "#NA-EU-11", "sku": "SKU-NA-EU-H13", "reason_text": "filter plastic wrap / EU plug question misunderstood", "refund_amount": "220.79" },
+            { "return_id": "RET-NA-EU-2", "order_id": "#NA-EU-12", "sku": "SKU-NA-EU-M08", "reason_text": "sensor stopped working defect", "refund_amount": "89.00" }
+          ],
+          "workbench_return_buckets": [
+            { "category_key": "buyer_expectation", "title": "1. 买家预期误解", "share_label": "44% · 16 单", "order_count": 16, "sample_reason": "典型原因：滤芯塑料膜未拆除 / 欧标插头规格询问", "action_label": "转详情页改稿" },
+            { "category_key": "quality_defect", "title": "2. 产品质量缺陷", "share_label": "19% · 7 单", "order_count": 7, "sample_reason": "典型原因：传感器读数偏差", "action_label": "推送供应链核查" },
+            { "category_key": "suspected_abuse", "title": "3. 疑似恶意退货", "share_label": "5% · 2 单", "order_count": 2, "sample_reason": "典型原因：空包退回", "action_label": "加入风控名单" }
+          ]
+        }
+      }
+    },
+    "retention": {
+      "by_store": {
+        "str_nordic_us": {
+          "opt_out_label": "已停用设备退订",
+          "customers": [
+            { "customer_id": "str_nordic_us-C01", "days_ago": 74, "primary_product_category": "AIR_PURIFIER", "opt_out": false, "lifecycle_stage": "ACTIVE_OWNERSHIP_60_90D", "is_subscriber": false, "consecutive_skipped_deliveries": 0, "estimated_recall_value": "59.99" },
+            { "customer_id": "str_nordic_us-C02", "days_ago": 68, "primary_product_category": "AIR_PURIFIER", "opt_out": true, "lifecycle_stage": "DEVICE_RETIRED", "is_subscriber": false, "consecutive_skipped_deliveries": 0, "estimated_recall_value": "59.99" },
+            { "customer_id": "str_nordic_us-C03", "days_ago": 82, "primary_product_category": "AIR_PURIFIER", "opt_out": false, "lifecycle_stage": "SEASONAL_CARE_VIP", "is_subscriber": true, "consecutive_skipped_deliveries": 2, "estimated_recall_value": "89.00" },
+            { "customer_id": "str_nordic_us-C04", "days_ago": 24, "primary_product_category": "HUMIDIFIER", "opt_out": false, "lifecycle_stage": "SEASONAL_CARE_VIP", "is_subscriber": true, "consecutive_skipped_deliveries": 2, "estimated_recall_value": "54.00" }
+          ],
+          "flows": [
+            { "flow_id": "FLOW-NA-ABANDONED-CART", "flow_type": "ABANDONED_CART", "enabled": true, "sent_count": 920, "converted_count": 108, "revenue_attributed": "21840.00", "benchmark_conversion_pct": "10.0" },
+            { "flow_id": "FLOW-NA-UNWRAP-GUIDE", "flow_type": "POST_PURCHASE_ONBOARDING_GUIDE", "enabled": true, "sent_count": 780, "converted_count": 72, "revenue_attributed": "4320.00", "benchmark_conversion_pct": "5.0" },
+            { "flow_id": "FLOW-NA-HEPA-RECALL", "flow_type": "CONSUMABLE_RECALL", "enabled": false, "sent_count": 0, "converted_count": 0, "revenue_attributed": "0.00", "benchmark_conversion_pct": "6.0" }
+          ],
+          "cart_upsell": {
+            "eligible_orders": 680,
+            "upsell_attached_orders": 132,
+            "baseline_aov": "239.99",
+            "upsell_aov": "274.50",
+            "target_attach_rate_pct": "18.0"
+          },
+          "workbench_cohorts": [
+            { "cohort_id": "COH-NA-75D", "title": "已购 AirPure 满 60–90 天家庭", "size_label": "940 户", "stage_label": "HEPA-13 滤芯换新黄金窗口", "action_label": "发起换芯提醒", "action_type": "consumable_recall", "estimated_revenue_usd": 38400 },
+            { "cohort_id": "COH-NA-SEASON", "title": "高净值净化器老客 VIP", "size_label": "520 户", "stage_label": "跨品类推荐便携加湿器与香薰棉片", "action_label": "生成换季组合", "action_type": "seasonal_bundle", "estimated_revenue_usd": 29600 },
+            { "cohort_id": "COH-NA-SKIP", "title": "滤芯订阅连跳 2 期会员", "size_label": "138 户", "stage_label": "连续跳过 2 期滤芯配送", "action_label": "发起挽留流", "action_type": "skip_winback", "estimated_revenue_usd": 7450 }
+          ],
+          "workbench_flows": [
+            { "flow_id": "FLW-NA-CART", "title": "弃购挽回流（邮件 + 短信）", "status_label": "运行良好", "status_tone": "GOOD", "metrics_summary": "挽回率 15.6% · 本月增收 $21,840", "hint_text": "加购 2 小时与 24 小时温和提醒，严格守住 32.0% 毛利红线。" },
+            { "flow_id": "FLW-NA-GUIDE", "title": "首购开箱指导流（滤芯撕膜教程）", "status_label": "运行良好", "status_tone": "GOOD", "metrics_summary": "打开率 68.4% · 误解退货率降低 3.4%", "hint_text": "签收当日推送 15 秒撕除塑料膜与睡眠息屏短视频。" },
+            { "flow_id": "FLW-NA-UPSELL", "title": "购物车耗材增销（推荐 HEPA-13 双装滤芯）", "status_label": "可优化", "status_tone": "OPTIMIZE", "metrics_summary": "加购率 19.4% · 提示：可补充天然香薰棉片搭售", "hint_text": "结账前增推香薰棉片替换包可进一步提升客单价。", "action_label": "优化推荐规则" }
+          ]
+        }
+      }
+    },
+    "governance": {
+      "workbench_exceptions": [
+        { "exception_id": "EXC-NA-001", "scope_label": "香薰棉片赠品包 · 美国站", "field_rule": "允许售价为 $0 (#R-108)", "expires_at": "2027-02-28", "expires_display": "2027-02-28（剩 60 天）", "is_expiring_soon": false, "note": "仅免检 0 元定价，库存与 UL/FCC 违禁词照常报警" },
+        { "exception_id": "EXC-NA-002", "scope_label": "北欧极简双机礼盒 · 欧洲站", "field_rule": "暂免体积重量校对", "expires_at": "2027-01-12", "expires_display": "2027-01-12（剩 13 天 · 临期）", "is_expiring_soon": true, "note": "环保瓦楞外箱换版期间临时放行" }
+      ],
+      "workbench_compliance_rules": [
+        { "rule_id": "CMP-NA-01", "source_type": "PLATFORM", "source_label": "平台法规", "badge_label": "强制拦截", "title": "北美 UL/FCC 与欧盟 CE/RoHS 电气合规及禁用词表（v2.6）", "summary": "自动拦截治愈哮喘、100% 杀灭病毒、永久免换滤芯等违规表述", "group_key": "setup" },
+        { "rule_id": "CMP-NA-02", "source_type": "EMPIRICAL", "source_label": "本店实测", "badge_label": "已验证有效", "title": "AirPure H13 首屏增补滤芯撕膜提示降低退货 3.4% 复盘", "summary": "实测 1,420 单样本，已设为空气净化器类目上架默认参考", "group_key": "growth" },
+        { "rule_id": "CMP-NA-03", "source_type": "PLATFORM", "source_label": "平台法规", "badge_label": "强制拦截", "title": "欧盟 VAT/IOSS 含税标价与 WEEE 环保回收标识规范", "summary": "欧洲站电器商品上架前须绑定 CE/RoHS 编号与 220V 欧标插头说明", "group_key": "setup" }
+      ],
+      "post_launch_tracks": [
+        { "track_id": "TRK-NA-01", "title": "AirPure H13 首屏撕膜提示上线", "sku_code": "SKU-NA-H13", "day_label": "第 6 天（剩 18 小时结案）", "metric_summary": "误解退货率 -3.4%（已达标）", "status": "TARGET_MET", "status_label": "已达标", "due_now": true },
+        { "track_id": "TRK-NA-02", "title": "德国站 CE/RoHS 规格卡补全", "sku_code": "SKU-NA-EU-H13", "day_label": "第 2 天（剩 8 小时复查）", "metric_summary": "页面零报错，等待复查", "status": "WAITING_REVIEW", "status_label": "等待复查", "due_now": true },
+        { "track_id": "TRK-NA-03", "title": "加湿器低效词组暂停投放", "sku_code": "SKU-NA-M08", "day_label": "第 7 天（已结案）", "metric_summary": "实测省下广告费 $1,860", "status": "VERIFIED_DONE", "status_label": "已完成复查", "due_now": false }
+      ],
+      "routines_overrides": {
+        "WK-01": { "last_result_label": "NordicAir 第 2 名" },
+        "WK-05": { "last_result_label": "940 户进入 60–90 天换芯期" }
+      }
+    },
+    "launchpad": {
+      "by_store": {
+        "str_nordic_eu": {
+          "redirect_target_prefix": "/products/nordicair-item-",
+          "sample_product_title_prefix": "NordicAir EU Launch Core Appliance",
+          "e2e_cart_line_a": { "sku": "SKU-NA-H13-WHITE", "variant_label": "Nordic White" },
+          "e2e_cart_line_b": { "sku": "SKU-NA-FLT2-2PK", "variant_label": "HEPA-13 2-Pack" },
+          "e2e_gift_sku": "SKU-NA-G01",
+          "checklist": [
+            { "item_id": "LP-NA-01", "title": "首批 16 款空气净化器与滤芯 CADR/分贝溯源齐全", "detail": "风量、HEPA-13 等级、220V 欧标电压与耗材清单已对齐实验室报告", "status": "PASS", "status_label": "已通过" },
+            { "item_id": "LP-NA-02", "title": "欧洲站 CE + RoHS 电气合规与 WEEE 环保标识核验", "detail": "已核对德/瑞/法三语安全提示与 VAT/IOSS 含税价展示", "status": "PASS", "status_label": "已通过" },
+            { "item_id": "LP-NA-03", "title": "9 张白底主图与 3 条 15 秒静音分镜已就绪", "detail": "AirPure H13 主图与开箱撕膜短视频全部通过像素与合规校验", "status": "PASS", "status_label": "已通过" },
+            { "item_id": "LP-NA-04", "title": "欧洲站加湿器 RoHS 声明待补齐 1 项", "detail": "NordicMist 便携加湿器补传 RoHS 编号后即可随站上线", "status": "ATTENTION", "status_label": "待补齐", "action_label": "去商品管理补齐" }
+          ],
+          "safety_items": [
+            { "item_id": "SF-NA-01", "title": "1. 主题速度与代码安全", "status_label": "已通过", "detail": "首屏 1.5 秒 · 仅安装 4 个精选插件（零性能拖累）" },
+            { "item_id": "SF-NA-02", "title": "2. 政策与合规页面", "status_label": "已通过", "detail": "GDPR 隐私条款 / 30 天退换 / 2 年质保页已按欧盟法规生成" },
+            { "item_id": "SF-NA-03", "title": "3. 收款、物流与税率", "status_label": "已通过", "detail": "Shopify Payments + PayPal + EUR VAT/IOSS 含税口径已连通" }
+          ]
+        }
+      }
+    },
+    "public_portal": {
+      "title": "NordicAir 北欧净居独立站经营简报 · 只读分享版",
+      "as_of_date": "2026-12-30",
+      "hero_badge": "只读经营摘要 · 核心结论",
+      "hero_headline": "静音空气净化器体验分与搜索曝光稳步上移，32.0% 净利红线全程稳守",
+      "hero_summary": "过去 7 次全站巡检显示，店铺健康度与自然搜索曝光持续改善，核心页面打开迅速且无高优阻断项；行业曝光稳居第二，正持续缩小与榜首差距。",
+      "cards": [
+        { "label": "店铺健康度评分", "value": "88/100 (+7)", "note": "较上期提升 7 分 · 无高优阻断项" },
+        { "label": "搜索可见度评分", "value": "79/100 (+9)", "note": "较上期提升 9 分 · 静音净居核心词上移" },
+        { "label": "巡检达标率", "value": "99.5%", "note": "近 7 次全站抽检稳定运行 · 净利守住 32.0% 底线" }
+      ],
+      "trend_caption": "页面打开速度 1.5 秒 · 体验流畅",
+      "trend_points": [
+        { "date": "12-12", "score": 81 },
+        { "date": "12-15", "score": 82 },
+        { "date": "12-18", "score": 83 },
+        { "date": "12-21", "score": 85 },
+        { "date": "12-24", "score": 86 },
+        { "date": "12-27", "score": 87 },
+        { "date": "12-30", "score": 88 }
+      ],
+      "competitors": [
+        { "brand": "Dyson", "share": 25.8, "is_self": false },
+        { "brand": "NordicAir", "share": 22.6, "is_self": true },
+        { "brand": "Blueair", "share": 20.4, "is_self": false },
+        { "brand": "Levoit", "share": 17.5, "is_self": false },
+        { "brand": "Coway", "share": 13.7, "is_self": false }
+      ],
+      "footer_disclaimer": "本页面为 NordicAir 北欧净居独立站经营简报只读分享版，仅面向管理层与授权合作方内部传阅。页面仅展示汇总指标、巡检趋势与行业曝光对比，不含任何店铺操作入口、后台凭据或交易明细，请勿提交搜索引擎索引或公开外传。"
+    }
+  }
+}

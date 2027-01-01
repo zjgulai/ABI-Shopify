@@ -119,7 +119,7 @@ $ git log --since="7 days ago" --pretty=format:'%h %ad %s' --date=short
 |---|---|---|
 | `momcozy-socks-rewrite` | 袜子 3 处功效/缓解措辞 | 用户 2026-10-31 决定先不改；三处必须一起改（拆改会留下不一致宣称） |
 | `dup-kb-cleanup` | kb/ 下 345 个 `(1)` 副本（占全仓 408 的 85%） | 破坏性删除且多数未 git 跟踪，需先 manifest + 用户确认 |
-| `root-pem-dedupe` | 根目录 `DDDD.pem` 与 `DDDD(1).pem` 是同一把 RSA 私钥 | 必须先确认是否仍在使用，再移出仓库——**这是安全问题，不是整洁问题** |
+| `root-pem-dedupe` | 根目录 `<legacy-root-ssh-key>` 与 `<legacy-root-ssh-key-copy>` 是同一把 RSA 私钥 | 必须先确认是否仍在使用，再移出仓库——**这是安全问题，不是整洁问题** |
 | `mas-write-token-scope` | 拆分只读/写入 Shopify token | 用户已决定暂不拆分，但 `secrets.env.example` 仍写着与实际不符的权限 |
 
 ### blocked on dependency（外部解锁）
@@ -177,7 +177,7 @@ bash scripts/state-proof.sh
 
 ### P1（窗口期间并行或窗口后，3-4 天）
 
-- **P1-1 部署可复现**：补 `00-default-deny.conf`；cert 脚本改 `expires` 或走模板；`check_nginx_headers.py`；`deploy_shopify_kb.sh` 改必填 HOST/DOMAIN/SSH_KEY（当前默认 `ai_video.pem` 不存在，照跑先死在 key）；MAS 报告输出改 `/data` 并补 `mkdir -p`。
+- **P1-1 部署可复现**：补 `00-default-deny.conf`；cert 脚本改 `expires` 或走模板；`check_nginx_headers.py`；`deploy_shopify_kb.sh` 改必填 HOST/DOMAIN/SSH_KEY（当前默认 `$SSH_IDENTITY_FILE` 缺失，照跑先死在 key）；MAS 报告输出改 `/data` 并补 `mkdir -p`。
 - **P1-2 Agent 输出正确性**：dedup 并列时返回 `None`+`needs_human`（违背「不硬选」契约）；site probes 接入（24 项声明实际只有 17 项）；SEO 有 alt 仍报未获取；queue 100 / audit 250 分页；`DraftProductInput` 校验 options/variants 对齐（当前创建后才 IndexError）。
 - **P1-3 KB 构建防护**：`build_rag`/`build_site_data` 排除 `(1)` 与 `archive/`——**实测重新收集会是 274 docs / 1590 chunks，现有 795/137，下次 deploy 直接翻倍**。一行 guard 就能挡住，无需先删 345 个文件。
 - **P1-4 快照/健康**：`/api/history` 无 id 时返回最新决策；`/api/health` 返回 commit/`rules_sha256`/账本计数。
@@ -222,7 +222,7 @@ find .  -name '*(1)*' -type f | wc -l                      # → 408
 find kb -name '*(1)*' -type f | wc -l                      # → 345
 
 # 部署脚本坏 key
-grep -n 'SSH_KEY' scripts/deploy_shopify_kb.sh             # → ai_video.pem（不存在）
+grep -n 'SSH_KEY' scripts/deploy_shopify_kb.sh             # → <legacy-root-ssh-key>（不存在，已改由 $SSH_IDENTITY_FILE 注入）
 ```
 
 ---

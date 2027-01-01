@@ -1,0 +1,331 @@
+{
+  "autonomy_default": "L2",
+  "bound_capabilities": [
+    "launchpad_ops.evaluate_launchpad_state",
+    "launchpad_ops.validate_redirect_rules_301",
+    "sandbox.liquid_sandbox.audit_liquid_template",
+    "visual_theme_ops.catalog_inspectors.build_site_readiness_checks"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "Liquid 存在语法/高危过滤器报错或 301 规则存在死链/环路时必须 HOLD"
+    ],
+    "native_locale_requirements": [
+      "政策页与站点提示文案须与目标站币种、税制及母语一致"
+    ],
+    "privilege_boundaries": [
+      "严禁 publish_theme 或直接发布线上主题，所有迁移变更必须走 PROPOSE"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "collection_size_hint": {
+        "default": 50,
+        "maximum": 5000,
+        "minimum": 1,
+        "title": "Collection Size Hint",
+        "type": "integer"
+      },
+      "liquid_template": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Liquid Template"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M02LaunchpadAuditInput",
+    "type": "object"
+  },
+  "kb_node": "02-建站与基础设施",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m02_audit_launchpad",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "collection_size_hint": {
+            "default": 50,
+            "maximum": 5000,
+            "minimum": 1,
+            "title": "Collection Size Hint",
+            "type": "integer"
+          },
+          "liquid_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Liquid Template"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M02LaunchpadAuditInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m02",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Audit launchpad steps, Liquid strict2 sandbox, and 17 readiness checks",
+      "summary_zh": "体检建站步骤、Liquid strict2 沙箱与 17 项上线就绪度",
+      "tool_name": "m02_audit_launchpad_and_liquid"
+    },
+    {
+      "handler_name": "handle_m02_propose_redirects",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "known_target_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Known Target Paths"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rules"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M02RedirectProposalInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m02",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Validate 301 migration redirects and enqueue WAL proposal",
+      "summary_zh": "校验 301 重定向并提交迁移跳转提案",
+      "tool_name": "m02_propose_migration_redirects"
+    }
+  ],
+  "module_id": "m02",
+  "name_en": "Storefront Launchpad & Infra",
+  "name_zh": "建站与主题基础设施",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "RT-04",
+    "MQ-04"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m02-storefront-launchpad",
+  "slug": "storefront-launchpad",
+  "summary": "新店/迁移 6 步向导、Liquid strict2 离线沙箱、17 项就绪度与 301 重定向体检。"
+}

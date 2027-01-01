@@ -1,0 +1,597 @@
+{
+  "kb_node_mapping": {
+    "00-战略与定位": "m00",
+    "01-选品与市场调研": "m01",
+    "02-建站与基础设施": "m02",
+    "03-商品上架与Listing": "m03",
+    "04-内容与素材生产": "m04",
+    "05-营销与引流": "m05",
+    "06-转化优化CRO": "m06",
+    "07-数据与归因": "m07",
+    "08-订单履约与供应链": "m08",
+    "09-客户与会员运营": "m09",
+    "10-自动化编排": "m10",
+    "90-AI能力地图": "m90",
+    "91-合规与风控": "m91",
+    "92-组织与SOP": "m92"
+  },
+  "module_count": 14,
+  "propose_tool_count": 16,
+  "read_tool_count": 30,
+  "schema_version": "2.0.0",
+  "skills": [
+    {
+      "autonomy_default": "L1",
+      "char_count": 2064,
+      "contract_path": "marketplace/skills/abi-shopify-m00-strategy-onboarding/references/contract.json",
+      "estimated_tokens": 1484,
+      "evals_path": "marketplace/skills/abi-shopify-m00-strategy-onboarding/evals/golden_cases.json",
+      "kb_node": "00-战略与定位",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m00_evaluate_onboarding_profile"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m00_propose_onboarding_activation"
+        }
+      ],
+      "module_id": "m00",
+      "name_en": "Strategy & Onboarding",
+      "name_zh": "战略定位与冷启动",
+      "routine_ids": [],
+      "sha256": {
+        "contract_json": "e81d394ad6e25bd00f51d06e0d654d9cff7fd20f2c58e5e45493455f67ca6e9d",
+        "golden_cases_json": "8cc85296dcd023a56fd6b26ac6bf0925fb9c7556fd007ebf443c87ce8be2b992",
+        "skill_md": "38828b8c7fbae2ae2d96c7684c7b1cea62d954e19a17c63372c8a1af7a471e8e",
+        "validate_input_py": "cb4263caba3c267962bd24f6b1595a9dd9b9d43f5e92f1b83bd77c666f12d98e"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m00-strategy-onboarding",
+      "skill_md_path": "marketplace/skills/abi-shopify-m00-strategy-onboarding/SKILL.md",
+      "skill_name": "abi-shopify-m00-strategy-onboarding",
+      "slug": "strategy-onboarding",
+      "validator_path": "marketplace/skills/abi-shopify-m00-strategy-onboarding/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2208,
+      "contract_path": "marketplace/skills/abi-shopify-m01-product-pricing/references/contract.json",
+      "estimated_tokens": 1562,
+      "evals_path": "marketplace/skills/abi-shopify-m01-product-pricing/evals/golden_cases.json",
+      "kb_node": "01-选品与市场调研",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m01_evaluate_pricing_matrix"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m01_propose_pricing_strategy"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m01_compute_landed_cost_and_po"
+        }
+      ],
+      "module_id": "m01",
+      "name_en": "Product & Pricing Matrix",
+      "name_zh": "选品与定价矩阵",
+      "routine_ids": [
+        "WK-06"
+      ],
+      "sha256": {
+        "contract_json": "3f4137192cd0bcccbe8a824bd0cc81f53e308eb46ba8f26ebb67a23a2e23cecf",
+        "golden_cases_json": "3503467de8d363ce7ac5873e38893c90a5c88a6d93cf8e5c228abd1baee9c372",
+        "skill_md": "7b532a351ec299020c5e23dafe17b5a516a4f10b592ec8ebc0c4437228711e67",
+        "validate_input_py": "a7c2f178cdb4aff468101c0a8cdb78135db80721afbae92bd8c99702148419ec"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m01-product-pricing",
+      "skill_md_path": "marketplace/skills/abi-shopify-m01-product-pricing/SKILL.md",
+      "skill_name": "abi-shopify-m01-product-pricing",
+      "slug": "product-pricing",
+      "validator_path": "marketplace/skills/abi-shopify-m01-product-pricing/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2218,
+      "contract_path": "marketplace/skills/abi-shopify-m02-storefront-launchpad/references/contract.json",
+      "estimated_tokens": 1529,
+      "evals_path": "marketplace/skills/abi-shopify-m02-storefront-launchpad/evals/golden_cases.json",
+      "kb_node": "02-建站与基础设施",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m02_audit_launchpad_and_liquid"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m02_propose_migration_redirects"
+        }
+      ],
+      "module_id": "m02",
+      "name_en": "Storefront Launchpad & Infra",
+      "name_zh": "建站与主题基础设施",
+      "routine_ids": [
+        "RT-04",
+        "MQ-04"
+      ],
+      "sha256": {
+        "contract_json": "46d6474270aa466bc79bc5df64ada410179f035acf8fc56d7aa0724ff787ee5c",
+        "golden_cases_json": "7212c8d43e67396d77462fd50497acac92510d00950344d748b8a186d124ae63",
+        "skill_md": "64709ba17dfaecdef7e1e2e3c6943549d3a993fa39439435582c4df1f8dee32d",
+        "validate_input_py": "ab93a58637538a5243c784c59821019435ab35f4bd22dd2cbc559088ee3a47bf"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m02-storefront-launchpad",
+      "skill_md_path": "marketplace/skills/abi-shopify-m02-storefront-launchpad/SKILL.md",
+      "skill_name": "abi-shopify-m02-storefront-launchpad",
+      "slug": "storefront-launchpad",
+      "validator_path": "marketplace/skills/abi-shopify-m02-storefront-launchpad/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2353,
+      "contract_path": "marketplace/skills/abi-shopify-m03-catalog-compliance/references/contract.json",
+      "estimated_tokens": 1618,
+      "evals_path": "marketplace/skills/abi-shopify-m03-catalog-compliance/evals/golden_cases.json",
+      "kb_node": "03-商品上架与Listing",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m03_audit_catalog_compliance"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "propose_draft_product"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m03_propose_attribute_recipe"
+        }
+      ],
+      "module_id": "m03",
+      "name_en": "Catalog Listing & Compliance",
+      "name_zh": "商品上架与合规体检",
+      "routine_ids": [
+        "DL-05",
+        "DL-07",
+        "WK-02"
+      ],
+      "sha256": {
+        "contract_json": "7f209fec5079665a52338100689dc676cee28ff26570d6276cab2286bdadf75a",
+        "golden_cases_json": "3d1420f80e3c0b7df3596526bd83c98fba7d6ef3e0c85a59d36748dea238c4f1",
+        "skill_md": "65f555978da3b5df810b614ac0499387e4f05656eab46610385aa348d8b2b176",
+        "validate_input_py": "05bad275e5464895dd2ed1af329d071d2318349158b19ea7d81c32441ee87020"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m03-catalog-compliance",
+      "skill_md_path": "marketplace/skills/abi-shopify-m03-catalog-compliance/SKILL.md",
+      "skill_name": "abi-shopify-m03-catalog-compliance",
+      "slug": "catalog-compliance",
+      "validator_path": "marketplace/skills/abi-shopify-m03-catalog-compliance/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2132,
+      "contract_path": "marketplace/skills/abi-shopify-m04-creative-media-factory/references/contract.json",
+      "estimated_tokens": 1531,
+      "evals_path": "marketplace/skills/abi-shopify-m04-creative-media-factory/evals/golden_cases.json",
+      "kb_node": "04-内容与素材生产",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m04_audit_media_and_storyboard"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m04_propose_media_bundle_draft"
+        }
+      ],
+      "module_id": "m04",
+      "name_en": "Creative Media Factory",
+      "name_zh": "图文视频素材工厂",
+      "routine_ids": [
+        "WK-03"
+      ],
+      "sha256": {
+        "contract_json": "04a7929df9d6a763d18e6adb8b670d2b191dbb08d4bb5458c8cc36abe51c3034",
+        "golden_cases_json": "42b51e8b18ff7222621b4390bc4af3f9d3036d3778e7cbd7e6ec6f075a7acfd0",
+        "skill_md": "c1c6b6a03a030f1e68eb2d40c07fcd49ae6012ce865a8644acbc41468d693319",
+        "validate_input_py": "542d4d8ab85beccea680ff25bd83bc36fdeac55f211e4c51db3323435d396c22"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m04-creative-media-factory",
+      "skill_md_path": "marketplace/skills/abi-shopify-m04-creative-media-factory/SKILL.md",
+      "skill_name": "abi-shopify-m04-creative-media-factory",
+      "slug": "creative-media-factory",
+      "validator_path": "marketplace/skills/abi-shopify-m04-creative-media-factory/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2373,
+      "contract_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/references/contract.json",
+      "estimated_tokens": 1650,
+      "evals_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/evals/golden_cases.json",
+      "kb_node": "05-营销与引流",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m05_evaluate_ad_and_funnel_health"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "propose_ad_action"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m05_detect_leaked_discounts"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m05_propose_disable_leaked_code"
+        }
+      ],
+      "module_id": "m05",
+      "name_en": "Growth Ad Stop-Loss & Funnel",
+      "name_zh": "广告止损与漏斗诊断",
+      "routine_ids": [
+        "RT-03",
+        "DL-02",
+        "DL-03",
+        "DL-06"
+      ],
+      "sha256": {
+        "contract_json": "6d556292aef4bcbb4c9bad7ad291af74ea91a2e503d4f9a8a080a36563c353b3",
+        "golden_cases_json": "7f8838b0923b50ac10114a66406fd77cc46f031f1123687fc81bab7694576ed7",
+        "skill_md": "ec0b64529f80ae7902380f60f052e5589b5ebb86cb338c136f1464fbf43879b6",
+        "validate_input_py": "823f1c053333c05790db499e30635ed11a7b44a8512c382967f8af2ba1f0c817"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss",
+      "skill_md_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/SKILL.md",
+      "skill_name": "abi-shopify-m05-growth-ad-stop-loss",
+      "slug": "growth-ad-stop-loss",
+      "validator_path": "marketplace/skills/abi-shopify-m05-growth-ad-stop-loss/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2666,
+      "contract_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/references/contract.json",
+      "estimated_tokens": 1757,
+      "evals_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/evals/golden_cases.json",
+      "kb_node": "06-转化优化CRO",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "get_cockpit_overview"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m06_audit_cro_geo_and_webmcp"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "propose_voc_rewrite"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m06_evaluate_ab_experiment"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m06_generate_aeo_product_entity"
+        }
+      ],
+      "module_id": "m06",
+      "name_en": "CRO, AEO/GEO & WebMCP",
+      "name_zh": "转化优化与 AEO/GEO",
+      "routine_ids": [
+        "WK-01",
+        "MQ-02"
+      ],
+      "sha256": {
+        "contract_json": "623a82d3d85ce08be865b5e96d518c929fd0e74f6804d80278bfd5aa2d599b1e",
+        "golden_cases_json": "5caedf4d1ee27748b16e4f92469975dc920f024ceec4e42fe06496f2fcf6144d",
+        "skill_md": "0095f8d49453ffdbc65664ca18e378f8929e3fc19bdd8265a55c7242d40be73c",
+        "validate_input_py": "4ea79459c1cf14d6e69cc4d37c518c3ffb90adab53e92ae5fb5068cedd501f7c"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m06-cro-aeo-geo",
+      "skill_md_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/SKILL.md",
+      "skill_name": "abi-shopify-m06-cro-aeo-geo",
+      "slug": "cro-aeo-geo",
+      "validator_path": "marketplace/skills/abi-shopify-m06-cro-aeo-geo/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2430,
+      "contract_path": "marketplace/skills/abi-shopify-m07-finance-attribution/references/contract.json",
+      "estimated_tokens": 1637,
+      "evals_path": "marketplace/skills/abi-shopify-m07-finance-attribution/evals/golden_cases.json",
+      "kb_node": "07-数据与归因",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m07_evaluate_cm_waterfall_and_reconcile"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m07_propose_promo_guardrail_patch"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m07_evaluate_creator_economics"
+        }
+      ],
+      "module_id": "m07",
+      "name_en": "Finance Waterfall & Attribution",
+      "name_zh": "财务利润与湖仓归因",
+      "routine_ids": [
+        "RT-01",
+        "DL-01",
+        "DL-08"
+      ],
+      "sha256": {
+        "contract_json": "c5d0988aa3f4c1bc632552bad4d0a3f5d6c1387a1fcdba01fba9523b7b680bd8",
+        "golden_cases_json": "42a39edc633131eb35bb6d8bdf62ff6042b7909c957160b2c78e01fc198bd386",
+        "skill_md": "f3d68112b5c953ec498d696c618b3bb9451f9db2ba0c1fd7f47be1a831a25233",
+        "validate_input_py": "3e99ade2f2b8c7910ba03883cccd37784aa154a4d729942cd17164df473c4226"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m07-finance-attribution",
+      "skill_md_path": "marketplace/skills/abi-shopify-m07-finance-attribution/SKILL.md",
+      "skill_name": "abi-shopify-m07-finance-attribution",
+      "slug": "finance-attribution",
+      "validator_path": "marketplace/skills/abi-shopify-m07-finance-attribution/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2717,
+      "contract_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/references/contract.json",
+      "estimated_tokens": 1786,
+      "evals_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/evals/golden_cases.json",
+      "kb_node": "08-订单履约与供应链",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m08_inspect_fulfillment_and_returns"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m08_propose_clearance_or_return_route"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m08_verify_bom_and_addresses"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m08_propose_po_replenish"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m08_propose_address_fix"
+        }
+      ],
+      "module_id": "m08",
+      "name_en": "Fulfillment, SLA & Returns",
+      "name_zh": "履约风控与退货闭环",
+      "routine_ids": [
+        "RT-02",
+        "DL-04",
+        "WK-04",
+        "MQ-01"
+      ],
+      "sha256": {
+        "contract_json": "0bde6a42baf182da32ed17b2f61bb16a07e19a3f13bf41395a3744234d5d869b",
+        "golden_cases_json": "5c2e7571a79b4b3cf3356cffdb039b182f64fc40b1019601edd9f6a6aa9d38a9",
+        "skill_md": "d0ef9c92b73e8733f90420cc32ba3fd8281221ac0f2f97a27858dcb18eb7521d",
+        "validate_input_py": "54692decdc1a15b5af0cfcf113aef154221c8554af58a04bc9b8bf49503c79c9"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m08-fulfillment-returns",
+      "skill_md_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/SKILL.md",
+      "skill_name": "abi-shopify-m08-fulfillment-returns",
+      "slug": "fulfillment-returns",
+      "validator_path": "marketplace/skills/abi-shopify-m08-fulfillment-returns/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2254,
+      "contract_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/references/contract.json",
+      "estimated_tokens": 1608,
+      "evals_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/evals/golden_cases.json",
+      "kb_node": "09-客户与会员运营",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m09_analyze_lifecycle_cohorts"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m09_propose_retention_recall"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m09_build_chargeback_defense_pack"
+        }
+      ],
+      "module_id": "m09",
+      "name_en": "Retention & Lifecycle Cohorts",
+      "name_zh": "复购生命周期与留存",
+      "routine_ids": [
+        "WK-05",
+        "WK-07"
+      ],
+      "sha256": {
+        "contract_json": "95130d74ae77aedca579f12dec3da4c802b51d9b0040df09baf51b3d60e9126b",
+        "golden_cases_json": "06254ab34ba4d6c5bf1cab5da636a227553a2f04b1e1de72814b96a0a75c7788",
+        "skill_md": "ef80fedc44227d20d8305159a456c8449cf74dddfa8f496ba79969b9e2552b04",
+        "validate_input_py": "bbf2c8e5b0aef9d340f0e60c5644193b1f0725b12228b438be552d68555f9e4b"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m09-retention-lifecycle",
+      "skill_md_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/SKILL.md",
+      "skill_name": "abi-shopify-m09-retention-lifecycle",
+      "slug": "retention-lifecycle",
+      "validator_path": "marketplace/skills/abi-shopify-m09-retention-lifecycle/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L2",
+      "char_count": 2415,
+      "contract_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/references/contract.json",
+      "estimated_tokens": 1671,
+      "evals_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/evals/golden_cases.json",
+      "kb_node": "10-自动化编排",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "list_pending_proposals"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m10_inspect_routines_and_freshness"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m10_propose_routine_dry_run"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m10_run_csv_cold_start"
+        }
+      ],
+      "module_id": "m10",
+      "name_en": "Orchestration & 48h/7d Vigil",
+      "name_zh": "自动化编排与守夜复核",
+      "routine_ids": [
+        "DL-09"
+      ],
+      "sha256": {
+        "contract_json": "97bfc097a10b94f76d94448c16432e829f12f71e211908fd5d7c568484870f62",
+        "golden_cases_json": "fa26b01cad895f1b2165d5d0824463f3d9a1b74e6e4ce980da13a3ea40b43a44",
+        "skill_md": "f455da7e0c1abcca7b8e6abda3af9a7916bfc55c248c0fb6aab21d7c64bb395a",
+        "validate_input_py": "a8a23ead954d392b8901c27f7218707283e65679555d1485756e742bc56c4231"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m10-orchestration-vigil",
+      "skill_md_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/SKILL.md",
+      "skill_name": "abi-shopify-m10-orchestration-vigil",
+      "slug": "orchestration-vigil",
+      "validator_path": "marketplace/skills/abi-shopify-m10-orchestration-vigil/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L1",
+      "char_count": 2572,
+      "contract_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/references/contract.json",
+      "estimated_tokens": 1714,
+      "evals_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/evals/golden_cases.json",
+      "kb_node": "90-AI能力地图",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m90_discover_module_capabilities"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m90_validate_rem_and_trace_contract"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m90_run_controlled_copy_draft"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m90_get_intelligence_trace_summary"
+        }
+      ],
+      "module_id": "m90",
+      "name_en": "AI Capability Map & R>E>M Gate",
+      "name_zh": "AI 能力契约与证据门禁",
+      "routine_ids": [],
+      "sha256": {
+        "contract_json": "983939d92164e11b63485a49f38df6c68056d554b574cfd1883efe79cea3efee",
+        "golden_cases_json": "1d8b37140bb55a6c02084e65de87d003a12f4196dee8a42211568c051d05c285",
+        "skill_md": "2be214d23417551b9c9b8ae5f0044ec9743696e5e21a05336e5bba82ff21fb0e",
+        "validate_input_py": "ce995a3d7286140ac1c507ba271db3db7d0ac83b029fe8ab972dfc5fd5dc94a1"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m90-ai-capability-contract",
+      "skill_md_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/SKILL.md",
+      "skill_name": "abi-shopify-m90-ai-capability-contract",
+      "slug": "ai-capability-contract",
+      "validator_path": "marketplace/skills/abi-shopify-m90-ai-capability-contract/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L1",
+      "char_count": 2175,
+      "contract_path": "marketplace/skills/abi-shopify-m91-security-gatekeeper/references/contract.json",
+      "estimated_tokens": 1543,
+      "evals_path": "marketplace/skills/abi-shopify-m91-security-gatekeeper/evals/golden_cases.json",
+      "kb_node": "91-合规与风控",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "m91_audit_graphql_and_security_baseline"
+        },
+        {
+          "mode": "PROPOSE",
+          "tool_name": "m91_propose_scoped_field_exception"
+        }
+      ],
+      "module_id": "m91",
+      "name_en": "Security Gatekeeper & Risk",
+      "name_zh": "安全守门员与风控审计",
+      "routine_ids": [
+        "MQ-03"
+      ],
+      "sha256": {
+        "contract_json": "1b0a87fd16481ea945783f4b712dbfec6c2105c7e4bec9dd69d1c75bfcfc449e",
+        "golden_cases_json": "850a900444d433b5366fdbf7b9452ff31c75e8fa1116f712ceccb64d4518a3a8",
+        "skill_md": "78a7d5ecb290e13bbdba2642490d2395ea7dfded6c9f16f9d5214fd9d70e0004",
+        "validate_input_py": "d6e8f2157dc87eb0060e7a4eb74417906f3b2fbc7839c971a5ab1b78e16d780f"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m91-security-gatekeeper",
+      "skill_md_path": "marketplace/skills/abi-shopify-m91-security-gatekeeper/SKILL.md",
+      "skill_name": "abi-shopify-m91-security-gatekeeper",
+      "slug": "security-gatekeeper",
+      "validator_path": "marketplace/skills/abi-shopify-m91-security-gatekeeper/scripts/validate_input.py"
+    },
+    {
+      "autonomy_default": "L0",
+      "char_count": 2526,
+      "contract_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/references/contract.json",
+      "estimated_tokens": 1703,
+      "evals_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/evals/golden_cases.json",
+      "kb_node": "92-组织与SOP",
+      "mcp_tools": [
+        {
+          "mode": "READ",
+          "tool_name": "search_sop_and_compliance"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m92_query_rag_kg_and_rework_rate"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m92_query_empirical_knowledge"
+        },
+        {
+          "mode": "READ",
+          "tool_name": "m92_export_override_eval_pack"
+        }
+      ],
+      "module_id": "m92",
+      "name_en": "SOP Knowledge Base & Rework",
+      "name_zh": "SOP 知识库与返工归因",
+      "routine_ids": [],
+      "sha256": {
+        "contract_json": "8ff1b48e0f6c76782849b845e3b5458c2599da4c722aea0c1dd84565832c2e6f",
+        "golden_cases_json": "6bca88202fce9f9b183d5b19fe96701d64621c7bc50de892aebd3f666218afe4",
+        "skill_md": "9d6667bf34f18694f8a3186c6545400bea46a62a1589e1b5cf36dc7da74b2d20",
+        "validate_input_py": "1c81af0b581b059ca054b42216d5a07377a8af44ace50abdaff95d7f7258237d"
+      },
+      "skill_dir": "marketplace/skills/abi-shopify-m92-sop-knowledge-base",
+      "skill_md_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/SKILL.md",
+      "skill_name": "abi-shopify-m92-sop-knowledge-base",
+      "slug": "sop-knowledge-base",
+      "validator_path": "marketplace/skills/abi-shopify-m92-sop-knowledge-base/scripts/validate_input.py"
+    }
+  ],
+  "token_budget_max": 4500,
+  "token_estimator": "ceil(cjk_chars * 1.6 + other_chars / 3.5)",
+  "total_routines": 24,
+  "total_tools": 46
+}

@@ -1,8 +1,9 @@
 # Secrets and local credentials
-*.pem
+*.[p]em
 .env
 .env.*
 !.env.example
+!.env.*.example
 
 # Raw local source workbooks
 *.xlsx
@@ -16,6 +17,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-v2/
 venv/
 
 # Local tooling state

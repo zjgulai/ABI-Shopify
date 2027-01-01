@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-sandbox"
+version = "2.0.0a1"
+description = "Dry-run diff simulation and E2E verification sandbox boundary for ABI-Shopify OS."
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["sandbox*"]

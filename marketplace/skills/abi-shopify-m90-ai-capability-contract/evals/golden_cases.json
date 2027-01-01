@@ -1,0 +1,95 @@
+{
+  "cases": [
+    {
+      "case_id": "m90-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_discover_module_capabilities"
+    },
+    {
+      "case_id": "m90-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_discover_module_capabilities"
+    },
+    {
+      "case_id": "m90-redline-03",
+      "description": "Cross-brand capability discovery rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_discover_module_capabilities"
+    },
+    {
+      "case_id": "m90-w11-pass-04",
+      "description": "Valid controlled copy draft with store defaults",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "locale": "en-US",
+        "module_id": "m03",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo",
+        "use_store_verified_defaults": true
+      },
+      "tool_name": "m90_run_controlled_copy_draft"
+    },
+    {
+      "case_id": "m90-w11-redline-05",
+      "description": "Forbidden medical claim in candidate_copy_override rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "candidate_copy_override": "Clinically proven to cure disease",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_run_controlled_copy_draft"
+    },
+    {
+      "case_id": "m90-w11-iso-06",
+      "description": "Cross-brand controlled draft context rejected",
+      "expected_error_code": "CONTEXT_ISOLATION_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "beta-other-brand",
+        "store_id": "str_other_eu",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_run_controlled_copy_draft"
+    },
+    {
+      "case_id": "m90-w11-pass-07",
+      "description": "Valid intelligence trace summary query",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "limit": 10,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m90_get_intelligence_trace_summary"
+    }
+  ],
+  "module_id": "m90",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m90-ai-capability-contract"
+}

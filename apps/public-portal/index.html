@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Momcozy 独立站经营简报 · 只读分享版</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --cream: #F2F0EB;
+        --cream-soft: #EAE7E0;
+        --store-green: #1E3932;
+        --forest-elevated: #27473F;
+        --primary: #006241;
+        --gold: #CBA258;
+        --mint: #87D7AD;
+        --hairline-cream: #D8D4CC;
+        --hairline-green: #2A4A41;
+        --muted: #314C44;
+        --bg-page: var(--cream);
+        --bg-surface: var(--cream-soft);
+        --bg-card: var(--cream);
+        --bg-hero: var(--store-green);
+        --bg-hero-card: var(--forest-elevated);
+        --bg-chip: var(--store-green);
+        --bg-rank: var(--cream-soft);
+        --bg-rank-self: var(--store-green);
+        --ink-rank-self: var(--cream);
+        --bg-track: var(--cream-soft);
+        --bg-bar: var(--muted);
+        --bg-bar-self: var(--primary);
+        --ink-primary: var(--store-green);
+        --ink-muted: var(--muted);
+        --ink-on-hero: var(--cream);
+        --ink-on-hero-soft: var(--cream-soft);
+        --ink-on-gold: var(--store-green);
+        --ink-accent: var(--primary);
+        --border-surface: var(--hairline-cream);
+        --border-hero: var(--hairline-green);
+        --svg-bg: var(--cream-soft);
+        --svg-grid: var(--hairline-cream);
+        --svg-line: var(--primary);
+        --svg-dot-stroke: var(--cream);
+        --svg-text: var(--store-green);
+        --svg-axis: var(--muted);
+        --font-display: "Crimson Pro", Georgia, "Songti SC", serif;
+        --font-sans: "Merriweather Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+        --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --gold: #CBA258;
+          --mint: #87D7AD;
+          --bg-page: #04201A;
+          --bg-surface: #1E3932;
+          --bg-card: #27473F;
+          --bg-hero: #1E3932;
+          --bg-hero-card: #27473F;
+          --bg-chip: #27473F;
+          --bg-rank: #1E3932;
+          --bg-rank-self: #87D7AD;
+          --ink-rank-self: #04201A;
+          --bg-track: #1E3932;
+          --bg-bar: #94B1A8;
+          --bg-bar-self: #87D7AD;
+          --ink-primary: #F2F0EB;
+          --ink-muted: #94B1A8;
+          --ink-on-hero: #F2F0EB;
+          --ink-on-hero-soft: #94B1A8;
+          --ink-on-gold: #04201A;
+          --ink-accent: #87D7AD;
+          --border-surface: #2A4A41;
+          --border-hero: #2A4A41;
+          --svg-bg: #27473F;
+          --svg-grid: #2A4A41;
+          --svg-line: #87D7AD;
+          --svg-dot-stroke: #1E3932;
+          --svg-text: #F2F0EB;
+          --svg-axis: #94B1A8;
+        }
+      }
+
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --gold: #CBA258;
+        --mint: #87D7AD;
+        --bg-page: #04201A;
+        --bg-surface: #1E3932;
+        --bg-card: #27473F;
+        --bg-hero: #1E3932;
+        --bg-hero-card: #27473F;
+        --bg-chip: #27473F;
+        --bg-rank: #1E3932;
+        --bg-rank-self: #87D7AD;
+        --ink-rank-self: #04201A;
+        --bg-track: #1E3932;
+        --bg-bar: #94B1A8;
+        --bg-bar-self: #87D7AD;
+        --ink-primary: #F2F0EB;
+        --ink-muted: #94B1A8;
+        --ink-on-hero: #F2F0EB;
+        --ink-on-hero-soft: #94B1A8;
+        --ink-on-gold: #04201A;
+        --ink-accent: #87D7AD;
+        --border-surface: #2A4A41;
+        --border-hero: #2A4A41;
+        --svg-bg: #27473F;
+        --svg-grid: #2A4A41;
+        --svg-line: #87D7AD;
+        --svg-dot-stroke: #1E3932;
+        --svg-text: #F2F0EB;
+        --svg-axis: #94B1A8;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-page);
+        color: var(--ink-primary);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+        overflow-x: hidden;
+      }
+
+      .tabular-nums {
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+
+      .page-shell {
+        width: 100%;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 24px 48px;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 20px;
+        padding: 14px 18px;
+        margin-bottom: 24px;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-surface);
+        border-radius: 14px;
+      }
+
+      .brand-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        flex: 0 0 28px;
+        display: block;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink-primary);
+        letter-spacing: 0.01em;
+      }
+
+      .nav-and-date {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+      }
+
+      .anchor-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .anchor-nav a {
+        color: var(--ink-muted);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 4px 2px;
+        border-bottom: 2px solid transparent;
+      }
+
+      .anchor-nav a:hover,
+      .anchor-nav a:focus-visible {
+        color: var(--ink-accent);
+        border-bottom-color: var(--ink-accent);
+        outline: none;
+      }
+
+      .date-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 50px;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-surface);
+        color: var(--ink-muted);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .hero {
+        background-color: var(--bg-hero);
+        color: var(--ink-on-hero);
+        border: 1px solid var(--border-hero);
+        border-radius: 20px;
+        padding: 32px;
+        margin-bottom: 24px;
+      }
+
+      .hero-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 50px;
+        background-color: var(--gold);
+        color: var(--ink-on-gold);
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+
+      .hero h1 {
+        margin: 0 0 12px;
+        font-family: var(--font-display);
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.25;
+        color: var(--ink-on-hero);
+      }
+
+      .hero-summary {
+        margin: 0;
+        max-width: 760px;
+        font-size: 15px;
+        color: var(--ink-on-hero-soft);
+      }
+
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 26px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border-hero);
+        align-items: stretch;
+      }
+
+      .kpi-card {
+        background-color: var(--bg-hero-card);
+        border: 1px solid var(--border-hero);
+        border-radius: 14px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+      }
+
+      .kpi-label {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--mint);
+        font-weight: 600;
+      }
+
+      .kpi-value {
+        margin: 0 0 8px;
+        font-family: var(--font-display);
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.15;
+        color: var(--ink-on-hero);
+      }
+
+      .kpi-note {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--ink-on-hero-soft);
+      }
+
+      .panel {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-surface);
+        border-radius: 18px;
+        padding: 26px 28px;
+        margin-bottom: 24px;
+      }
+
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 18px;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .panel-sub {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+
+      .status-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 50px;
+        background-color: var(--bg-chip);
+        border: 1px solid var(--border-hero);
+        color: var(--mint);
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: var(--mint);
+      }
+
+      .trend-figure {
+        margin: 0;
+      }
+
+      .trend-frame {
+        width: 100%;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid var(--border-surface);
+        background-color: var(--svg-bg);
+      }
+
+      .trend-svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .trend-caption {
+        margin: 12px 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .trend-caption-note {
+        font-size: 12.5px;
+        font-weight: 400;
+        color: var(--ink-muted);
+      }
+
+      .comp-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .comp-row {
+        display: grid;
+        grid-template-columns: 168px minmax(0, 1fr) 64px;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-surface);
+      }
+
+      .comp-row-self {
+        border-color: var(--ink-accent);
+        background-color: var(--bg-card);
+      }
+
+      .comp-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .comp-rank {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        flex: 0 0 22px;
+        border-radius: 50%;
+        background-color: var(--bg-rank);
+        border: 1px solid var(--border-surface);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .comp-row-self .comp-rank {
+        background-color: var(--bg-rank-self);
+        border-color: var(--bg-rank-self);
+        color: var(--ink-rank-self);
+      }
+
+      .comp-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink-primary);
+        white-space: nowrap;
+      }
+
+      .self-pill {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 50px;
+        background-color: var(--gold);
+        color: var(--ink-on-gold);
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .comp-track {
+        width: 100%;
+        height: 14px;
+        border-radius: 50px;
+        background-color: var(--bg-track);
+        border: 1px solid var(--border-surface);
+        overflow: hidden;
+      }
+
+      .comp-bar-fill {
+        height: 100%;
+        border-radius: 50px;
+        background-color: var(--bg-bar);
+      }
+
+      .comp-bar-self {
+        background-color: var(--bg-bar-self);
+      }
+
+      .comp-value {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink-primary);
+      }
+
+      .comp-footnote {
+        margin: 14px 0 0;
+        font-size: 12.5px;
+        color: var(--ink-muted);
+      }
+
+      .footer {
+        padding: 18px 20px;
+        border-top: 1px solid var(--border-surface);
+        color: var(--ink-muted);
+        font-size: 12.5px;
+      }
+
+      .footer p {
+        margin: 0 0 6px;
+      }
+
+      .footer p:last-child {
+        margin-bottom: 0;
+      }
+
+      @media (max-width: 760px) {
+        .page-shell {
+          padding: 14px 14px 36px;
+        }
+
+        .topbar {
+          padding: 12px 14px;
+        }
+
+        .brand-title {
+          font-size: 14px;
+        }
+
+        .hero {
+          padding: 22px 18px;
+          border-radius: 16px;
+        }
+
+        .hero h1 {
+          font-size: 24px;
+        }
+
+        .kpi-grid {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+
+        .kpi-value {
+          font-size: 26px;
+        }
+
+        .panel {
+          padding: 20px 16px;
+          border-radius: 16px;
+        }
+
+        .panel-title {
+          font-size: 20px;
+        }
+
+        .comp-row {
+          grid-template-columns: 1fr 56px;
+          grid-template-areas:
+            "brand value"
+            "track track";
+          gap: 8px 10px;
+        }
+
+        .comp-brand {
+          grid-area: brand;
+        }
+
+        .comp-value {
+          grid-area: value;
+        }
+
+        .comp-track {
+          grid-area: track;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <rect x="0" y="0" width="28" height="28" rx="8" fill="#1E3932" />
+            <rect x="6" y="15" width="4" height="7" rx="1.5" fill="#87D7AD" />
+            <rect x="12" y="11" width="4" height="11" rx="1.5" fill="#CBA258" />
+            <rect x="18" y="6" width="4" height="16" rx="1.5" fill="#F2F0EB" />
+          </svg>
+          <p class="brand-title">Momcozy 独立站经营简报 · 只读分享版</p>
+        </div>
+        <div class="nav-and-date">
+          <nav class="anchor-nav" aria-label="简报导航">
+            <a href="#conclusion">核心结论</a>
+            <a href="#trend">健康趋势</a>
+            <a href="#benchmark">竞品对比</a>
+          </nav>
+          <span class="date-pill tabular-nums">数据截至 2026-12-30</span>
+        </div>
+      </header>
+
+      <main>
+        <section id="conclusion" class="hero" aria-labelledby="conclusion-heading">
+          <span class="hero-badge">只读经营摘要 · 核心结论</span>
+          <h1 id="conclusion-heading">近两周核心体验与搜索可见度同步改善，整体运行保持稳健</h1>
+          <p class="hero-summary">过去 7 次全站巡检显示，店铺健康分与搜索曝光稳步上移，核心页面打开流畅且无高优阻断项；行业曝光位列第二，仍具追赶榜首空间。</p>
+          <div class="kpi-grid">
+          <article class="kpi-card">
+            <p class="kpi-label">店铺健康度评分</p>
+            <p class="kpi-value tabular-nums">84/100 (+6)</p>
+            <p class="kpi-note">较上期提升 6 分 · 无高优阻断项</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">搜索可见度评分</p>
+            <p class="kpi-value tabular-nums">76/100 (+11)</p>
+            <p class="kpi-note">较上期提升 11 分 · 核心词排名上移</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">巡检达标率</p>
+            <p class="kpi-value tabular-nums">99.2%</p>
+            <p class="kpi-note">近 7 次全站抽检稳定运行 · 波动可控</p>
+          </article>
+          </div>
+        </section>
+
+        <section id="trend" class="panel" aria-labelledby="trend-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="trend-heading" class="panel-title">健康趋势 · 近 7 次全站巡检</h2>
+              <p class="panel-sub">连续追踪店铺体检综合得分，金色节点为最新一次巡检</p>
+            </div>
+            <span class="status-chip"><span class="status-dot" aria-hidden="true"></span>运行平稳</span>
+          </div>
+          <figure class="trend-figure">
+            <div class="trend-frame">
+        <svg class="trend-svg" viewBox="0 0 760 276" role="img" aria-labelledby="trend-svg-title trend-svg-desc">
+          <title id="trend-svg-title">近 7 次全站巡检健康趋势</title>
+          <desc id="trend-svg-desc">展示近 7 次全站巡检健康分从期初到期末的连续变化走势。</desc>
+          <rect x="0" y="0" width="760" height="276" rx="12" fill="var(--svg-bg)" />
+          <line x1="56" y1="224.0" x2="720" y2="224.0" stroke="var(--svg-grid)" stroke-width="1" stroke-dasharray="4 4" />
+          <text x="44" y="229.0" text-anchor="end" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">74</text>
+          <line x1="56" y1="160.7" x2="720" y2="160.7" stroke="var(--svg-grid)" stroke-width="1" stroke-dasharray="4 4" />
+          <text x="44" y="165.7" text-anchor="end" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">79</text>
+          <line x1="56" y1="97.3" x2="720" y2="97.3" stroke="var(--svg-grid)" stroke-width="1" stroke-dasharray="4 4" />
+          <text x="44" y="102.3" text-anchor="end" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">83</text>
+          <line x1="56" y1="34.0" x2="720" y2="34.0" stroke="var(--svg-grid)" stroke-width="1" stroke-dasharray="4 4" />
+          <text x="44" y="39.0" text-anchor="end" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">88</text>
+          <line x1="56" y1="224.0" x2="720" y2="224.0" stroke="var(--svg-grid)" stroke-width="1.5" />
+          <polygon points="56.0,224.0 56.0,169.7 166.7,156.1 277.3,169.7 388.0,129.0 498.7,115.4 609.3,101.9 720.0,88.3 720.0,224.0" fill="var(--mint)" fill-opacity="0.22" />
+          <polyline points="56.0,169.7 166.7,156.1 277.3,169.7 388.0,129.0 498.7,115.4 609.3,101.9 720.0,88.3" fill="none" stroke="var(--svg-line)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="56.0" cy="169.7" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="56.0" y="155.7" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">78</text>
+          <text x="56.0" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-12</text>
+          <circle cx="166.7" cy="156.1" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="166.7" y="142.1" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">79</text>
+          <text x="166.7" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-15</text>
+          <circle cx="277.3" cy="169.7" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="277.3" y="155.7" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">78</text>
+          <text x="277.3" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-18</text>
+          <circle cx="388.0" cy="129.0" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="388.0" y="115.0" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">81</text>
+          <text x="388.0" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-21</text>
+          <circle cx="498.7" cy="115.4" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="498.7" y="101.4" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">82</text>
+          <text x="498.7" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-24</text>
+          <circle cx="609.3" cy="101.9" r="5.5" fill="var(--svg-line)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="609.3" y="87.9" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">83</text>
+          <text x="609.3" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-27</text>
+          <circle cx="720.0" cy="88.3" r="7" fill="var(--gold)" stroke="var(--svg-dot-stroke)" stroke-width="2.5" />
+          <text x="720.0" y="74.3" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="600" font-family="Source Code Pro, monospace">84</text>
+          <text x="720.0" y="256" text-anchor="middle" fill="var(--svg-axis)" font-size="13" font-family="Source Code Pro, monospace">12-30</text>
+        </svg>
+            </div>
+            <figcaption class="trend-caption">
+              <span>页面打开速度 1.8 秒 · 体验流畅</span>
+              <span class="trend-caption-note tabular-nums">统计周期：近 7 次全站巡检 · 截至 2026-12-30</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="benchmark" class="panel" aria-labelledby="benchmark-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="benchmark-heading" class="panel-title">竞品对比 · 行业搜索曝光前五名</h2>
+              <p class="panel-sub">按主要搜索入口自然与品牌词综合曝光占比统计</p>
+            </div>
+          </div>
+          <ul class="comp-list">
+          <li class="comp-row">
+            <div class="comp-brand"><span class="comp-rank">1</span><span class="comp-name">Elvie</span></div>
+            <div class="comp-track" aria-hidden="true"><div class="comp-bar-fill" style="width: 89.29%"></div></div>
+            <div class="comp-value tabular-nums">26.8%</div>
+          </li>
+          <li class="comp-row comp-row-self">
+            <div class="comp-brand"><span class="comp-rank">2</span><span class="comp-name">Momcozy</span><span class="self-pill">本品牌</span></div>
+            <div class="comp-track" aria-hidden="true"><div class="comp-bar-fill comp-bar-self" style="width: 80.29%"></div></div>
+            <div class="comp-value tabular-nums">24.1%</div>
+          </li>
+          <li class="comp-row">
+            <div class="comp-brand"><span class="comp-rank">3</span><span class="comp-name">Willow</span></div>
+            <div class="comp-track" aria-hidden="true"><div class="comp-bar-fill" style="width: 64.63%"></div></div>
+            <div class="comp-value tabular-nums">19.4%</div>
+          </li>
+          <li class="comp-row">
+            <div class="comp-brand"><span class="comp-rank">4</span><span class="comp-name">Medela</span></div>
+            <div class="comp-track" aria-hidden="true"><div class="comp-bar-fill" style="width: 53.97%"></div></div>
+            <div class="comp-value tabular-nums">16.2%</div>
+          </li>
+          <li class="comp-row">
+            <div class="comp-brand"><span class="comp-rank">5</span><span class="comp-name">Spectra</span></div>
+            <div class="comp-track" aria-hidden="true"><div class="comp-bar-fill" style="width: 44.98%"></div></div>
+            <div class="comp-value tabular-nums">13.5%</div>
+          </li>
+          </ul>
+          <p class="comp-footnote tabular-nums">注：以上前五名曝光占比合计 100.0%，仅作行业横向趋势参考。</p>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>本页面为 Momcozy 独立站经营简报只读分享版，仅面向管理层与授权合作方内部传阅。页面仅展示汇总指标、巡检趋势与行业曝光对比，不含任何店铺操作入口、后台凭据或交易明细，请勿提交搜索引擎索引或公开外传。</p>
+        <p class="tabular-nums">数据截至 2026-12-30 · 纯静态只读分享版 · 禁止搜索引擎抓取</p>
+      </footer>
+    </div>
+  </body>
+</html>

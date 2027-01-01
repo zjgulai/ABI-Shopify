@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-orchestrator"
+version = "2.0.0a1"
+description = "Workflow orchestration and waitpoint scheduling skeleton for ABI-Shopify OS."
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["orchestrator*"]

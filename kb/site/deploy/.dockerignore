@@ -1,9 +1,0 @@
-**/__pycache__/
-**/*.pyc
-**/*.pdf
-_diagrams/
-_meta/
-**/*.md
-.git/
-_rag/kb_index/index_store/
-site/deploy/.env

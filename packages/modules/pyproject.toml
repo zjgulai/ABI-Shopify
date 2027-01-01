@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abi-shopify-modules"
+version = "2.0.0a1"
+description = "Wave 9 14-node standard closed-loop module layer (m00-m92) for ABI-Shopify OS v2."
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["modules*"]

@@ -1,0 +1,350 @@
+{
+  "autonomy_default": "L1",
+  "bound_capabilities": [
+    "sandbox.graphql_validator.validate_graphql_operation",
+    "schemas.contracts.FieldExceptionRule"
+  ],
+  "compliance_redlines": {
+    "hold_conditions": [
+      "命中 10 项禁写变异、通配符 '*' 豁免或缺失未来 UTC 过期时间时必须 REJECT/HOLD"
+    ],
+    "native_locale_requirements": [
+      "风控拦截提示须明确规则码、字段范围与到期时间，禁止暴露私钥与令牌"
+    ],
+    "privilege_boundaries": [
+      "豁免规则仅限单字段限时 PROPOSE，严禁放行通配符、永久豁免或直接改库"
+    ]
+  },
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "minLength": 1,
+        "title": "Brand Id",
+        "type": "string"
+      },
+      "graphql_query": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Graphql Query"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      },
+      "variables": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Variables"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "store_id",
+      "brand_id"
+    ],
+    "title": "M91SecurityAuditInput",
+    "type": "object"
+  },
+  "kb_node": "91-合规与风控",
+  "mcp_tools": [
+    {
+      "handler_name": "handle_m91_audit_security_baseline",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "graphql_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Graphql Query"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "variables": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Variables"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M91SecurityAuditInput",
+        "type": "object"
+      },
+      "mode": "READ",
+      "module_id": "m91",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brand Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tenant_id",
+          "store_id"
+        ],
+        "title": "ModuleToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Audit GraphQL 10 forbidden mutations, domain lock, and RLS/egress baseline",
+      "summary_zh": "校验 GraphQL 10 项禁写变异、域名双锁与 RLS/Egress 安全基线",
+      "tool_name": "m91_audit_graphql_and_security_baseline"
+    },
+    {
+      "handler_name": "handle_m91_propose_field_exception",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_by": {
+            "default": "ops_lead",
+            "minLength": 1,
+            "title": "Approved By",
+            "type": "string"
+          },
+          "brand_id": {
+            "minLength": 1,
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "entity_selector": {
+            "additionalProperties": true,
+            "title": "Entity Selector",
+            "type": "object"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expires At"
+          },
+          "reason_code": {
+            "default": "TIME_BOUND_OVERRIDE",
+            "minLength": 1,
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "rule_code": {
+            "default": "R001",
+            "minLength": 1,
+            "title": "Rule Code",
+            "type": "string"
+          },
+          "store_id": {
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "target_field": {
+            "default": "title",
+            "minLength": 1,
+            "title": "Target Field",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "store_id",
+          "brand_id"
+        ],
+        "title": "M91FieldExceptionInput",
+        "type": "object"
+      },
+      "mode": "PROPOSE",
+      "module_id": "m91",
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "pending_count": {
+            "minimum": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          },
+          "proposal_id": {
+            "minLength": 1,
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proposal_id",
+          "proposal",
+          "pending_count"
+        ],
+        "title": "ProposalToolOutput",
+        "type": "object"
+      },
+      "summary_en": "Validate FieldExceptionRule and propose time-bounded single-field exception",
+      "summary_zh": "经 FieldExceptionRule 严审后提交四维限时单字段豁免提案",
+      "tool_name": "m91_propose_scoped_field_exception"
+    }
+  ],
+  "module_id": "m91",
+  "name_en": "Security Gatekeeper & Risk",
+  "name_zh": "安全守门员与风控审计",
+  "output_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "brand_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brand Id"
+      },
+      "data": {
+        "additionalProperties": true,
+        "title": "Data",
+        "type": "object"
+      },
+      "status": {
+        "minLength": 1,
+        "title": "Status",
+        "type": "string"
+      },
+      "store_id": {
+        "minLength": 1,
+        "title": "Store Id",
+        "type": "string"
+      },
+      "tenant_id": {
+        "minLength": 1,
+        "title": "Tenant Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "tenant_id",
+      "store_id"
+    ],
+    "title": "ModuleToolOutput",
+    "type": "object"
+  },
+  "required_context": [
+    "tenant_id",
+    "store_id",
+    "brand_id"
+  ],
+  "routine_ids": [
+    "MQ-03"
+  ],
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m91-security-gatekeeper",
+  "slug": "security-gatekeeper",
+  "summary": "10 项高危 GraphQL 变异离线拦截、域名双锁与 PG16 RLS 基线核查及四维单字段豁免提案。"
+}

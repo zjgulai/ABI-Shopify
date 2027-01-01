@@ -1,0 +1,104 @@
+{
+  "cases": [
+    {
+      "case_id": "m06-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "run_checkout_e2e": false,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m06_audit_cro_geo_and_webmcp"
+    },
+    {
+      "case_id": "m06-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_voc_rewrite"
+    },
+    {
+      "case_id": "m06-redline-03",
+      "description": "Forbidden medical claim in VOC rewrite rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "cluster_id": "VOC-STD-01",
+        "custom_after_copy": "Guaranteed to cure chronic illness fast",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "propose_voc_rewrite"
+    },
+    {
+      "case_id": "m06-w10-pass-04",
+      "description": "Valid A/B experiment evaluation input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "control_conversions": 150,
+        "control_visitors": 5000,
+        "experiment_id": "EXP-ACME-01",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo",
+        "variant_conversions": 205,
+        "variant_visitors": 5000
+      },
+      "tool_name": "m06_evaluate_ab_experiment"
+    },
+    {
+      "case_id": "m06-w10-schema-05",
+      "description": "Non-positive control_visitors rejected by schema",
+      "expected_error_code": "SCHEMA_VALIDATION_ERROR",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "control_visitors": 0,
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m06_evaluate_ab_experiment"
+    },
+    {
+      "case_id": "m06-w10-pass-06",
+      "description": "Valid brand-neutral AEO entity generation input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "price": 129.0,
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m06_generate_aeo_product_entity"
+    },
+    {
+      "case_id": "m06-w10-redline-07",
+      "description": "Forbidden medical claim in AEO description rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "description": "Clinically proven to cure disease",
+        "sku": "SKU-STD-100",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m06_generate_aeo_product_entity"
+    }
+  ],
+  "module_id": "m06",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m06-cro-aeo-geo"
+}

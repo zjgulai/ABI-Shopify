@@ -1,0 +1,266 @@
+# ABI-Shopify OS v2 — 5-process hardened container topology (with PG16 + Redis 7).
+# Zero hardcoded secrets: every credential is injected strictly via environment variables.
+# Network isolation: ONLY `egress` joins `egress_net`; all business containers route
+# outbound traffic through `HTTP_PROXY=http://egress:3128` against `egress-allowlist.conf`.
+
+name: abi-shopify-os-v2
+
+services:
+  workbench:
+    image: ${WORKBENCH_IMAGE:-abi-shopify/workbench:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/workbench.Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+      - /app/.next/cache:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      HOME: /tmp
+      TMPDIR: /tmp
+      NEXT_CACHE_DIR: /tmp/next-cache
+      CONTROL_PLANE_URL: http://control-plane:8000
+      CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
+      SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?required}
+      SHADOW_READONLY_MODE: ${SHADOW_READONLY_MODE:-true}
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7
+    ports:
+      - "127.0.0.1:${WORKBENCH_HOST_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/launchpad').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      control-plane:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    networks:
+      - edge_net
+      - internal_net
+
+  control-plane:
+    image: ${CONTROL_PLANE_IMAGE:-abi-shopify/control-plane:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/control-plane.Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    environment:
+      CONTROL_PLANE_HOST: "0.0.0.0"
+      CONTROL_PLANE_PORT: "8000"
+      HOME: /tmp
+      TMPDIR: /tmp
+      DATABASE_URL: postgresql://${POSTGRES_USER:-abi_app}:${POSTGRES_PASSWORD:?required}@pg16:5432/${POSTGRES_DB:-abi_control_plane}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?required}@redis7:6379/0
+      CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
+      CREDENTIAL_KEK_ID: ${CREDENTIAL_KEK_ID:?required}
+      CREDENTIAL_KEK_REF: ${CREDENTIAL_KEK_REF:?required}
+      ENFORCE_STRICT_RBAC: ${ENFORCE_STRICT_RBAC:-true}
+      SHOPIFY_WEBHOOK_SECRET: ${SHOPIFY_WEBHOOK_SECRET:-}
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; op = urllib.request.build_opener(urllib.request.ProxyHandler({})); r = op.open('http://127.0.0.1:8000/healthz', timeout=3); sys.exit(0 if r.status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    depends_on:
+      pg16:
+        condition: service_healthy
+      redis7:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  orchestrator:
+    image: ${ORCHESTRATOR_IMAGE:-abi-shopify/orchestrator:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/orchestrator.Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      ORCHESTRATOR_HEALTH_PORT: "8090"
+      CONTROL_PLANE_URL: http://control-plane:8000
+      CONTROL_PLANE_SERVICE_TOKEN: ${CONTROL_PLANE_SERVICE_TOKEN:?required}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?required}@redis7:6379/0
+      SANDBOX_URL: http://sandbox:8080
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, urllib.request; p = os.getenv('ORCHESTRATOR_HEALTH_PORT', '8090'); op = urllib.request.build_opener(urllib.request.ProxyHandler({})); r = op.open(f'http://127.0.0.1:{p}/healthz', timeout=3); sys.exit(0 if r.status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      control-plane:
+        condition: service_healthy
+      redis7:
+        condition: service_healthy
+      sandbox:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  sandbox:
+    image: ${SANDBOX_IMAGE:-abi-shopify/sandbox:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/sandbox.Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      XDG_CONFIG_HOME: /tmp
+      XDG_CACHE_HOME: /tmp
+      SANDBOX_PORT: "8080"
+      SANDBOX_STRICT_OFFLINE: "true"
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,control-plane,orchestrator,sandbox,egress,pg16,redis7
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, urllib.request; p = os.getenv('SANDBOX_PORT', '8080'); op = urllib.request.build_opener(urllib.request.ProxyHandler({})); r = op.open(f'http://127.0.0.1:{p}/healthz', timeout=3); sys.exit(0 if r.status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    depends_on:
+      egress:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  egress:
+    image: ${EGRESS_IMAGE:-abi-shopify/egress-proxy:v2-local}
+    build:
+      context: ../..
+      dockerfile: deploy/v2/dockerfiles/egress.Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      EGRESS_LISTEN_PORT: "3128"
+      EGRESS_DEFAULT_POLICY: DENY
+      EGRESS_ALLOWLIST_PATH: /etc/abi-egress/allowlist.conf
+    volumes:
+      - ./egress-allowlist.conf:/etc/abi-egress/allowlist.conf:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, urllib.request; p = os.getenv('EGRESS_LISTEN_PORT', '3128'); op = urllib.request.build_opener(urllib.request.ProxyHandler({})); r = op.open(f'http://127.0.0.1:{p}/healthz', timeout=3); sys.exit(0 if r.status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - internal_net
+      - egress_net
+
+  pg16:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-abi_control_plane}
+      POSTGRES_USER: ${POSTGRES_USER:-abi_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - pg16_data:/var/lib/postgresql/data
+      - ../../migrations/pg16:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-abi_app} -d $${POSTGRES_DB:-abi_control_plane}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal_net
+
+  redis7:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?required}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
+    volumes:
+      - redis7_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal_net
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true
+  egress_net:
+    driver: bridge
+
+volumes:
+  pg16_data:
+  redis7_data:

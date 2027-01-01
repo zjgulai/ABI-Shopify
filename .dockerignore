@@ -1,0 +1,65 @@
+# ABI-Shopify OS v2 — Root Docker build context ignore rules
+# Keeps kb/ business markdown folders & graphify-out/GRAPH_REPORT.md so
+# control-plane SOP inventory (load_kb_sop_inventory) works inside containers.
+
+.git
+.gitignore
+.DS_Store
+*.swp
+*.swo
+
+# Local virtual environments and Python caches
+.venv
+.venv/
+.venv-v2
+.venv-v2/
+venv
+venv/
+**/__pycache__
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Node caches and build outputs
+**/node_modules
+**/node_modules/
+apps/workbench/.next
+apps/workbench/.next/
+
+# Secrets, certificates, and local environment files
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+
+# Non-runtime workspace folders and heavy artifacts
+archive/
+drafts/
+ref/
+reports/
+tmp/
+inbox/
+*.xlsx
+**/*(1)*
+
+# Local AI/editor tooling directories
+.claude/
+.codex/
+.kiro/
+.lody/
+.codegraph/
+.playwright-mcp/
+
+# Exclude heavy KB corpus & rebuildable RAG indexes while preserving business SOP markdown + tools
+kb/_rag/kb_index/index_store/
+kb/_sources/
+kb/_build/
+kb/_diagrams/
+kb/site/
+kb/marketplace/
+
+# Exclude heavy graphify HTML/JSON bundles while retaining lightweight GRAPH_REPORT.md
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md

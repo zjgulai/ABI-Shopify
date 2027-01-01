@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "case_id": "m91-pass-01",
+      "description": "Valid brand-neutral input",
+      "expected_error_code": null,
+      "expected_status": "PASS",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "store_id": "str_acme_us",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m91_audit_graphql_and_security_baseline"
+    },
+    {
+      "case_id": "m91-hold-02",
+      "description": "Missing required input triggers HOLD",
+      "expected_error_code": "HOLD_MISSING_REQUIRED_INPUT",
+      "expected_status": "REJECT",
+      "input": {
+        "brand_id": "acme-neutral-demo",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m91_audit_graphql_and_security_baseline"
+    },
+    {
+      "case_id": "m91-redline-03",
+      "description": "Wildcard target_field '*' exception rejected",
+      "expected_error_code": "COMPLIANCE_REDLINE_VIOLATION",
+      "expected_status": "REJECT",
+      "input": {
+        "approved_by": "ops_lead",
+        "brand_id": "acme-neutral-demo",
+        "entity_selector": {
+          "sku": "SKU-STD-100"
+        },
+        "reason_code": "OVERRIDE",
+        "rule_code": "R001",
+        "store_id": "str_acme_us",
+        "target_field": "*",
+        "tenant_id": "tnt_acme_demo"
+      },
+      "tool_name": "m91_propose_scoped_field_exception"
+    }
+  ],
+  "module_id": "m91",
+  "schema_version": "2.0.0",
+  "skill_name": "abi-shopify-m91-security-gatekeeper"
+}

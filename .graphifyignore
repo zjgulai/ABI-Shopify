@@ -1,9 +1,15 @@
-# Graphify exclusion baseline — focus knowledge graph on active code, architecture, and canonical SOPs
-archive/
-inbox/
-ref/
-reports/
+# Graphify exclusion baseline — single-brain v2 active code, architecture, and canonical SOPs
+node_modules/
+**/node_modules/
+.next/
+apps/workbench/.next/
+.venv/
+.venv-v2/
+venv/
 tmp/
+reports/
+ref/
+inbox/
 .claude/
 .codex/
 .kiro/
@@ -12,9 +18,10 @@ tmp/
 .playwright-mcp/
 kb/_sources/
 kb/_diagrams/
-kb/site/assets/
-kb/site/kb_data.js
-kb/site/data/
+kb/_build/
+kb/tools/
 kb/skills/*/
-docs/architecture/*.png
-docs/architecture/*.html
+docs/architecture/
+docs/product/
+docs/superpowers/
+docs/knowledge/weekly-retro-20261102.md
