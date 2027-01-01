@@ -8,9 +8,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-_CONNECTORS_PKG = Path(__file__).resolve().parents[2] / "packages" / "connectors"
-if str(_CONNECTORS_PKG) not in sys.path:
-    sys.path.insert(0, str(_CONNECTORS_PKG))
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+for _extra_path in (
+    _REPO_ROOT / "packages" / "operators",
+    _REPO_ROOT / "packages" / "connectors",
+    _REPO_ROOT,
+):
+    if str(_extra_path) not in sys.path:
+        sys.path.insert(0, str(_extra_path))
 
 from connectors import lark_ops as _lark_ops  # noqa: E402
 from connectors.lark_ops import (  # noqa: E402
